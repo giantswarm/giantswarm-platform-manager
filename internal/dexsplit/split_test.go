@@ -98,12 +98,9 @@ const decryptedPatch = `oidc:
 // ENC[…] where sops would, so the files on disk carry no fixture value.
 type fakeVault struct {
 	plain  map[string]*yaml.Node
-	reveal bool
 	copies []string
 	unsets []string
 	rekeys []string
-	// noRekey answers Rekey as beekeeper does.
-	noRekey bool
 }
 
 // grafanaID is a hand-registered client whose id is not lower case, and
@@ -116,12 +113,10 @@ const (
 func (*fakeVault) Name() string { return "fake" }
 
 func (v *fakeVault) Reveal(_ context.Context, file string, paths []string) (map[string]string, error) {
-	if !v.reveal {
-		return nil, ErrUnsupported
-	}
 	out := map[string]string{}
 	for _, p := range paths {
-		// beekeeper's classifier refuses a leaf named like a secret.
+		// Reveal is for configuration: a split never asks for a leaf named
+		// like a secret.
 		if k := p[strings.LastIndex(p, ".")+1:]; k == keySecret || k == keyClientSecret {
 			return nil, errors.New("looks secret: " + p)
 		}
@@ -181,9 +176,6 @@ func (v *fakeVault) Unset(_ context.Context, file string, paths []string) error 
 // Rekey keys the decrypted list by its ids and the file's list, ENC[…]
 // values kept, by the same ids, as sops set writes it.
 func (v *fakeVault) Rekey(_ context.Context, file, path string) error {
-	if v.noRekey {
-		return ErrUnsupported
-	}
 	plain := lookup(v.plain[file], path)
 	if plain == nil || plain.Kind != yaml.SequenceNode {
 		return nil
@@ -262,7 +254,7 @@ patches:
 			t.Fatal(err)
 		}
 	}
-	v := &fakeVault{plain: map[string]*yaml.Node{}, reveal: true}
+	v := &fakeVault{plain: map[string]*yaml.Node{}}
 	var doc yaml.Node
 	if err := yaml.Unmarshal([]byte(decryptedPatch), &doc); err != nil {
 		t.Fatal(err)
@@ -351,22 +343,6 @@ func TestDryRun(t *testing.T) {
 		if !strings.Contains(out.String(), s) {
 			t.Errorf("the report lacks %q:\n%s", s, out.String())
 		}
-	}
-}
-
-func TestDryRunKeysOnly(t *testing.T) {
-	o, v := checkouts(t, "3.5.0")
-	v.reveal = false
-	r, err := Run(context.Background(), o)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if r.Revealed || len(r.Clients) != 6 || r.Clients[2].ID() != "oidc.extraStaticClients.0" {
-		t.Fatalf("report %+v", r)
-	}
-	o.Write = true
-	if _, err := Run(context.Background(), o); !errors.Is(err, ErrUnsupported) {
-		t.Fatalf("a keys-only write: %v, want unsupported", err)
 	}
 }
 
@@ -871,21 +847,6 @@ func TestConnectorListsBecomeMaps(t *testing.T) {
 	}
 	if again, err := Run(context.Background(), o); err != nil || !again.Done {
 		t.Fatalf("second run: %+v, %v", again, err)
-	}
-}
-
-// beekeeper cannot rewrite a list as a map: the dry run plans it, the write
-// is refused naming sops.
-func TestConnectorRewriteNeedsSOPS(t *testing.T) {
-	o, v := checkouts(t, "3.5.0")
-	withConnectorOnlyPatch(t, o, v)
-	v.noRekey = true
-	if _, err := Run(context.Background(), o); err != nil {
-		t.Fatalf("dry run: %v", err)
-	}
-	o.Write = true
-	if _, err := Run(context.Background(), o); !errors.Is(err, ErrUnsupported) {
-		t.Fatalf("err %v, want unsupported", err)
 	}
 }
 

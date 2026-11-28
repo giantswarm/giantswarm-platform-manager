@@ -46,7 +46,7 @@ func TestWaveSuppliedDryRunGolden(t *testing.T) {
 		t.Fatal(err)
 	}
 	got := buf.String()
-	for _, want := range []string{"You supply at commit: " + modelKey + ", " + pairing, "--secret <installation>/<field>=<source>", "beekeeper:<ref>"} {
+	for _, want := range []string{"You supply at commit: " + modelKey + ", " + pairing, "--secret <installation>/<field>=<source>", "@<file>, env:<NAME> or -"} {
 		if !strings.Contains(got, want) {
 			t.Errorf("the dry run lacks %q", want)
 		}

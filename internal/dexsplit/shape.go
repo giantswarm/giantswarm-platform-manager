@@ -10,10 +10,9 @@
 // oidc.extraStaticClients or the authenticator's trustedPeers, no client the
 // definitions render reaches Dex and the manager refuses the commit
 // (plan.DexSecretRefusal). The manager decrypts nothing; this is the laptop
-// side that does, through a Vault: sops under a person, beekeeper under an
-// agent. No value is ever printed: the report names key paths, files and
-// the non-secret fields (ids, names, redirect URIs, peers) that the
-// plaintext patch carries anyway.
+// side that does, through a Vault: the person's sops. No value is ever
+// printed: the report names key paths, files and the non-secret fields (ids,
+// names, redirect URIs, peers) that the plaintext patch carries anyway.
 package dexsplit
 
 import (
