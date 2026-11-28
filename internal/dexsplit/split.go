@@ -47,10 +47,6 @@ type Report struct {
 	Write        bool   `json:"write"`
 	DexApp       string `json:"dexApp"`
 	DexAppSource string `json:"dexAppSource"`
-	// Revealed says whether the vault revealed the clients' ids, names,
-	// redirect URIs and peers; a keys-only report names them by key path.
-	Revealed   bool   `json:"revealed"`
-	Unrevealed string `json:"unrevealed,omitempty"`
 	// Done says the installation is split already: nothing to move.
 	Done      bool     `json:"done"`
 	Clients   []Client `json:"clients,omitempty"`
@@ -211,13 +207,8 @@ func Run(ctx context.Context, o Options) (Report, error) {
 	}
 	paths = append(paths, connectorIDPaths(shape)...)
 	revealed := map[string]string{}
-	r.Revealed = true
 	if len(paths) > 0 {
-		revealed, err = o.Vault.Reveal(ctx, encrypted, paths)
-		switch {
-		case errors.Is(err, ErrUnsupported) && !o.Write:
-			r.Unrevealed, r.Revealed, revealed = err.Error(), false, nil
-		case err != nil:
+		if revealed, err = o.Vault.Reveal(ctx, encrypted, paths); err != nil {
 			return r, err
 		}
 	}

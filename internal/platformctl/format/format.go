@@ -119,7 +119,7 @@ func Plan(w io.Writer, r tools.CapabilityResult, content bool) error {
 	}
 	if len(r.Installations) > 1 && suppliesAny(r.Installations) {
 		p.f("\nSupplied at commit, in one run for the set: --secret <field>=<source> for every installation that asks for the field,\n" +
-			"  --secret <installation>/<field>=<source> for that installation alone; <source> is beekeeper:<ref>, @<file>, env:<NAME> or - (one field)\n")
+			"  --secret <installation>/<field>=<source> for that installation alone; <source> is @<file>, env:<NAME> or - (one field)\n")
 	}
 	if len(r.PullRequests) > 0 {
 		p.f("\nPull requests, in order:\n")
@@ -322,17 +322,17 @@ func cause(c string) string {
 	return ": " + c
 }
 
-// carries says what the caller's vault does for a generated value before the
-// commit: each file that takes the value, with the command — beekeeper
-// secret copy from the record's path, or beekeeper secret set where the
-// vault draws it — and, for a Dex client's Secret to create, the dex-split
-// that writes it and moves the client out of the dex-app patch with it.
+// carries says what the caller does with sops for a generated value before
+// the commit: each file that takes the value — copied from the record's path,
+// or drawn where no file holds it — and, for a Dex client's Secret to create,
+// the dex-split that writes it and moves the client out of the dex-app patch
+// with it.
 func carries(g plan.GeneratedSecret) string {
 	parts := make([]string, 0, len(g.Carries))
 	for _, c := range g.Carries {
-		part := fmt.Sprintf("%s takes it (beekeeper secret copy %s %s, or sops)", c.To, c.From, c.To)
+		part := fmt.Sprintf("%s takes it (copy it from %s with sops)", c.To, c.From)
 		if c.From == "" {
-			part = fmt.Sprintf("%s takes a value drawn there (beekeeper secret set %s, or sops; %s, %d)", c.To, c.To, g.Kind, g.Length)
+			part = fmt.Sprintf("%s takes a value drawn there (set it with sops; %s, %d)", c.To, g.Kind, g.Length)
 		}
 		if c.Create && dexClientSecretFile(c.To) {
 			part += ", a Dex client's Secret platformctl installation dex-split writes with the client moved out of the dex-app patch"

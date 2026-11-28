@@ -45,16 +45,13 @@ type Vault interface {
 	Rekey(ctx context.Context, file, path string) error
 }
 
-// ErrUnsupported is an operation a vault does not offer.
-var ErrUnsupported = errors.New("not offered by this vault")
-
 // Runner runs a command in dir with stdin and answers its stdout; a non-zero
 // exit is an *exec.ExitError carrying the command's stderr.
 type Runner func(ctx context.Context, dir string, stdin []byte, name string, args ...string) ([]byte, error)
 
 // Exec is the Runner of the real commands.
 func Exec(ctx context.Context, dir string, stdin []byte, name string, args ...string) ([]byte, error) {
-	c := exec.CommandContext(ctx, name, args...) //nolint:gosec // sops or beekeeper, arguments built here
+	c := exec.CommandContext(ctx, name, args...) //nolint:gosec // sops, arguments built here
 	c.Dir = dir
 	if stdin != nil {
 		c.Stdin = bytes.NewReader(stdin)
@@ -71,23 +68,16 @@ func Exec(ctx context.Context, dir string, stdin []byte, name string, args ...st
 	return out.Bytes(), nil
 }
 
-// The vaults by flag value.
-const (
-	VaultSOPS      = "sops"
-	VaultBeekeeper = "beekeeper"
-)
+// VaultSOPS is the one vault's flag value.
+const VaultSOPS = "sops"
 
-// NewVault is the vault named: sops for a person, whose sops decrypts with
-// the person's age identity; beekeeper for an agent, whose values move
-// inside beekeeper's process.
+// NewVault is the vault named: sops, whose sops decrypts with the person's
+// age identity.
 func NewVault(name string, run Runner) (Vault, error) {
-	switch name {
-	case VaultSOPS:
-		return sopsVault{run: run}, nil
-	case VaultBeekeeper:
-		return beekeeperVault{run: run}, nil
+	if name != VaultSOPS {
+		return nil, fmt.Errorf("--vault %q: %s is the only vault", name, VaultSOPS)
 	}
-	return nil, fmt.Errorf("--vault %q: %s or %s", name, VaultSOPS, VaultBeekeeper)
+	return sopsVault{run: run}, nil
 }
 
 // sopsVault runs the person's sops. Decrypted documents stay in this
@@ -262,92 +252,8 @@ func secretManifest(name, namespace, key, value string) ([]byte, error) {
 	return yaml.Marshal(m)
 }
 
-// beekeeperVault asks beekeeper, which holds the identities and runs sops in
-// its own process; it answers key names, lengths and equality, never a
-// secret. Reveal answers configuration alone: beekeeper's classifier refuses
-// the call when a leaf looks secret.
-type beekeeperVault struct{ run Runner }
-
-func (beekeeperVault) Name() string { return VaultBeekeeper }
-
-func (v beekeeperVault) Reveal(ctx context.Context, file string, paths []string) (map[string]string, error) {
-	out := make(map[string]string, len(paths))
-	if len(paths) == 0 {
-		return out, nil
-	}
-	abs, err := filepath.Abs(file)
-	if err != nil {
-		return nil, err
-	}
-	answer, err := v.run(ctx, filepath.Dir(abs), nil, "beekeeper", append([]string{"--json", "secret", "reveal", abs}, paths...)...)
-	if err != nil {
-		return nil, commandError("beekeeper secret reveal "+file, err)
-	}
-	var fields []struct{ Path, Value string }
-	if err := json.Unmarshal(answer, &fields); err != nil {
-		return nil, fmt.Errorf("beekeeper secret reveal %s: no JSON answer", file)
-	}
-	for _, f := range fields {
-		out[f.Path] = f.Value
-	}
-	for _, p := range paths {
-		if _, ok := out[p]; !ok {
-			return nil, fmt.Errorf("%s#%s: no scalar", file, p)
-		}
-	}
-	return out, nil
-}
-
-// CopySecret runs in dst's directory, so the source is made absolute first.
-func (v beekeeperVault) CopySecret(ctx context.Context, src Ref, dst, name, namespace, key string) error {
-	abs, err := filepath.Abs(dst)
-	if err != nil {
-		return err
-	}
-	from := src
-	if from.File, err = filepath.Abs(src.File); err != nil {
-		return err
-	}
-	_, err = v.run(ctx, filepath.Dir(abs), nil, "beekeeper", "secret", "copy", from.String()+"="+key, abs, "--name", name, "--namespace", namespace)
-	return commandError("beekeeper secret copy "+src.String(), err)
-}
-
-// Unset hands every path to one call: beekeeper removes a path under
-// another with its parent and a list's later items first, and answers a path
-// already gone as absent.
-func (v beekeeperVault) Unset(ctx context.Context, file string, paths []string) error {
-	if len(paths) == 0 {
-		return nil
-	}
-	abs, err := filepath.Abs(file)
-	if err != nil {
-		return err
-	}
-	args := append(append([]string{"secret", "unset", abs}, paths...), "--write")
-	_, err = v.run(ctx, filepath.Dir(abs), nil, "beekeeper", args...)
-	return commandError("beekeeper secret unset "+file, err)
-}
-
-func (v beekeeperVault) Equal(ctx context.Context, a, b Ref) (bool, error) {
-	_, err := v.run(ctx, "", nil, "beekeeper", "secret", "compare", a.String(), b.String())
-	var ee *exec.ExitError
-	switch {
-	case err == nil:
-		return true, nil
-	case errors.As(err, &ee) && ee.ExitCode() == 1:
-		return false, nil
-	}
-	return false, commandError("beekeeper secret compare "+a.String()+" "+b.String(), err)
-}
-
-// Rekey is not offered: beekeeper moves one scalar into a path, which keeps
-// neither a value's type nor a list's place while its key changes shape.
-func (beekeeperVault) Rekey(_ context.Context, file, path string) error {
-	return fmt.Errorf("%s#%s as a map: %w; run the split with --vault %s", file, path, ErrUnsupported, VaultSOPS)
-}
-
 // commandError words a failed command with the last line of its stderr:
-// sops and beekeeper name the file and the key there, never a value.
+// sops names the file and the key there, never a value.
 func commandError(what string, err error) error {
 	if err == nil {
 		return nil

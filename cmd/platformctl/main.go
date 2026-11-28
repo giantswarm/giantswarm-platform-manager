@@ -38,7 +38,7 @@ const usage = `platformctl — the laptop and CI surface of giantswarm-platform-
   platformctl installation reconcile <installation>...|--all <capability> --dry-run|--commit --reason <text> [--input k=v]... [--secret f=src]... [--rotate <name>]... [--content] [--local [--hub <installation>]]
   platformctl installation disable <installation> <capability> --dry-run|--commit --reason <text> [--content] [--local [--hub <installation>]]
   platformctl installation verify <installation> <capability> [--local [--hub <installation>]]
-  platformctl installation dex-split <installation> --configs <dir> --management-clusters <dir> [--vault sops|beekeeper] [--hub <mc> --hub-management-clusters <dir>] [--write]
+  platformctl installation dex-split <installation> --configs <dir> --management-clusters <dir> [--hub <mc> --hub-management-clusters <dir>] [--write]
       Move an installation's Dex clients out of its encrypted dex-app values into referenced
       Secrets and the plaintext patch, in local checkouts; the dry run without --write
       (` + "`platformctl installation dex-split --help`" + `). No muster.
@@ -67,9 +67,8 @@ JSON is that value (true, 3, ["hazel"]), anything else is a string.
 requests opened as you, the Team review asked — for one installation the action, for a reconcile over
 a set (two or more installations named, or --all for every installation of the registry) the wave
 over the set, one action rolled out a stage per merge. --secret (repeatable) supplies a secret the
-plan's suppliedSecrets name: <field>=beekeeper:<ref> resolves a reference of the secret store through
-beekeeper secret copy <ref> -- <consumer>, <field>=@<file> and <field>=env:<NAME> read it, and
-<field>=- reads stdin (one field). The values are sent once, never printed, and never taken from the
+plan's suppliedSecrets name: <field>=@<file> and <field>=env:<NAME> read it, and <field>=- reads
+stdin (one field). The values are sent once, never printed, and never taken from the
 command line. Over a set <field> goes to every installation whose plan asks for it and
 <installation>/<field> to that installation alone, so the wave renders and commits in one action.
 --rotate <name> (repeatable) rotates a
@@ -207,7 +206,6 @@ func newRoot(u *update.Updater) *cobra.Command {
 		),
 		newVersionCmd(),
 		newSelfUpdateCmd(u),
-		newReceiveSecretCmd(),
 	)
 	// platformctl's help is the usage above; a subcommand's is cobra's, with
 	// its flags.
