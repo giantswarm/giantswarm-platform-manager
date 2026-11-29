@@ -35,7 +35,7 @@ manager refuses the commit. The split writes:
     carries every client with clientSecretRef or secretRef, oidc.extraStaticClients in the shape the
     patch has them (a map keyed by client id, or a list), and the trustedPeers; the encrypted patch drops the client lists and the moved secrets
     and keeps the rest (the authenticator's own secret, the login connectors), each connector list
-    rewritten as a map keyed by connector id with its values encrypted again (--vault sops only), so
+    rewritten as a map keyed by connector id with its values encrypted again, so
     another values source's connectors under the same owner merge with them
 
 Ids, names, redirect URIs, public flags, peers and values never change. Without --write the command
@@ -44,13 +44,9 @@ entry, what the encrypted patch keeps, the token-exchange pairing and the files 
 split installation without a connector list answers that nothing is to do. dex-app older than 3.5.0
 is refused with the pin to add.
 
---vault sops (a person): the local sops decrypts with the person's age identity and encrypts under
-the nearest .sops.yaml; sops set rewrites a connector list as a map, the values handed on stdin.
---vault beekeeper (an agent, beekeeper 0.114.0 or newer): beekeeper secret copy moves each value,
-beekeeper secret compare checks equality and beekeeper secret unset drops the moved keys, no secret
-reaching the caller; beekeeper secret reveal answers the configuration fields once its classifier
-finds no secret in them; a connector list it cannot rewrite, so --write refuses one under
-beekeeper. --hub and --hub-management-clusters compare the
+The person's local sops moves the values: it decrypts with the person's age identity and encrypts
+under the nearest .sops.yaml; sops set rewrites a connector list as a map, the values handed on
+stdin. --hub and --hub-management-clusters compare the
 token-exchange client's value with the hub's <mc>-token-exchange-credentials, which must stay one
 value; --write refuses when they differ.`
 
@@ -96,13 +92,13 @@ func newDexSplitCmd() *cobra.Command {
 	f.StringVar(&o.ManagementClusters, "management-clusters", "", "checkout of the installation's management-clusters repository")
 	f.StringVar(&o.Hub, "hub", "", "the hub installation whose muster exchanges tokens with this one")
 	f.StringVar(&o.HubManagementClusters, "hub-management-clusters", "", "checkout of the hub's management-clusters repository")
-	f.StringVar(&vault, "vault", dexsplit.VaultSOPS, "who moves the values: sops (a person) or beekeeper (an agent)")
+	f.StringVar(&vault, "vault", dexsplit.VaultSOPS, "who moves the values: sops, the only vault")
+	_ = f.MarkDeprecated("vault", "sops is the only vault; drop the flag")
 	f.BoolVar(&o.Write, "write", false, "write the split into the checkouts; without it the dry run")
 	f.StringVarP(&output, "output", "o", outputText, "text or json")
 	for _, dir := range []string{"configs", "management-clusters", "hub-management-clusters"} {
 		_ = cmd.MarkFlagDirname(dir)
 	}
-	_ = cmd.RegisterFlagCompletionFunc("vault", cobra.FixedCompletions([]string{dexsplit.VaultSOPS, dexsplit.VaultBeekeeper}, cobra.ShellCompDirectiveNoFileComp))
 	return cmd
 }
 

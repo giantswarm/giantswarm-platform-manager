@@ -157,7 +157,6 @@ func TestCompletion(t *testing.T) {
 	}{
 		{[]string{""}, []string{actionCmd, completionCmd, helpCmd, installationCmd, selfUpdateCmd, templateCmd, versionCmd}},
 		{[]string{installationCmd, ""}, []string{"dex-split", "disable", enableCmd, listCmd, reconcileCmd, verifyCmd}},
-		{[]string{installationCmd, "dex-split", hazel, "--vault", ""}, []string{"sops", "beekeeper"}},
 		{[]string{actionCmd, ""}, []string{"approve", denyCmd, getCmd, listCmd, "merge", "watch"}},
 		{[]string{templateCmd, ""}, caps},
 		{[]string{installationCmd, enableCmd, ""}, nil},

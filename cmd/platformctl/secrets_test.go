@@ -1,7 +1,6 @@
 package main
 
 import (
-	"context"
 	"os"
 	"path/filepath"
 	"strings"
@@ -32,7 +31,7 @@ func TestSecretsComeFromFileEnvAndStdin(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	got, err := readSecrets(context.Background(), srcs, strings.NewReader(placeholder+"-stdin\n"), env, nil)
+	got, err := readSecrets(srcs, strings.NewReader(placeholder+"-stdin\n"), env)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -94,7 +93,7 @@ func TestReadSecretsRefusesEmptyAndMissingSources(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		_, err = readSecrets(context.Background(), srcs, strings.NewReader(""), unset, nil)
+		_, err = readSecrets(srcs, strings.NewReader(""), unset)
 		if err == nil || !strings.Contains(err.Error(), c.want) {
 			t.Errorf("%s: error %v lacks %q", c.pair, err, c.want)
 		}
