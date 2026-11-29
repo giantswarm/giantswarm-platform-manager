@@ -233,6 +233,73 @@ func TestKeepAudiencesLeavesTheRenderWithNothingOnRecord(t *testing.T) {
 	}
 }
 
+func TestKeepSubtreesMusterDurableRunValues(t *testing.T) {
+	const rendered = `muster:
+  muster:
+    oauth:
+      server:
+        existingSecret: muster-oauth
+`
+	const record = rendered + `    # Keep run history across muster restarts.
+    procedures:
+      enabled: true
+      postgres:
+        existingSecret: history
+      dryRun:
+        trustedServers:
+          - example
+  networkPolicy:
+    enabled: true
+    postgres:
+      namespace: db
+      podLabels:
+        cnpg.io/cluster: history
+    principalDex:
+      enabled: true
+    principalAudienceServers:
+      - namespace: agents-example
+        podLabels:
+          app: example
+        port: 8080
+  procedures:
+    admissionPolicy:
+      definitionWriters:
+        - system:serviceaccount:flux-system:agents-example # Flux applies the example organization's Procedures.
+`
+	for _, tc := range []struct {
+		name     string
+		paths    []string
+		want     string
+		wantKept []Kept
+	}{
+		{
+			name:  "with the definition's kept entries",
+			paths: keptPlatformKeys,
+			want:  record,
+			wantKept: []Kept{
+				{List: "muster.muster", Entry: "procedures"},
+				{List: musterKey, Entry: "procedures"},
+				{List: musterKey, Entry: "networkPolicy"},
+			},
+		},
+		{name: "without kept entries", want: rendered},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			doc, ren, err := mapping([]byte(rendered))
+			require.NoError(t, err)
+			_, cur, err := mapping([]byte(record))
+			require.NoError(t, err)
+
+			var kept []Kept
+			keepSubtrees(ren, cur, tc.paths, &kept)
+			out, err := encode(doc)
+			require.NoError(t, err)
+			require.Equal(t, tc.want, string(out))
+			require.ElementsMatch(t, tc.wantKept, kept)
+		})
+	}
+}
+
 func TestKeepSubtreesLeavesTheRendersOwnKeyAndAPathThroughAScalar(t *testing.T) {
 	_, ren, err := mapping([]byte("kagent:\n  providers:\n    anthropic:\n      apiKeySecretRef: kagent-anthropic-key\nmuster:\n  resources: none\n"))
 	if err != nil {

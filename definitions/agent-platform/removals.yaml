@@ -186,6 +186,21 @@ removals:
     reason: >-
       Kept: the tool server URLs muster may send an organization principal's token to are listed by hand here, per audience; they stay
       with the organization principals until the definition renders both
+  - key: configmap:muster.muster.procedures
+    kind: kept
+    reason: >-
+      Kept: the installation enables durable runs in muster, names the servers its dry runs trust and selects the Postgres database
+      for run history here, so this block stays until the definition takes those settings as a choice
+  - key: configmap:muster.procedures
+    kind: kept
+    reason: >-
+      Kept: the installation names who may write Procedures and ProcedureRuns in muster's admission policy here, so the policy
+      stays until the definition takes its writers as a choice
+  - key: configmap:muster.networkPolicy
+    kind: kept
+    reason: >-
+      Kept: muster's network policy lets it reach the history database, Dex and the organization's tool servers here, so it
+      stays until the definition takes the installation's network policy as a choice
   # The installation's own three servers by identity, the entry's url — the server's in-cluster Service as the
   # shared defaults register it, or the server on the installation's own base domain (<domain>: the fact, never a
   # wildcard). Any other entry is nobody's planned change: a registered server's home is its MCPServer object under
