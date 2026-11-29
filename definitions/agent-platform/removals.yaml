@@ -176,6 +176,16 @@ removals:
     reason: >-
       Kept: how much lifetime muster's Dex token must have left before muster hands it out is raised here, so a long agent turn's forwarded
       token outlives the turn; it stays until the shared defaults set it for every installation
+  - key: configmap:muster.muster.oauth.server.organizationPrincipals
+    kind: kept
+    reason: >-
+      Kept: muster's organization principals are listed by hand here, each organization's Dex client with its namespace, toolset and
+      client Secret; they stay until the definition renders an organization's principal when the organization opts in
+  - key: configmap:muster.muster.oauth.server.principalAudiences
+    kind: kept
+    reason: >-
+      Kept: the tool server URLs muster may send an organization principal's token to are listed by hand here, per audience; they stay
+      with the organization principals until the definition renders both
   # The installation's own three servers by identity, the entry's url — the server's in-cluster Service as the
   # shared defaults register it, or the server on the installation's own base domain (<domain>: the fact, never a
   # wildcard). Any other entry is nobody's planned change: a registered server's home is its MCPServer object under
