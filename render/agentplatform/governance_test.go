@@ -67,7 +67,19 @@ func governanceOf(t *testing.T, patch string) (any, any) {
 // shipped state), every governance choice is refused, naming the input:
 // fail closed, so no installation reads as governed while its muster is not.
 // No choice, or the default typed, renders as before with no key written.
+
+// withoutGovernanceRelease clears the governance gates for one test, as the
+// manager ran before the meta chart and muster that take governance were
+// released.
+func withoutGovernanceRelease(t *testing.T) {
+	t.Helper()
+	chart, muster := GovernanceChart, GovernanceMuster
+	GovernanceChart, GovernanceMuster = "", ""
+	t.Cleanup(func() { GovernanceChart, GovernanceMuster = chart, muster })
+}
+
 func TestGovernanceIsRefusedUntilItsReleaseExists(t *testing.T) {
+	withoutGovernanceRelease(t)
 	for _, c := range []struct {
 		name       string
 		governance map[string]any
@@ -167,6 +179,7 @@ func TestPlatformGovernanceIsNoInput(t *testing.T) {
 // Off the governance's release the platform's parts are not written
 // (only the connector admins, which every 4-line chart takes).
 func TestPlatformGovernanceWaitsForItsRelease(t *testing.T) {
+	withoutGovernanceRelease(t)
 	input, secrets := governanceInput(t, nil)
 	delete(input, keyGovernance)
 	got := renderedPatch(t, input, secrets)

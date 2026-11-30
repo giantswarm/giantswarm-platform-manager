@@ -52,13 +52,13 @@ const (
 // platform would not be governed. While it is unset every governance input
 // is refused (fail closed). Set it to the release once it is cut; tests set
 // it to exercise the render.
-var GovernanceChart = ""
+var GovernanceChart = "4.188.0-rc.2"
 
 // GovernanceMuster is the first muster release that reads the governance
 // configuration (the meta chart's agent-platform.muster.governanceFloor).
 // UNSET for the same reason: governed with a muster hold is refused while it
 // is unset, since the meta chart fails the render below it.
-var GovernanceMuster = ""
+var GovernanceMuster = "5.67.0-rc.61"
 
 // The inputs, by their schema paths.
 const (

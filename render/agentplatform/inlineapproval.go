@@ -42,14 +42,14 @@ var (
 	// InlineApprovalChart is the first meta chart that sets
 	// agent-platform.muster.trustedClientsFloor: below it, or with the floor
 	// unset, the meta chart fails the render of an own trustedClients list.
-	InlineApprovalChart = ""
+	InlineApprovalChart = "4.188.0-rc.2"
 	// InlineApprovalMuster is that floor, the first muster that reviews the
 	// portal's workload token and ships muster-approval-decider; an earlier
 	// muster chart's schema refuses the binding.
-	InlineApprovalMuster = ""
+	InlineApprovalMuster = "5.67.0-rc.61"
 	// PortalWorkloadTokenChart is the first portal chart that takes
 	// backstage.musterWorkloadToken; an earlier chart's schema refuses it.
-	PortalWorkloadTokenChart = ""
+	PortalWorkloadTokenChart = "3.53.0-rc.1"
 )
 
 // inputInlineApproval is the input, by its schema path.
