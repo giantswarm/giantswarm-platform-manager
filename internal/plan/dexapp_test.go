@@ -63,7 +63,7 @@ func TestDexAppRefusal(t *testing.T) {
 func TestDexAppRefusalForMaps(t *testing.T) {
 	const name, beforeMaps = "maple", "3.4.0"
 	source := "fleet/management-cluster-bases:" + installations.DexAppBasePath
-	extra := Installation{Name: name, DexClients: []DexClient{{ID: "kagent", SecretRef: "dex-client-kagent"}}} // #nosec G101 -- a Secret name, not a value
+	extra := Installation{Name: name, DexClients: []DexClient{{ID: kagentName, SecretRef: "dex-client-kagent"}}} // #nosec G101 -- a Secret name, not a value
 	connector := Installation{Name: name, DexConnectors: []string{"oakridge-simple-oidc"}}
 	staff := Installation{Name: name, DexStaffConnectors: []string{"giantswarm-gopher-oidc"}}
 	cases := []struct {
@@ -102,7 +102,7 @@ func TestDexAppRefusalForMaps(t *testing.T) {
 func TestDexSecretRefusal(t *testing.T) {
 	// The fixture's clients: the chart's muster key, the portals' client and
 	// the kagent UI's; the Secret names are names, not values.
-	const name, musterKey, portalClient, kagentClient = "maple", "muster", "backstage", "kagent"
+	const name, musterKey, portalClient = "maple", "muster", "backstage"
 	const musterSecret, portalSecret, kagentSecret = "dex-client-muster", "dex-client-backstage", "dex-client-kagent" // #nosec G101 -- Secret names, not values
 	source := "fleet/umbra-configs:" + installations.DexSecretPatchPath(name)
 	extras := installations.DexSecretList{Path: installations.DexExtraStaticClients, Entries: 9}
@@ -112,7 +112,7 @@ func TestDexSecretRefusal(t *testing.T) {
 	clients := Installation{Name: name, DexClients: []DexClient{
 		musterClient,
 		{Client: keyAuthenticator, TrustedPeers: []string{portalClient, "hazel-token-exchange"}},
-		{ID: kagentClient, Name: "kagent-ui", SecretRef: kagentSecret},
+		{ID: kagentName, Name: "kagent-ui", SecretRef: kagentSecret},
 		{ID: portalClient, Name: "Dev Portal", SecretRef: portalSecret},
 	}}
 	builtInOnly := Installation{Name: name, DexClients: []DexClient{musterClient}}
