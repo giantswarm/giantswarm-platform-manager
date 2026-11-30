@@ -737,7 +737,7 @@ func TestVerifyCapabilityReadsBackTheServingChoice(t *testing.T) {
 
 	birchByHand(t, st, c, false)
 	res = verifyRowan(t, c, birch)
-	if res.Inputs.Source != verify.Source(true, false) || res.Refused != "" || !reflect.DeepEqual(res.Inputs.ReadBack, map[string]any{"agentManager.github.tokenExchange.enabled": false, "clusterManager.github.tokenExchange.enabled": false, "modelManager.github.tokenExchange.enabled": false, "skillManager.github.tokenExchange.enabled": false, "organizations.commit.enabled": false, "inlineApproval.enabled": false, "klausGateway.a2aServer.applications": []any{}, "governance.governedServers": map[string]any{"giantswarm-platform-manager/giantswarm-platform-manager": map[string]any{"role": "platformManager", "safe": []any{"get_info", "list_installations", "list_actions", "get_action", "verify_capability"}}}}) || res.Summary[verify.DiffersByInput] != 0 {
+	if res.Inputs.Source != verify.Source(true, false) || res.Refused != "" || !reflect.DeepEqual(res.Inputs.ReadBack, map[string]any{"agentManager.github.tokenExchange.enabled": false, "clusterManager.github.tokenExchange.enabled": false, "modelManager.github.tokenExchange.enabled": false, "skillManager.github.tokenExchange.enabled": false, "organizations.commit.enabled": false, "inlineApproval.enabled": false, "klausGateway.a2aServer.applications": []any{}}) || res.Summary[verify.DiffersByInput] != 0 {
 		t.Fatalf("inputs %q refused %q read back %v summary %v", res.Inputs.Source, res.Refused, res.Inputs.ReadBack, res.Summary)
 	}
 	if serving, _ := res.Inputs.Values["modelServing"].(map[string]any); serving["enabled"] != false {

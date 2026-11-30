@@ -96,10 +96,12 @@ func (g Governance) governs() bool {
 }
 
 // governanceRenders says whether the installation's meta chart takes the
-// governance: the release is cut (GovernanceChart), the 4 line, no chart
-// hold below it. Only then are the platform's parts and any choice written.
+// governance: the release is cut (GovernanceChart), the 4 line, and the
+// installation resolves it (a release candidate only where it follows
+// release candidates; no chart hold below it). Only then are the platform's
+// parts and any choice written: an earlier chart's schema refuses them.
 func (in *Input) governanceRenders() bool {
-	return GovernanceChart != "" && in.Installation.ChartLine == lineFour && holdAdmits(in.Versions.Chart, GovernanceChart)
+	return GovernanceChart != "" && in.Installation.ChartLine == lineFour && resolvable(GovernanceChart, in.Versions.Chart, in.ReleaseCandidates)
 }
 
 // withoutPlatformServers drops from the chosen governedServers the
@@ -189,8 +191,8 @@ func (in *Input) connectorAdmins() render.Map {
 
 // checkGovernance refuses the governance the installation cannot run as
 // chosen: any choice while no meta chart release takes it (GovernanceChart
-// unset), off the 4 chart line, under a hold of the meta chart before that
-// release, governed under a muster hold before the release that reads the
+// unset), off the 4 chart line, where the installation does not resolve that
+// release (a candidate it does not follow, a hold of the meta chart before it), governed under a muster hold before the release that reads the
 // configuration, and what muster refuses to start on or the meta chart
 // refuses to render, and what would drop floors (checkGovernedSource). The
 // schema refuses a role muster does not know (muster's api.GovernanceRoles).
@@ -209,8 +211,8 @@ func (in *Input) checkGovernance() error {
 	if in.Installation.ChartLine != lineFour {
 		return in.refuseOffLineFour(input)
 	}
-	if !holdAdmits(in.Versions.Chart, GovernanceChart) {
-		return refuse(fmt.Sprintf("%s needs the meta chart %s or later, which renders muster's governance configuration, and %s holds it at %s; move or lift the hold first", describe(input), GovernanceChart, describe("versions.chart"), in.Versions.Chart))
+	if !resolvable(GovernanceChart, in.Versions.Chart, in.ReleaseCandidates) {
+		return refuse(fmt.Sprintf("%s needs the meta chart %s or later%s, which renders muster's governance configuration, and this installation resolves the meta chart from %s; move or lift the hold, or wait for the stable release", describe(input), GovernanceChart, candidate(GovernanceChart), orRange(in.Versions.Chart, in.chartSemver())))
 	}
 	if hold := in.Versions.Components[componentMuster]; g.Mode == GovernanceGoverned && hold != "" && (GovernanceMuster == "" || !floorAtLeast(hold, GovernanceMuster)) {
 		floor := GovernanceMuster
