@@ -49,7 +49,7 @@ var (
 	InlineApprovalMuster = "5.67.0-rc.61"
 	// PortalWorkloadTokenChart is the first portal chart that takes
 	// backstage.musterWorkloadToken; an earlier chart's schema refuses it.
-	PortalWorkloadTokenChart = "3.53.0-rc.1"
+	PortalWorkloadTokenChart = "3.53.0-rc.1" // #nosec G101 -- a chart version, not a credential
 )
 
 // inputInlineApproval is the input, by its schema path.
