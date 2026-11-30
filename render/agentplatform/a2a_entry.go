@@ -134,6 +134,17 @@ func (in *Input) a2aRoute() render.Map {
 	})}
 }
 
+// withA2AServerToken lets klaus-gateway fetch the installation Dex's key set
+// on a private installation, where Dex's hostname resolves to a private
+// address its JWKS fetch refuses by default. The chart leaves this key to the
+// operator.
+func (in *Input) withA2AServerToken(values render.Map) render.Map {
+	if !in.A2AEntry.Enabled || !in.Installation.Private {
+		return values
+	}
+	return append(values, e("a2aServer", render.Map{e("token", render.Map{e("allowPrivateIpJwksHosts", []string{in.host("dex")})})}))
+}
+
 func a2aSecretRef(reference A2ASecretRef) render.Map {
 	return render.Map{e("name", reference.Name), e("key", reference.Key)}
 }

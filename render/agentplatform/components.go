@@ -100,7 +100,7 @@ func (in *Input) componentValues(m render.Map) render.Map {
 		m = append(m, e("agentManager", in.agentManagerRouteValues()))
 	}
 	if in.klausGateway() {
-		m = append(m, e("klausGateway", in.klausGatewayValues()))
+		m = append(m, e("klausGateway", in.withA2AServerToken(in.klausGatewayValues())))
 	}
 	if in.clusterManager() {
 		m = append(m, e(componentClusterManager, in.clusterManagerValues()))

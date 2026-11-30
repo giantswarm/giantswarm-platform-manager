@@ -144,3 +144,18 @@ func TestA2AEntryRefusals(t *testing.T) {
 		})
 	}
 }
+
+func TestA2AEntryPrivateInstallationAllowsDexJWKS(t *testing.T) {
+	for _, private := range []bool{false, true} {
+		input, _ := a2aEntryInput(t)
+		input["installation"].(map[string]any)["private"] = private
+		parsed, err := Parse(input)
+		require.NoError(t, err)
+		token, _ := mapValue(parsed.withA2AServerToken(parsed.klausGatewayValues()), "a2aServer").(render.Map)
+		if !private {
+			require.Nil(t, token)
+			continue
+		}
+		require.Equal(t, []string{parsed.host("dex")}, mapValue(mapValue(token, "token").(render.Map), "allowPrivateIpJwksHosts"))
+	}
+}

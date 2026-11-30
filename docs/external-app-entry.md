@@ -72,6 +72,12 @@ when the external issuer has its own connector. The definition refuses an unknow
 or email-based mapping. It prefixes external groups through the upstream OIDC
 connector's `claimModifications.modifyGroupNames.prefix`, preserving groups from
 the installation's own Dex. Existing RBAC bindings must match these identities.
+The prefix also reaches muster's token exchanges to backend MCP servers: a
+backend connector that admits users by group must list the prefixed groups
+(`<connector>:<group>`) to admit outside users.
+
+On a private installation the definition lets klaus-gateway fetch Dex's key set
+from its private address (`klausGateway.a2aServer.token.allowPrivateIpJwksHosts`).
 Changing the API's username mapping and its bindings needs a separately reviewed
 migration; enabling this entry does not perform that migration. Live verification
 must also prove that tokens without an end-user identity are refused.
