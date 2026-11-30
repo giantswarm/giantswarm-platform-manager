@@ -297,6 +297,11 @@ func (in *Input) configmapPatch() render.Map {
 		}))
 	}
 	m = append(m, e("muster", in.musterValues()))
+	if in.inlineApproval() {
+		// The portal runs as a release of its own; its client is named here so
+		// the meta chart takes it as muster's trusted client (inlineapproval.go).
+		m = append(m, e("backstage", render.Map{e("oidcClientId", in.inlineApprovalClient())}))
+	}
 	targets := in.Installation.Federation.Targets
 	var mcps render.Map
 	if len(targets) > 0 {
@@ -340,6 +345,7 @@ func (in *Input) configmapPatch() render.Map {
 	}
 	m = in.organizationsValues(m)
 	m = in.platformTenantValues(m)
+	m = in.governanceValues(m)
 	if len(in.MCPBackends) > 0 {
 		m = append(m, e("networkPolicy", render.Map{e("mcpBackends", in.mcpBackends())}))
 	}
@@ -521,7 +527,20 @@ func (in *Input) musterValues() render.Map {
 	if in.hasPrivateTarget() {
 		muster = append(muster, e("extraCaFile", extraCaFile()))
 	}
-	return render.Map{e("muster", append(muster, e("oauth", oauth)))}
+	if in.inlineApproval() {
+		muster = append(muster, e("approval", in.musterApproval()))
+	}
+	out := render.Map{e("muster", append(muster, e("oauth", oauth)))}
+	rbac := in.connectorAdmins()
+	comment := "Giant Swarm's connector admins and workflow editors: the admin groups\nbound to muster's mcpserver-editor and workflow-editor Roles (the meta chart\nappends the platform team)."
+	if in.inlineApproval() {
+		rbac = append(rbac, e("approvalDecider", in.approvalDecider()))
+		comment += "\nThe portal's ServiceAccount, bound to muster-approval-decider: muster takes\na person's inline approval decision only with its token beside theirs."
+	}
+	if rbac != nil {
+		out = append(out, render.Entry{Key: "rbac", Value: rbac, Comment: comment})
+	}
+	return out
 }
 
 // dexClientRef is the referenced-Secret form of a Dex client secret.
