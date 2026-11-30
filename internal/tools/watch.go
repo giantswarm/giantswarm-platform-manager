@@ -8,16 +8,15 @@ import (
 	"strings"
 	"time"
 
+	tooldescmcpgo "github.com/giantswarm/mcp-toolkit/tooldesc/mcpgo"
+	urlelicitationmcpgo "github.com/giantswarm/mcp-toolkit/urlelicitation/mcpgo"
 	"github.com/mark3labs/mcp-go/mcp"
 	mcpserver "github.com/mark3labs/mcp-go/server"
-
-	"github.com/giantswarm/mcp-toolkit/tooldesc"
 
 	"github.com/giantswarm/giantswarm-platform-manager/definitions"
 	"github.com/giantswarm/giantswarm-platform-manager/internal/actions"
 	"github.com/giantswarm/giantswarm-platform-manager/internal/identity"
 	"github.com/giantswarm/giantswarm-platform-manager/internal/installations"
-	"github.com/giantswarm/giantswarm-platform-manager/internal/live"
 	"github.com/giantswarm/giantswarm-platform-manager/internal/verify"
 	"github.com/giantswarm/giantswarm-platform-manager/render"
 	"github.com/giantswarm/giantswarm-platform-manager/render/agentplatform"
@@ -80,7 +79,7 @@ type WatchResult struct {
 
 func (t *Tools) registerWatchTool(s *mcpserver.MCPServer) {
 	s.AddTool(mcp.NewTool(ToolWatchAction,
-		tooldesc.Describe("Follow a merged action's rollout on the installation, as you. Call again while it is rolling out.",
+		tooldescmcpgo.Describe("Follow a merged action's rollout on the installation, as you. Call again while it is rolling out.",
 			"Reads Flux readiness through muster as you, runs probes and reports to the review thread. Stages reach enabled, waiting for the customer, or failed with the red probe named. Re-read failures after fixing them. Unread checks name their fix. The actor uses "+ToolMergeAction+" to advance past enabled stages or customer model waits. Watch merged stages before re-reading waits. A reverted action is withdrawn by its actor with "+ToolDenyAction+". Anyone signed in may watch."),
 		mcp.WithIdempotentHintAnnotation(true), mcp.WithDestructiveHintAnnotation(false),
 		mcp.WithString(ArgAction, mcp.Required(), mcp.Description("The Action's name.")),
@@ -175,7 +174,7 @@ func (t *Tools) watch(ctx context.Context, args map[string]any) (any, error) {
 		Inputs: verify.Inputs{Source: "action " + a.Name, Values: inputs, Typed: a.Spec.Inputs}, Kept: current.KeptOnRecord(st.Name), Cluster: cluster, Probes: t.d.Probes, Person: id.String(), AnonymousProbes: true, Rollout: true, BrowseOnly: agentplatform.BrowseOnly(st.Name), Log: t.d.Log}
 	liveRecord(&opts, *a, st.Name)
 	res := verify.CompareLive(ctx, opts)
-	if err := live.Pending(ctx); err != nil {
+	if err := urlelicitationmcpgo.PendingInput(ctx); err != nil {
 		return nil, err
 	}
 	res.Caller = id.String()

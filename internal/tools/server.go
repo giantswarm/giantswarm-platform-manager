@@ -12,11 +12,12 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/giantswarm/mcp-oauth/providers"
+	brandmcpgo "github.com/giantswarm/mcp-toolkit/brand/mcpgo"
+	tooldescmcpgo "github.com/giantswarm/mcp-toolkit/tooldesc/mcpgo"
+	urlelicitationmcpgo "github.com/giantswarm/mcp-toolkit/urlelicitation/mcpgo"
 	"github.com/mark3labs/mcp-go/mcp"
 	mcpserver "github.com/mark3labs/mcp-go/server"
-
-	"github.com/giantswarm/mcp-toolkit/brand"
-	"github.com/giantswarm/mcp-toolkit/tooldesc"
 
 	"github.com/giantswarm/giantswarm-platform-manager/definitions"
 	"github.com/giantswarm/giantswarm-platform-manager/internal/actions"
@@ -194,11 +195,11 @@ func (t *Tools) MCPServer() *mcpserver.MCPServer {
 	s := mcpserver.NewMCPServer(ToolPrefix, t.d.Version,
 		mcpserver.WithToolHandlerMiddleware(rejectUnsupportedRequestState),
 		mcpserver.WithToolCapabilities(false),
-		brand.WithGiantSwarmIcon(),
+		brandmcpgo.WithGiantSwarmIcon(),
 		mcpserver.WithInstructions("Giant Swarm's platform manager: enables, reconciles, disables and verifies platform capabilities on installations as the person calling. Call "+ToolGetInfo+" first. "+ToolListInstallations+" shows each capability's state per installation. "+ToolEnableCapability+", "+ToolReconcileCapability+" and "+ToolDisableCapability+" with dryRun: true answer the plan; mode commit opens pull requests to the installation's GitOps repositories as you, through an Action: the capability-owning team approves it in a Slack Team review ("+ToolApproveAction+", "+ToolDenyAction+"), the actor merges it ("+ToolMergeAction+") and "+ToolWatchAction+" follows the rollout. "+ToolVerifyCapability+" compares an installation's repositories with a definition, "+ToolVerifyInstallation+" the running installation through muster. "+ToolGetAction+" and "+ToolListActions+" read the Action records."),
 	)
 	s.AddTool(mcp.NewTool(ToolGetInfo,
-		tooldesc.Describe("Who you are to this server, the capability definitions with their input schemas, and how writes are approved.",
+		tooldescmcpgo.Describe("Who you are to this server, the capability definitions with their input schemas, and how writes are approved.",
 			"Call it first. Also the write tools, where the Action records live, and the identity forwarding this call carried for the live tools."),
 		readOnly(),
 	), t.getInfo)
@@ -341,6 +342,57 @@ func apiURL(u string) string {
 // seventh to the text. An answer above the limit is refused here instead,
 // with its size, the limit and the way to ask for less.
 const AnswerLimit = 1 << 20
+
+// URLElicitor relays URL elicitations with state bound to a validated caller.
+type URLElicitor = urlelicitationmcpgo.Elicitor[*providers.UserInfo]
+
+type invalidRequestState struct{ reason string }
+
+func (e invalidRequestState) Error() string { return e.reason }
+
+func (e invalidRequestState) JSONRPCError() mcp.JSONRPCError {
+	return mcp.JSONRPCError{
+		JSONRPC: mcp.JSONRPC_VERSION,
+		Error: mcp.JSONRPCErrorDetails{
+			Code: mcp.INVALID_PARAMS, Message: e.Error(),
+		},
+	}
+}
+
+// rejectUnsupportedRequestState keeps continuations on tools that validate them.
+func rejectUnsupportedRequestState(next mcpserver.ToolHandlerFunc) mcpserver.ToolHandlerFunc {
+	return func(ctx context.Context, request mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+		if request.Params.RequestState != "" {
+			switch request.Params.Name {
+			case ToolVerifyInstallation, ToolMergeAction, ToolWatchAction:
+			default:
+				return nil, mcpserver.NewHandlerError(invalidRequestState{reason: "requestState is not supported by this tool"})
+			}
+		}
+		return next(ctx, request)
+	}
+}
+
+// relayURLElicitations passes URL interactions muster requests during next
+// on to its caller, with requestState sealed for that caller.
+func (t *Tools) relayURLElicitations(next mcpserver.ToolHandlerFunc) mcpserver.ToolHandlerFunc {
+	return urlelicitationmcpgo.RelayMiddleware(t.d.URLElicitations, t.relayCaller)(next)
+}
+
+// relayCaller is the person the forwarded ID token names, as the request
+// state is sealed for: its issuer, subject and client; false without an
+// accepted token.
+func (t *Tools) relayCaller(ctx context.Context) (*providers.UserInfo, bool) {
+	token, ok := identity.ForwardedTokenFromContext(ctx)
+	if !ok || t.d.Live == nil {
+		return nil, false
+	}
+	who, err := t.d.Live.Verify(ctx, token)
+	if err != nil {
+		return nil, false
+	}
+	return &providers.UserInfo{Issuer: who.Issuer, ID: who.Subject, ClientID: who.Client, Email: who.Email}, true
+}
 
 // result renders v as the tool's JSON text, or err as a tool error.
 func result(v any, err error) (*mcp.CallToolResult, error) {
