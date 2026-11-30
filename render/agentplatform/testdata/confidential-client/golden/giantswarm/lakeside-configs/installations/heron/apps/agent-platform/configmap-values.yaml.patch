@@ -55,6 +55,11 @@ kagent:
       existingSecret: kagent-oauth2-proxy-credentials
     extraArgs:
       oidc-extra-audience: dex-k8s-authenticator,kagent # gitleaks:allow
+  controller:
+    auth:
+      audiences:
+        - 00000000-0000-4000-8000-000000000003
+        - dex-k8s-authenticator
 muster:
   muster:
     oauth:

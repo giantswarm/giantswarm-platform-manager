@@ -192,3 +192,40 @@ func TestKeepAudiencesKeepsTheRecordsTrustedIssuersByIssuer(t *testing.T) {
 		t.Errorf("the record's issuer is listed twice:\n%s", s)
 	}
 }
+
+// The kagent controller's trusted audiences keep the clients an installation
+// trusts besides the render's, after them, in the record's order; an
+// installation without the list on record keeps the render's.
+func TestKeepAudiencesKeepsTheControllersOwnEntries(t *testing.T) {
+	const rendered = `kagent:
+  controller:
+    auth:
+      audiences:
+        - muster-client
+        - dex-k8s-authenticator
+        - portal-client
+`
+	const current = `kagent:
+  controller:
+    auth:
+      audiences:
+        - muster-client
+        - dex-k8s-authenticator
+        - kagent
+        - hand-kept-portal
+`
+	got, kept, err := keepAudiences([]byte(rendered), []byte(current))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []Kept{{List: ListControllerAudiences, Entry: "kagent"}, {List: ListControllerAudiences, Entry: "hand-kept-portal"}}
+	if !slices.Equal(kept, want) {
+		t.Fatalf("kept %v, want %v", kept, want)
+	}
+	if !strings.Contains(string(got), "- portal-client\n        - kagent\n        - hand-kept-portal\n") {
+		t.Fatalf("the controller's list does not keep the record's entries after the render's:\n%s", got)
+	}
+	if _, kept, err := keepAudiences([]byte(rendered), []byte("kagent: {}\n")); err != nil || kept != nil {
+		t.Fatalf("no list on record: kept %v, err %v", kept, err)
+	}
+}

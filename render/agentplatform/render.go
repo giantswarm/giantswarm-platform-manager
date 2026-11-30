@@ -424,8 +424,9 @@ func (in *Input) portalJWTProvider() render.Map {
 const kagentModelMaxTokens = 32000
 
 // kagentValues is the kagent section: the UI's oauth2-proxy with its
-// credentials Secret and the audiences it accepts, the controller's session
-// idle TTL where the person chose one (sessions.idleTTL), and, where the meta
+// credentials Secret and the audiences it accepts, the controller's trusted
+// audiences (controllerAudiences) and its session idle TTL where the person
+// chose one (sessions.idleTTL), and, where the meta
 // chart still takes it (declaresModels), the model provider wired through the
 // edge to the key Secret the installation creates (modelKeySecret; no file is
 // rendered for it) with the output cap of a call. From modelFreeChart on the
@@ -445,10 +446,29 @@ func (in *Input) kagentValues() render.Map {
 		e("config", render.Map{e("existingSecret", kagentOAuth2ProxySecret)}),
 		e("extraArgs", render.Map{e("oidc-extra-audience", strings.Join(in.audiences(), ","))}),
 	}))
+	var controller render.Map
 	if in.SessionIdleTTL != "" {
-		m = append(m, e("controller", render.Map{e("sessionIdleTTL", in.SessionIdleTTL)}))
+		controller = append(controller, e("sessionIdleTTL", in.SessionIdleTTL))
 	}
-	return m
+	controller = append(controller, e("auth", render.Map{e("audiences", in.controllerAudiences())}))
+	return append(m, e("controller", controller))
+}
+
+// controllerAudiences are the clients whose people's tokens the kagent
+// controller accepts, which the meta chart also gives its route's JWT policy:
+// muster's client, the authenticator (a portal calls every installation but
+// its host with a token muster's exchange broker mints for it) and the
+// portals' (portalAudiences), each once. The kagent UI's client is not
+// among them: nothing calls the controller through the UI. The list replaces
+// the shared defaults' whole, so it repeats their entries.
+func (in *Input) controllerAudiences() []string {
+	a := []string{in.Installation.MusterClientID, authenticatorClient}
+	for _, id := range in.portalAudiences() {
+		if !slices.Contains(a, id) {
+			a = append(a, id)
+		}
+	}
+	return a
 }
 
 // postLoginRedirectAllowlist is where muster may send the browser after a
