@@ -253,7 +253,7 @@ func TestKeepSubtreesLeavesTheRendersOwnKeyAndAPathThroughAScalar(t *testing.T) 
 }
 
 func TestKeptPlatformKeysReadTheDefinition(t *testing.T) {
-	for _, want := range []string{"muster.muster.oauth.server.trustedIssuers", "muster.muster.oauth.server.dex.connectorId", "muster.muster.oauth.server.providerTokenRefreshThreshold", "kagent.controller.nodeSelector", "postgres.affinity", "postgres.databases", "kagent.controller.volumes", "kagent.harnesses", "components.toolchain-manager", "toolchain-manager", "kagent.controller.sessionToolImageEgressOrigins"} {
+	for _, want := range []string{"muster.muster.oauth.server.trustedIssuers", "muster.muster.oauth.server.dex.connectorId", "muster.muster.oauth.server.providerTokenRefreshThreshold", "kagent.controller.nodeSelector", "postgres.affinity", "postgres.databases", "kagent.controller.volumes", "kagent.harnesses", "components.toolchain-manager", "toolchain-manager", "kagent.controller.sessionToolImageEgressOrigins", "agent-manager.agentChart", "components.default-agent.versionRange", "agentManager.migration"} {
 		if !slices.Contains(keptPlatformKeys, want) {
 			t.Errorf("the agent-platform definition keeps %s; kept keys: %v", want, keptPlatformKeys)
 		}
@@ -311,4 +311,78 @@ func TestWorkerResourceBudgetSurvivesReconciliation(t *testing.T) {
 	repeated, _, err := keepAudiences([]byte(renderedPlatformPatchLean), output)
 	require.NoError(t, err)
 	require.Equal(t, output, repeated)
+}
+
+// An installation moving its agents to agent chart 3.x by hand (the line, the
+// default agent's range with it, the migration's preflight, cutover and image):
+// a reconcile carries all three from the record into the render, next to the
+// render's own agent-manager and component keys, and a second reconcile over
+// its own output changes nothing.
+func TestAgentChartLineAndMigrationSurviveReconciliation(t *testing.T) {
+	rendered := []byte(renderedPlatformPatchLean + `agent-manager:
+  oauth:
+    enabled: true
+agentManager:
+  route:
+    hostname: agent-manager.example.io
+components:
+  default-agent:
+    enabled: false
+`)
+	current := []byte(`agent-manager:
+  agentChart:
+    # the 3.x line, giantswarm/giantswarm#38902
+    semver: ">=3.0.0 <4.0.0"
+  oauth:
+    enabled: false
+agentManager:
+  route:
+    hostname: other.example.io
+  migration:
+    preflightSemver: ">=3.0.0 <4.0.0"
+    cutover: true
+    image:
+      tag: 4.1.0-rc.2
+components:
+  default-agent:
+    enabled: true
+    versionRange: ">=3.0.0 <4.0.0"
+`)
+	const v3 = ">=3.0.0 <4.0.0"
+	output, kept, err := keepAudiences(rendered, current)
+	require.NoError(t, err)
+	_, ren, err := mapping(output)
+	require.NoError(t, err)
+	for path, want := range map[string]string{
+		"agent-manager.agentChart.semver":        v3,
+		"components.default-agent.versionRange":  v3,
+		"agentManager.migration.preflightSemver": v3,
+		"agentManager.migration.cutover":         "true",
+		"agentManager.migration.image.tag":       "4.1.0-rc.2",
+	} {
+		n := at(ren, strings.Split(path, ".")...)
+		require.NotNil(t, n, "%s: not carried into the render:\n%s", path, output)
+		require.Equal(t, want, n.Value, path)
+	}
+	for path, want := range map[string]string{
+		"agent-manager.oauth.enabled":      "true",
+		"agentManager.route.hostname":      "agent-manager.example.io",
+		"components.default-agent.enabled": "false",
+	} {
+		n := at(ren, strings.Split(path, ".")...)
+		require.NotNil(t, n, path)
+		require.Equal(t, want, n.Value, "%s: the render's own key is the definition's", path)
+	}
+	require.Contains(t, string(output), "# the 3.x line, giantswarm/giantswarm#38902")
+	for _, w := range []Kept{
+		{List: testAgentManagerApp, Entry: "agentChart"},
+		{List: "components.default-agent", Entry: "versionRange"},
+		{List: "agentManager", Entry: "migration"},
+	} {
+		require.Contains(t, kept, w)
+	}
+
+	repeated, _, err := keepAudiences(rendered, output)
+	require.NoError(t, err)
+	require.Equal(t, string(output), string(repeated))
 }
