@@ -157,12 +157,13 @@ func TestGovernanceDeleted(t *testing.T) {
 // tightening one; while it is unset a hold changes no governance.
 func TestMusterHoldBelowTheGovernanceRelease(t *testing.T) {
 	hold := func(r string) GovernanceSnapshot { return GovernanceSnapshot{keyMusterHold: r} }
+	gate := agentplatform.GovernanceMuster
+	t.Cleanup(func() { agentplatform.GovernanceMuster = gate })
+	agentplatform.GovernanceMuster = ""
 	if g := GovernanceBetween(GovernanceSnapshot{}, hold(">=5.60.0 <6.0.0")); len(g.Lines) != 0 {
 		t.Fatalf("a hold with the gate unset: %+v", g)
 	}
-	gate := agentplatform.GovernanceMuster
 	agentplatform.GovernanceMuster = "5.70.0"
-	t.Cleanup(func() { agentplatform.GovernanceMuster = gate })
 	g := GovernanceBetween(GovernanceSnapshot{}, hold(">=5.60.0 <6.0.0"))
 	if len(g.Loosens) != 1 || !strings.Contains(g.Loosens[0], "muster hold none → &gt;=5.60.0 &lt;6.0.0") {
 		t.Fatalf("a hold below the gate: %+v", g)
