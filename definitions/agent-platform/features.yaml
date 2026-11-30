@@ -138,5 +138,5 @@ features:
       - {id: portal-database-client, kind: backstage, key: agent-platform/app-config.yaml backend.database.client}
       - {id: portal-extra-app-config, kind: backstage, key: agent-platform/values.yaml backstage.extraAppConfig (the Component's app-config file and its checksum)}
       - {id: portal-workload-token, kind: backstage, key: "agent-platform/values.yaml backstage.musterWorkloadToken (the portal's projected token for muster, named in muster.workloadTokenFile)"}
-      - {id: portal-approval-decider, kind: configmap, key: "muster.rbac.approvalDecider (the portal's ServiceAccount bound to muster-approval-decider)"}
+      - {id: portal-inline-approval, kind: configmap, key: "muster.rbac.approvalDecider / muster.muster.approval / backstage.oidcClientId (the portal's ServiceAccount bound to muster-approval-decider, and its Dex client as muster's trusted client)"}
       - {id: portal-helmrelease-values-from, kind: backstage, key: agent-platform/kustomization.yaml patches (the HelmRelease valuesFrom patch)}

@@ -363,7 +363,7 @@ func (in *Input) portalAppConfig() render.Map {
 // backend's traces and its scraped metrics where the chart takes them, and,
 // for a chat on Vertex, the Google project and location the chart exports to
 // the pod, and the portal's workload token for muster where
-// portalWorkloadToken is on (workloadtoken.go). No list: the portal's environment is the customer-portal
+// inlineApproval is on (inlineapproval.go). No list: the portal's environment is the customer-portal
 // definition's.
 func (in *Input) portalValues() render.Map {
 	fragment := render.Map{e("filename", portalAppConfigFile), e("configMapRef", portalAppConfigMap)}
@@ -371,7 +371,7 @@ func (in *Input) portalValues() render.Map {
 		fragment = append(fragment, e("checksum", fmt.Sprintf("%x", sha256.Sum256(render.MustYAML(in.portalAppConfig())))))
 	}
 	backstage := render.Map{e("extraAppConfig", []render.Map{fragment})}
-	if in.portalWorkloadToken() {
+	if in.inlineApproval() {
 		// The portal's workload token for muster (workloadtoken.go).
 		backstage = append(backstage, e("musterWorkloadToken", render.Map{e("enabled", true)}))
 	}

@@ -198,11 +198,10 @@ type Input struct {
 	// and the servers muster governs (governance.*), read back from the
 	// configmap patch on record so a reconcile keeps it (governance.go).
 	Governance Governance
-	// PortalWorkloadToken is the person's choice to wire the portal's
-	// workload identity for muster's inline approval
-	// (portalWorkloadToken.enabled, workloadtoken.go), read back from the
-	// configmap patch on record.
-	PortalWorkloadToken bool
+	// InlineApproval is the person's choice to wire the portal's inline
+	// tool approval (inlineApproval.enabled, inlineapproval.go), read back
+	// from the configmap patch on record.
+	InlineApproval bool
 	// Components are the components the policy gives the installation, by
 	// name: its organisation's list and, where the policy names a Slack app
 	// for the installation, the chat gateway.
@@ -370,6 +369,9 @@ type PortalRef struct {
 	GrafanaWired  bool                 `json:"grafanaWired,omitempty"`
 	HandKeptChat  bool                 `json:"handKeptChat,omitempty"`
 	Installations []PortalInstallation `json:"installations,omitempty"`
+	// ServiceAccount is the ServiceAccount the portal's pods run as, where
+	// its values on record name the chart other than its default.
+	ServiceAccount string `json:"serviceAccount,omitempty"`
 }
 
 // PortalInstallation is an installation a portal shows that runs the agent
@@ -746,10 +748,10 @@ type document struct {
 		} `json:"platform"`
 		PlatformTeam *[]Subject `json:"platformTeam"`
 	} `json:"tenants"`
-	Governance          Governance `json:"governance"`
-	PortalWorkloadToken struct {
+	Governance     Governance `json:"governance"`
+	InlineApproval struct {
 		Enabled bool `json:"enabled"`
-	} `json:"portalWorkloadToken"`
+	} `json:"inlineApproval"`
 	Versions Versions `json:"versions"`
 }
 
@@ -966,7 +968,7 @@ func Parse(raw any) (*Input, error) {
 	in.PlatformTenant = PlatformTenant{Users: d.Tenants.Platform.Users, Editors: d.Tenants.Platform.Editors, PlatformTeam: d.Tenants.PlatformTeam, Viewers: d.MusterMcpServerViewers}
 	in.Governance = d.Governance
 	in.Governance.withoutPlatformServers()
-	in.PortalWorkloadToken = d.PortalWorkloadToken.Enabled
+	in.InlineApproval = d.InlineApproval.Enabled
 	in.selectLine(pol.targetLine(in.Installation))
 	if err := in.checkRecord(); err != nil {
 		return nil, err
@@ -1171,7 +1173,7 @@ func (in *Input) checkRecord() error {
 	if err := in.checkGovernance(); err != nil {
 		return err
 	}
-	if err := in.checkPortalWorkloadToken(); err != nil {
+	if err := in.checkInlineApproval(); err != nil {
 		return err
 	}
 	if in.Installation.Private && in.klausGateway() && !holdAdmits(in.Versions.Components[componentMuster], "5.64.0") {

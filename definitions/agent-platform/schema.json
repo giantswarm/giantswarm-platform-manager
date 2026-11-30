@@ -57,7 +57,8 @@
                 "name": {"type": "string", "minLength": 1, "description": "The installation's name: its kagent entry and the name and provider of its muster entry derive from it."},
                 "baseDomain": {"type": "string", "minLength": 1, "description": "The installation's base domain: its muster's URL derives from it."}
               }}},
-              "chartLine": {"type": "string", "x-source": "registry", "description": "The chart line the portal follows: the ref its directory kustomization (management-clusters/<host>/extras/backstage/backstage/kustomization.yaml) patches onto the fleet base's backstage OCIRepository — the customer-portal definition's chart.line (>=A <B, or >=A.B.C-0 following the release candidates) or a tag. Before backstage 1.1.0 the portal's agent-platform plugin composes the agent's HelmRelease itself and reads the agents' Flux identity from agentPlatform.fluxServiceAccountName, which the portal section then names (kagent-flux); from 1.1.0 agents are created through agent-manager and the key is not read. Absent when the kustomization patches no ref: a plan with kagent on an installation whose hosted portal carries none, or one of another form, is refused naming the file."}
+            "serviceAccount": {"type": "string", "pattern": "^[a-z0-9]([-a-z0-9]*[a-z0-9])?$", "x-source": "registry", "description": "The ServiceAccount the portal's pods run as: the chart's name where the portal's values on record (management-clusters/<host>/extras/backstage/backstage/app-config.yaml, data.values) set one. Absent, the chart's default, backstage. The inline approval binds it (inlineApproval.enabled)."},
+            "chartLine": {"type": "string", "x-source": "registry", "description": "The chart line the portal follows: the ref its directory kustomization (management-clusters/<host>/extras/backstage/backstage/kustomization.yaml) patches onto the fleet base's backstage OCIRepository — the customer-portal definition's chart.line (>=A <B, or >=A.B.C-0 following the release candidates) or a tag. Before backstage 1.1.0 the portal's agent-platform plugin composes the agent's HelmRelease itself and reads the agents' Flux identity from agentPlatform.fluxServiceAccountName, which the portal section then names (kagent-flux); from 1.1.0 agents are created through agent-manager and the key is not read. Absent when the kustomization patches no ref: a plan with kagent on an installation whose hosted portal carries none, or one of another form, is refused naming the file."}
             }
           }
         },
@@ -895,19 +896,19 @@
         }
       }
     },
-    "portalWorkloadToken": {
+    "inlineApproval": {
       "type": "object",
       "additionalProperties": false,
-      "description": "One choice: the portal's own workload identity for muster's inline tool approval.",
+      "description": "One choice: the portal's inline tool approval.",
       "properties": {
         "enabled": {
           "type": "boolean",
           "default": false,
           "x-source": "person",
-          "x-readback": {"file": "configmap", "key": "muster.rbac.approvalDecider", "kind": "present"},
+          "x-readback": {"file": "configmap", "key": "muster.rbac.approvalDecider.subjects.[namespace=backstage]", "kind": "present"},
           "x-feature": "portal",
-          "x-renders": ["configmap:muster.rbac.approvalDecider", "backstage:agent-platform/values:backstage.musterWorkloadToken"],
-          "description": "Let the portal decide tool approvals inline in its chat (giantswarm/giantswarm#38902): bind muster's Role muster-approval-decider to the portal's ServiceAccount backstage/backstage (muster.rbac.approvalDecider.subjects) and have the portal's chart project that ServiceAccount's token for audience muster and name it in muster.workloadTokenFile (backstage.musterWorkloadToken.enabled in the Component's values). muster takes a person's decision from the portal only with that token beside the person's; off, the default, the chat opens muster's approval page instead. Either half alone decides nothing. Needs a portal on this installation (the token is valid only in its own cluster), the 4 chart line, the meta chart and muster releases that ship the Role, and a portal chart line that admits the chart projecting the token; refused otherwise, and refused while either release is unset. muster must also trust the portal's dedicated client (muster.muster.approval.trustedClients), which this input does not write. Read back from the binding's presence in the configmap patch on record, so a reconcile keeps it."
+          "x-renders": ["configmap:backstage.oidcClientId", "configmap:muster.muster.approval.trustedClients", "configmap:muster.rbac.approvalDecider", "backstage:agent-platform/values:backstage.musterWorkloadToken"],
+          "description": "Let the portal running on this installation decide tool approvals inline in its chat (giantswarm/giantswarm#38902). muster takes a person's decision from the portal only with a token of a client it trusts with approvals, the portal backend's own ServiceAccount token beside it, and that ServiceAccount bound to its Role muster-approval-decider. On, the configmap patch names the portal's Dex client (backstage, the definition's portal client, read from the record) as the portal's own (backstage.oidcClientId) and muster's one trusted client (muster.muster.approval.trustedClients), binds muster-approval-decider to the portal's ServiceAccount (installation.portals[*].serviceAccount, else backstage) in namespace backstage, and the Component's values have the portal's chart project the token for audience muster and name it in muster.workloadTokenFile (backstage.musterWorkloadToken.enabled). Off, the default, the chat opens muster's approval page instead. Needs a portal running on this installation (the token is valid only in its own cluster; a portal on another installation opens muster's page), signing in through the definition's portal client, the 4 chart line, and a meta chart, muster and portal chart line this installation resolves to at or above InlineApprovalChart, InlineApprovalMuster and PortalWorkloadTokenChart (a release candidate only where the installation, or the portal's line, follows them); refused otherwise, and while any of the three is unset. Read back from the portal's binding in the configmap patch on record, so a reconcile keeps it."
         }
       }
     },

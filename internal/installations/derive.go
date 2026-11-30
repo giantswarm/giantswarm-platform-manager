@@ -40,11 +40,15 @@ import (
 // whether its Grafana plugin is wired: its app-config carries the plugin's
 // proxy endpoint.
 type Portal struct {
-	Host            string
-	Customer        string
-	Domain          string
-	ClientID        string
-	ChartLine       string
+	Host      string
+	Customer  string
+	Domain    string
+	ClientID  string
+	ChartLine string
+	// ServiceAccount is the ServiceAccount the portal's pods run as: the
+	// chart's name where the portal's values on record set one, else empty
+	// (the chart's default, render.PortalServiceAccount).
+	ServiceAccount  string
 	Broker          string
 	Installations   []string
 	Tunnelled       []string
@@ -99,15 +103,16 @@ type FederatedInstallation struct {
 // installation's plan renders it. A hand-kept portal carries its own section
 // for the installations it proxies, so its list is not read.
 type PortalRef struct {
-	Installation  string               `json:"installation"`
-	Customer      string               `json:"customer"`
-	Domain        string               `json:"domain"`
-	ClientID      string               `json:"clientId,omitempty"`
-	HandKept      bool                 `json:"handKept,omitempty"`
-	GrafanaWired  bool                 `json:"grafanaWired,omitempty"`
-	HandKeptChat  bool                 `json:"handKeptChat,omitempty"`
-	ChartLine     string               `json:"chartLine,omitempty"`
-	Installations []PortalInstallation `json:"installations,omitempty"`
+	Installation   string               `json:"installation"`
+	Customer       string               `json:"customer"`
+	Domain         string               `json:"domain"`
+	ClientID       string               `json:"clientId,omitempty"`
+	HandKept       bool                 `json:"handKept,omitempty"`
+	GrafanaWired   bool                 `json:"grafanaWired,omitempty"`
+	HandKeptChat   bool                 `json:"handKeptChat,omitempty"`
+	ChartLine      string               `json:"chartLine,omitempty"`
+	ServiceAccount string               `json:"serviceAccount,omitempty"`
+	Installations  []PortalInstallation `json:"installations,omitempty"`
 }
 
 // PortalInstallation is an installation a portal shows that runs the agent
@@ -238,7 +243,7 @@ func (r *Registry) readPortal(ctx context.Context, c *gh.Client, host Installati
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", PortalConfigPath(host.Name), err)
 	}
-	p := &Portal{Host: host.Name, Customer: host.Customer, Domain: hostOf(cfg.BaseURL), HandKept: cfg.HandKept, GrafanaWired: cfg.GrafanaWired, HandKeptChat: cfg.HandKeptChat, Entries: cfg.Installations}
+	p := &Portal{Host: host.Name, Customer: host.Customer, Domain: hostOf(cfg.BaseURL), HandKept: cfg.HandKept, GrafanaWired: cfg.GrafanaWired, HandKeptChat: cfg.HandKeptChat, ServiceAccount: cfg.Name, Entries: cfg.Installations}
 	for name := range cfg.Installations {
 		p.Installations = append(p.Installations, name)
 	}
@@ -707,7 +712,7 @@ func (r *Report) derivePortals(portals []Portal) []string {
 	var targets []string
 	for _, p := range portals {
 		if slices.Contains(p.Installations, r.Name) {
-			r.Portals = append(r.Portals, PortalRef{Installation: p.Host, Customer: p.Customer, Domain: p.Domain, ClientID: p.ClientID, HandKept: p.HandKept, GrafanaWired: p.GrafanaWired, HandKeptChat: p.HandKeptChat, ChartLine: p.ChartLine})
+			r.Portals = append(r.Portals, PortalRef{Installation: p.Host, Customer: p.Customer, Domain: p.Domain, ClientID: p.ClientID, HandKept: p.HandKept, GrafanaWired: p.GrafanaWired, HandKeptChat: p.HandKeptChat, ChartLine: p.ChartLine, ServiceAccount: p.ServiceAccount})
 		}
 		if p.Broker != r.Name {
 			continue
