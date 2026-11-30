@@ -895,6 +895,22 @@
         }
       }
     },
+    "portalWorkloadToken": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "One choice: the portal's own workload identity for muster's inline tool approval.",
+      "properties": {
+        "enabled": {
+          "type": "boolean",
+          "default": false,
+          "x-source": "person",
+          "x-readback": {"file": "configmap", "key": "muster.rbac.approvalDecider", "kind": "present"},
+          "x-feature": "portal",
+          "x-renders": ["configmap:muster.rbac.approvalDecider", "backstage:agent-platform/values:backstage.musterWorkloadToken"],
+          "description": "Let the portal decide tool approvals inline in its chat (giantswarm/giantswarm#38902): bind muster's Role muster-approval-decider to the portal's ServiceAccount backstage/backstage (muster.rbac.approvalDecider.subjects) and have the portal's chart project that ServiceAccount's token for audience muster and name it in muster.workloadTokenFile (backstage.musterWorkloadToken.enabled in the Component's values). muster takes a person's decision from the portal only with that token beside the person's; off, the default, the chat opens muster's approval page instead. Either half alone decides nothing. Needs a portal on this installation (the token is valid only in its own cluster), the 4 chart line, the meta chart and muster releases that ship the Role, and a portal chart line that admits the chart projecting the token; refused otherwise, and refused while either release is unset. muster must also trust the portal's dedicated client (muster.muster.approval.trustedClients), which this input does not write. Read back from the binding's presence in the configmap patch on record, so a reconcile keeps it."
+        }
+      }
+    },
     "versions": {
       "type": "object",
       "additionalProperties": false,

@@ -530,8 +530,14 @@ func (in *Input) musterValues() render.Map {
 		muster = append(muster, e("extraCaFile", extraCaFile()))
 	}
 	out := render.Map{e("muster", append(muster, e("oauth", oauth)))}
-	if admins := in.connectorAdmins(); admins != nil {
-		out = append(out, render.Entry{Key: "rbac", Value: admins, Comment: "Giant Swarm's connector admins and workflow editors: the admin groups\nbound to muster's mcpserver-editor and workflow-editor Roles (the meta chart\nappends the platform team)."})
+	rbac := in.connectorAdmins()
+	comment := "Giant Swarm's connector admins and workflow editors: the admin groups\nbound to muster's mcpserver-editor and workflow-editor Roles (the meta chart\nappends the platform team)."
+	if in.portalWorkloadToken() {
+		rbac = append(rbac, e("approvalDecider", in.approvalDecider()))
+		comment += "\nThe portal's ServiceAccount, bound to muster-approval-decider: muster takes\na person's inline approval decision only with its token beside theirs."
+	}
+	if rbac != nil {
+		out = append(out, render.Entry{Key: "rbac", Value: rbac, Comment: comment})
 	}
 	return out
 }

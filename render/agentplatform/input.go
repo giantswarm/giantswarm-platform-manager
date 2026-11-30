@@ -198,6 +198,11 @@ type Input struct {
 	// and the servers muster governs (governance.*), read back from the
 	// configmap patch on record so a reconcile keeps it (governance.go).
 	Governance Governance
+	// PortalWorkloadToken is the person's choice to wire the portal's
+	// workload identity for muster's inline approval
+	// (portalWorkloadToken.enabled, workloadtoken.go), read back from the
+	// configmap patch on record.
+	PortalWorkloadToken bool
 	// Components are the components the policy gives the installation, by
 	// name: its organisation's list and, where the policy names a Slack app
 	// for the installation, the chat gateway.
@@ -741,8 +746,11 @@ type document struct {
 		} `json:"platform"`
 		PlatformTeam *[]Subject `json:"platformTeam"`
 	} `json:"tenants"`
-	Governance Governance `json:"governance"`
-	Versions   Versions   `json:"versions"`
+	Governance          Governance `json:"governance"`
+	PortalWorkloadToken struct {
+		Enabled bool `json:"enabled"`
+	} `json:"portalWorkloadToken"`
+	Versions Versions `json:"versions"`
 }
 
 // MCPBackend is one in-cluster MCP backend the meta chart's network policy
@@ -958,6 +966,7 @@ func Parse(raw any) (*Input, error) {
 	in.PlatformTenant = PlatformTenant{Users: d.Tenants.Platform.Users, Editors: d.Tenants.Platform.Editors, PlatformTeam: d.Tenants.PlatformTeam, Viewers: d.MusterMcpServerViewers}
 	in.Governance = d.Governance
 	in.Governance.withoutPlatformServers()
+	in.PortalWorkloadToken = d.PortalWorkloadToken.Enabled
 	in.selectLine(pol.targetLine(in.Installation))
 	if err := in.checkRecord(); err != nil {
 		return nil, err
@@ -1160,6 +1169,9 @@ func (in *Input) checkRecord() error {
 		return err
 	}
 	if err := in.checkGovernance(); err != nil {
+		return err
+	}
+	if err := in.checkPortalWorkloadToken(); err != nil {
 		return err
 	}
 	if in.Installation.Private && in.klausGateway() && !holdAdmits(in.Versions.Components[componentMuster], "5.64.0") {

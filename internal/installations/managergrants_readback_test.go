@@ -20,6 +20,7 @@ func managerGrantDefaults(choices map[string]any) map[string]any {
 		"clusterManager.github.tokenExchange.enabled": false,
 		"modelManager.github.tokenExchange.enabled":   false,
 		"skillManager.github.tokenExchange.enabled":   false,
+		inputPortalWorkloadToken:                      false,
 	}
 	maps.Copy(want, choices)
 	return want
