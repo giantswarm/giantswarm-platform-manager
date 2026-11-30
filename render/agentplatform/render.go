@@ -269,6 +269,9 @@ func (in *Input) configmapPatch() render.Map {
 	components := render.Map{e("kagent", render.Map{e("enabled", in.kagent())}),
 		e("agent-manager", render.Map{e("enabled", in.agentManager())})}
 	components = in.componentToggles(components)
+	if in.credentialAPI() {
+		components = append(components, e(componentCredentialAPI, render.Map{e("enabled", true)}))
+	}
 	if in.DefaultAgent.disabled() {
 		components = append(components, e(componentDefaultAgent, render.Map{e("enabled", false)}))
 	}
@@ -344,6 +347,7 @@ func (in *Input) configmapPatch() render.Map {
 		m = append(m, e(componentSkillManager, render.Map{e("github", github)}))
 	}
 	m = in.organizationsValues(m)
+	m = in.credentialAPIValues(m)
 	m = in.platformTenantValues(m)
 	m = in.governanceValues(m)
 	if len(in.MCPBackends) > 0 {
@@ -354,9 +358,14 @@ func (in *Input) configmapPatch() render.Map {
 			e("nodeSelector", render.Map{e(karpenterCapacityType, capacityOnDemand)}),
 		})}))
 	}
+	users := render.Map{e("default", render.Map{e("passwordKey", "valkey-password")})}
+	if in.credentialAPI() {
+		users = append(users, e(credentialAPIValkeyUser, render.Map{
+			e("permissions", credentialAPIValkeyPermissions), e("passwordKey", credentialAPIValkeyPasswordKey)}))
+	}
 	m = append(m, e("valkey", render.Map{e("valkey", render.Map{e("auth", render.Map{
 		e("usersExistingSecret", musterValkeySecret),
-		e("aclUsers", render.Map{e("default", render.Map{e("passwordKey", "valkey-password")})}),
+		e("aclUsers", users),
 	})})}))
 	return m
 }
@@ -613,6 +622,10 @@ func (in *Input) dexPatch() render.Map {
 	// asks Dex for the cluster tokens (audience:server:client_id) through the
 	// client it signed in with, so the peer is that client's id.
 	peers := append(in.portalAudiences(), in.exchange().TrustedPeers()...)
+	if in.credentialAPI() {
+		// credential-api asks for the person's Kubernetes token in its own sign-in.
+		peers = append(peers, componentCredentialAPI)
+	}
 	if len(peers) > 0 {
 		static = append(static, e("dexK8SAuthenticator", render.Map{e("trustedPeers", peers)}))
 	}
@@ -624,6 +637,11 @@ func (in *Input) dexPatch() render.Map {
 	}
 	if in.portalClient() {
 		extra = append(extra, in.portalDexClient())
+	}
+	if in.credentialAPI() {
+		extra = append(extra, render.Map{e("id", componentCredentialAPI), e("name", componentCredentialAPI),
+			e("secretRef", dexClientRef(componentCredentialAPI)),
+			e("redirectURIs", []string{in.credentialAPIRedirectURI()})})
 	}
 	extra = append(extra, in.exchange().DexClients()...)
 	for _, t := range in.federationLogins() {
@@ -862,6 +880,9 @@ func (in *Input) platformExtras(r *render.Result, repo render.Repository, dir st
 		in.generated("oauth-encryption-key", "muster-oauth-encryption-key", render.Base64, 32),
 	}
 	valkeyKeys := []render.SecretKey{in.generated("valkey-password", "muster-valkey-password", render.Alphanumeric, 32)}
+	if in.credentialAPI() {
+		valkeyKeys = append(valkeyKeys, in.credentialAPIValkeyPassword())
+	}
 	revision := in.generatedName("muster-credentials-revision")
 	if in.musterRevision() {
 		oauthKeys = append(oauthKeys, render.GeneratedKey("credentials-revision", revision, render.Alphanumeric, revisionLength))
@@ -929,6 +950,7 @@ func (in *Input) platformExtras(r *render.Result, repo render.Repository, dir st
 		r.Revision(revision, in.managerBrokerKey(grant))
 	}
 	in.componentSecrets(add, secrets)
+	in.credentialAPISecrets(add)
 	names := make([]string, 0, len(files))
 	for _, f := range files {
 		names = append(names, f.Key)

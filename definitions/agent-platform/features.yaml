@@ -57,6 +57,8 @@ features:
       - {id: other-secret-shapes, kind: extras, key: "agent-platform/secrets/ (every other Secret: name, namespace, labels, keys)"}
       - {id: adopted-client-secrets, kind: extras, key: "agent-platform/mcpclients/ (a confidential MCP client's Secret registered by hand, adopted in its file: name, namespace, keys)"}
       - {id: live-kagent-flux-sa, kind: live, key: ServiceAccount kagent-flux}
+      - {id: credential-api, kind: configmap, key: "components.credential-api / credential-api (credential-api, the page where a person writes a credential into a Secret, and the managers that open its operations)"}
+      - {id: live-credential-api-page, kind: live, key: "https://credentials.<domain>/credentials/app.js answered 200 with credential-api's page script, where credentialApi.enabled is on"}
   runtime:
     title: Runtime
     description: kagent, the platform Postgres, connectivity and the chart release.

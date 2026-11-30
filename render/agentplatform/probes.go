@@ -72,6 +72,13 @@ func (in *Input) probes() []render.Probe {
 			Status: 401, Note: "agent-manager's REST API on the gateway refuses a call without the person's token",
 		}))
 	}
+	if in.credentialAPI() {
+		// The page's script proves the gateway routes credentials.<domain> to
+		// the service; the sign-in and the page need an operation.
+		p = append(p, httpProbe(credentialAPIPageDimension, featureSecrets, "https://"+in.host("credentials")+"/credentials/app.js", render.Expectation{
+			Status: 200, BodyContains: "document.getElementById('confirmation')",
+		}))
+	}
 	p = append(p, httpProbe("live-muster-protected-resource", featureToolAccess, "https://"+in.host("muster")+"/.well-known/oauth-protected-resource", render.Expectation{
 		Status: 200, BodyContains: `"resource":"https://` + in.host("muster") + `/mcp"`,
 	}))
@@ -226,6 +233,10 @@ func (in *Input) actions() []render.Action {
 // read muster's credentials (musterConsumers).
 const platformWorkloadsDimension = "live-platform-workloads"
 
+// credentialAPIPageDimension is the live dimension of credential-api's page
+// served on its host.
+const credentialAPIPageDimension = "live-credential-api-page" // #nosec G101 -- a dimension id, not a value
+
 // helmReleases are the HelmReleases the installation's platform consists of:
 // the meta chart, kagent when it runs, the connectivity chart, muster, the
 // servers' registration, agent-platform-operator with the organizations, and
@@ -241,6 +252,9 @@ func (in *Input) helmReleases() []string {
 	// read like the others so the rollout waits for it.
 	if in.Organizations.Enabled {
 		names = append(names, "agent-platform-operator")
+	}
+	if in.credentialAPI() {
+		names = append(names, componentCredentialAPI)
 	}
 	for _, s := range servers {
 		names = append(names, s.Name, s.Name+"-valkey")
@@ -302,6 +316,9 @@ func (in *Input) dexRedirectClients() []dexRedirectClient {
 		for _, p := range in.Installation.Portals {
 			clients = append(clients, dexRedirectClient{id: render.PortalDexClientID, redirectURI: render.PortalRedirectURI(p.Domain, in.Installation.Name)})
 		}
+	}
+	if in.credentialAPI() {
+		clients = append(clients, dexRedirectClient{id: componentCredentialAPI, redirectURI: in.credentialAPIRedirectURI()})
 	}
 	for _, c := range in.confidentialClients() {
 		for _, uri := range c.RedirectURIs {

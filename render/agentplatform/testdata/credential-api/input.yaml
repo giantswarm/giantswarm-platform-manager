@@ -1,0 +1,25 @@
+# A Giant Swarm-owned installation on the 4 chart line whose app collection follows the testing
+# stage, so it runs the platform's release candidates, with credential-api on (credentialApi.enabled)
+# and one manager (credentialApi.managers): the component and its values, its Dex client trusted by
+# dex-k8s-authenticator, its own ACL user on the platform Valkey with its password in muster's Valkey
+# Secret, and its namespace with its Secret, whose Valkey URL carries that password.
+# Invented names, placeholder values.
+input:
+  installation:
+    name: quartz
+    baseDomain: quartz.example.io
+    customer: giantswarm
+    provider: capa
+    private: false
+    chartLine: "4"
+    collectionsStage: testing
+    musterClientId: 00000000-0000-4000-8000-000000000009
+    podCertificateRequest: true
+    federation:
+      hubs: []
+      registryHub: quartz
+      targets: []
+  credentialApi:
+    enabled: true
+    managers:
+      system:serviceaccount:model-manager:model-manager: [tenant-credential-model-]

@@ -896,6 +896,46 @@
         }
       }
     },
+    "credentialApi": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "credential-api (giantswarm/giantswarm#39473): the page on credentials.<domain> where a person writes a credential into a Secret with their own sign-in, and the managers that open its operations.",
+      "properties": {
+        "enabled": {
+          "title": "credential-api",
+          "type": "boolean",
+          "default": false,
+          "x-source": "person",
+          "x-readback": {"file": "configmap", "key": "components.credential-api.enabled"},
+          "x-feature": "secrets",
+          "x-renders": [
+            "configmap:components.credential-api.enabled",
+            "configmap:credential-api.installation",
+            "configmap:valkey.valkey.auth.aclUsers.credential-api",
+            "dex-configmap:oidc.extraStaticClients.<id> (credential-api)",
+            "dex-configmap:oidc.staticClients.dexK8SAuthenticator.trustedPeers",
+            "extras:agent-platform/secrets/muster-valkey-credentials.yaml",
+            "extras:agent-platform/secrets/credential-api.yaml",
+            "extras:agent-platform/secrets/agent-platform-credential-api-namespace.yaml",
+            "extras:agent-platform/secrets/dex-client-<clientId>-secret.yaml"
+          ],
+          "description": "Run credential-api (components.credential-api.enabled, the meta chart 4.187.0-rc.13 or later). On, the configmap patch turns the component on with the installation's name; Dex gets the client credential-api with the redirect URI https://credentials.<domain>/credentials/callback, trusted by dex-k8s-authenticator so its sign-in asks for the person's Kubernetes token; the platform Valkey gets the ACL user credential-api, limited to its own keys (credential-api:*) and GET, SET, GETDEL and DEL, its password a key of muster-valkey-credentials; and the extras carry the namespace agent-platform-credential-api with the Secret credential-api (client-secret, session-key, valkey-url with the user credential-api). A change of the Valkey password does not restart credential-api: restart it by hand (kubectl -n agent-platform-credential-api rollout restart deployment/credential-api). The 4 chart line only, and a meta chart this installation resolves at or above 4.187.0-rc.13 (a release candidate only where it follows them); refused otherwise. Read back from the configmap patch on record, so a reconcile keeps it."
+        },
+        "managers": {
+          "title": "credential-api's managers",
+          "type": "object",
+          "default": {},
+          "propertyNames": {"pattern": "^system:serviceaccount:[a-z0-9]([-a-z0-9]*[a-z0-9])?:[a-z0-9]([-a-z0-9.]*[a-z0-9])?$"},
+          "additionalProperties": {"type": "array", "minItems": 1, "items": {"type": "string", "pattern": "^tenant-credential-[a-z0-9]([-a-z0-9]*[a-z0-9])?-$"}},
+          "x-source": "person",
+          "x-readback": {"file": "configmap", "key": "credential-api.managers"},
+          "x-requires": "credentialApi.enabled",
+          "x-feature": "secrets",
+          "x-renders": ["configmap:credential-api.managers"],
+          "description": "The managers that open credential-api's operations (credential-api.managers): by ServiceAccount username (system:serviceaccount:<namespace>:<name>), the Secret name prefixes it may ask for, each tenant-credential-<kind>-. credential-api binds each to its manager Role and refuses any other caller. Refused: a key that is no ServiceAccount username, a manager without a prefix, a prefix of another shape, and two managers whose prefixes overlap. None, the default, the key is not written and no manager may open an operation; nor with credentialApi.enabled off, where typing one is refused. Read back from the configmap patch on record, so a reconcile keeps it; typed (--input 'credentialApi.managers={\"system:serviceaccount:model-manager:model-manager\": [\"tenant-credential-model-\"]}'), it replaces it."
+        }
+      }
+    },
     "inlineApproval": {
       "type": "object",
       "additionalProperties": false,
