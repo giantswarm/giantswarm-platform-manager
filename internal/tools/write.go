@@ -7,10 +7,9 @@ import (
 	"slices"
 	"strings"
 
+	tooldescmcpgo "github.com/giantswarm/mcp-toolkit/tooldesc/mcpgo"
 	"github.com/mark3labs/mcp-go/mcp"
 	mcpserver "github.com/mark3labs/mcp-go/server"
-
-	"github.com/giantswarm/mcp-toolkit/tooldesc"
 
 	"github.com/giantswarm/giantswarm-platform-manager/internal/identity"
 )
@@ -50,7 +49,7 @@ var ErrNotImplemented = errors.New("not implemented yet")
 // DryRun or Commit.
 type WriteTool struct {
 	Name string
-	// Summary and Details are the tool's description (tooldesc.Describe);
+	// Summary and Details are the tool's description (tooldescmcpgo.Describe);
 	// Details gets writeSuffix appended.
 	Summary, Details string
 	// Destructive marks a write that removes what an installation runs.
@@ -66,7 +65,7 @@ type WriteTool struct {
 // registerWrite adds wt to s with the framework's arguments and guard.
 func registerWrite(s *mcpserver.MCPServer, wt WriteTool) {
 	opts := []mcp.ToolOption{
-		tooldesc.Describe(wt.Summary, wt.Details+writeSuffix),
+		tooldescmcpgo.Describe(wt.Summary, wt.Details+writeSuffix),
 		mcp.WithBoolean(ArgDryRun, mcp.Description("Answer the plan and write nothing (default false).")),
 		mcp.WithString(ArgMode, mcp.Description(`"commit": open the pull requests as you through an Action. Required unless dryRun.`), mcp.Enum(string(ModeCommit))),
 		mcp.WithDestructiveHintAnnotation(wt.Destructive),

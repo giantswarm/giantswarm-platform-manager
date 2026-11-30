@@ -62,7 +62,7 @@ func TestInlineApprovalSurvivesAReconcile(t *testing.T) {
 
 	_, _, doc, marker := inputFromTheRecord(t, "organizations-portal", nil)
 	ownLine(doc)
-	doc[keyInlineApproval] = map[string]any{"enabled": true}
+	doc[keyInlineApproval] = map[string]any{keyEnabled: true}
 	result, err := definition.Render(doc, nil, render.ModeCommit)
 	require.NoError(t, err)
 	rendered := string(result.Tree()["giantswarm/giantswarm-configs/"+marker])

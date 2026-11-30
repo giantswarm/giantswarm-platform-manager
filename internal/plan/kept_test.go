@@ -14,7 +14,7 @@ import (
 )
 
 // The keys of the two components the tests name.
-const kagentKey, musterKey = "kagent", "muster"
+const kagentKey, musterKey = kagentName, "muster"
 
 // The kagent paths the kept and held keys hang under.
 const providersPath, modelConfigsPath, controllerPath = "kagent.providers", "kagent.modelConfigs", "kagent.controller"
@@ -131,7 +131,7 @@ func TestKeepAudiencesCarriesTheKeptKeysFromTheRecord(t *testing.T) {
 	if n := at(ren, "muster", "muster", "oauth", "server", "dex", "connectorId"); n == nil || n.Value != "giantswarm-ad" {
 		t.Errorf("connectorId: the record's pin stands, got %v", n)
 	}
-	if n := at(ren, "kagent", "providers", "anthropic", "apiKeySecretRef"); n == nil || n.Value != "kagent-anthropic-key" {
+	if n := at(ren, kagentName, "providers", "anthropic", "apiKeySecretRef"); n == nil || n.Value != "kagent-anthropic-key" {
 		t.Errorf("the render's own leaf under a kept path's parent is untouched, got %v", n)
 	}
 	for _, comment := range []string{"# the installation's own pick", "# the controller refuses the kagent_v2 schema"} {
@@ -189,7 +189,7 @@ func TestKeepAudiencesDropsHeldKeysWithoutTheirPath(t *testing.T) {
 			t.Errorf("%s: carried into a render without kagent.providers:\n%s", path, out)
 		}
 	}
-	if at(ren, "kagent", "controller", "nodeSelector") == nil || !slices.Contains(kept, Kept{List: controllerPath, Entry: "nodeSelector"}) {
+	if at(ren, kagentName, "controller", "nodeSelector") == nil || !slices.Contains(kept, Kept{List: controllerPath, Entry: "nodeSelector"}) {
 		t.Errorf("an unconditionally kept key is still carried; kept: %+v", kept)
 	}
 }
@@ -244,7 +244,7 @@ func TestKeepSubtreesLeavesTheRendersOwnKeyAndAPathThroughAScalar(t *testing.T) 
 	}
 	var kept []Kept
 	keepSubtrees(ren, cur, []string{"kagent.providers.anthropic.apiKeySecretRef", "muster.resources.limits"}, &kept)
-	if n := at(ren, "kagent", "providers", "anthropic", "apiKeySecretRef"); n.Value != "kagent-anthropic-key" {
+	if n := at(ren, kagentName, "providers", "anthropic", "apiKeySecretRef"); n.Value != "kagent-anthropic-key" {
 		t.Errorf("a key the render carries is the definition's, got %q", n.Value)
 	}
 	if n := at(ren, "muster", "resources"); n.Kind != yaml.ScalarNode || len(kept) != 0 {

@@ -6,10 +6,10 @@ import (
 	"fmt"
 	"time"
 
+	tooldescmcpgo "github.com/giantswarm/mcp-toolkit/tooldesc/mcpgo"
+	urlelicitationmcpgo "github.com/giantswarm/mcp-toolkit/urlelicitation/mcpgo"
 	"github.com/mark3labs/mcp-go/mcp"
 	mcpserver "github.com/mark3labs/mcp-go/server"
-
-	"github.com/giantswarm/mcp-toolkit/tooldesc"
 
 	"github.com/giantswarm/giantswarm-platform-manager/internal/actions"
 	"github.com/giantswarm/giantswarm-platform-manager/internal/identity"
@@ -98,7 +98,7 @@ func (t *Tools) registerLiveTools(s *mcpserver.MCPServer) {
 	}
 	t.registerWatchTool(s)
 	s.AddTool(mcp.NewTool(ToolVerifyInstallation,
-		tooldesc.Describe("Verify the running installation against a capability's definition through muster, as you: its probes and objects.",
+		tooldescmcpgo.Describe("Verify the running installation against a capability's definition through muster, as you: its probes and objects.",
 			"What you may read decides what is checked: an object you may not read is not checked, never a failure; not connected in muster, it answers muster's sign-in. Reads are bounded (2 minutes in all), and what did not answer is not checked. The result is recorded on the installation's newest action and feeds "+ToolListInstallations+". The repositories are "+ToolVerifyCapability+"'s."),
 		mcp.WithIdempotentHintAnnotation(true), mcp.WithDestructiveHintAnnotation(false),
 		mcp.WithString(ArgInstallation, mcp.Required(), mcp.Description("The installation to verify, by name: the management cluster muster reads for you.")),
@@ -169,6 +169,9 @@ func (t *Tools) verifyLive(ctx context.Context, args map[string]any) (any, error
 		}
 	}
 	out := verify.CompareLive(ctx, opts)
+	if err := urlelicitationmcpgo.PendingInput(ctx); err != nil {
+		return nil, err
+	}
 	out.Caller = id.String()
 	out.RenderedBy = t.renderedBy()
 	if record != nil {
