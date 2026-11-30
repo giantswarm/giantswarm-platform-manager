@@ -549,3 +549,19 @@ removals:
     reason: >-
       Kept: the kagent controller admits the egress origins this installation's toolchains name (proxy.golang.org for go); the meta chart
       derives only their repositories, so the list stays with the toolchains switch until the chart or the definition derives it
+  # --- the agent chart 3.x cut-over: the installation's own line and its migration ---
+  - key: configmap:agent-manager.agentChart
+    kind: kept
+    reason: >-
+      Kept: agent-manager.agentChart moves this installation's agents to the agent chart line set here (3.x, which replaces muster.requireApproval
+      with default: Ask); the line stays until the definition takes the agent chart line as a choice
+  - key: configmap:components.default-agent.versionRange
+    kind: kept
+    reason: >-
+      Kept: the default agent's range is set here to the agent chart line agent-manager.agentChart names, which the meta chart requires it to
+      move with; it stays with the line until the definition takes the agent chart line as a choice
+  - key: configmap:agentManager.migration
+    kind: kept
+    reason: >-
+      Kept: agentManager.migration carries this installation's cut-over to the agent chart line set here (the preflight range, the cutover
+      switch, the migrate image); it stays until the cut-over is done and the definition takes the agent chart line as a choice
