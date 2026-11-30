@@ -19,9 +19,10 @@
 features:
   identity:
     title: Identity
-    description: Dex clients and the audiences and issuers muster, the kagent UI and the edge trust.
+    description: Dex clients and the audiences and issuers muster, the kagent UI, the kagent controller and the edge trust.
     dimensions:
       - {id: oauth2-proxy-extra-audience, kind: configmap, key: kagent.oauth2-proxy.extraArgs.oidc-extra-audience}
+      - {id: kagent-controller-audiences, kind: configmap, key: kagent.controller.auth.audiences}
       - {id: muster-dex-connector-id, kind: configmap, key: muster.muster.oauth.server.dex.connectorId}
       - {id: muster-dex-identity-check-connectors, kind: configmap, key: muster.muster.oauth.server.dex.identityCheckConnectors}
       - {id: muster-dex-client-id, kind: configmap, key: muster.muster.oauth.server.dex.clientId}

@@ -112,8 +112,8 @@ type File struct {
 // oidc.staticClients) and Entry the key — or List is oidc.extraStaticClients
 // and Entry the id of a client no definition declares. In the audience lists
 // (the dex patch's ListTrustedPeers, the platform patch's
-// ListTrustedAudiences, ListExtraAudience and ListEdgeAudiences) List is the
-// list and Entry an id the installation trusts that the definition does not
+// ListTrustedAudiences, ListExtraAudience, ListControllerAudiences and
+// ListEdgeAudiences) List is the list and Entry an id the installation trusts that the definition does not
 // render, kept after the definition's in that list alone. In teleport-fleet's
 // tunnelport values List is tunnelport.consumers, tunnelport.trustBundle.tokens
 // or tunnelport.tunnels and Entry the consumer or the entry's name — or List is

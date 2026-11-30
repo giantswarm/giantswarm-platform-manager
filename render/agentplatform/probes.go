@@ -78,6 +78,9 @@ func (in *Input) probes() []render.Probe {
 		p = append(p, httpProbe(credentialAPIPageDimension, featureSecrets, "https://"+in.host("credentials")+"/credentials/app.js", render.Expectation{
 			Status: 200, BodyContains: "document.getElementById('confirmation')",
 		}))
+  }
+	if in.A2AEntry.Enabled {
+		p = append(p, httpProbe("live-a2a-entry", featureRuntime, "https://"+in.host("agentgateway")+"/a2a", render.Expectation{Status: 401}))
 	}
 	p = append(p, httpProbe("live-muster-protected-resource", featureToolAccess, "https://"+in.host("muster")+"/.well-known/oauth-protected-resource", render.Expectation{
 		Status: 200, BodyContains: `"resource":"https://` + in.host("muster") + `/mcp"`,

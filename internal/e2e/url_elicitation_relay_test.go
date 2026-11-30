@@ -12,7 +12,7 @@ import (
 	"github.com/giantswarm/mcp-oauth/providers"
 	"github.com/giantswarm/mcp-oauth/requeststate"
 	"github.com/giantswarm/mcp-oauth/security"
-	"github.com/giantswarm/mcp-toolkit/urlelicitation"
+	urlelicitationmcpgo "github.com/giantswarm/mcp-toolkit/urlelicitation/mcpgo"
 	"github.com/mark3labs/mcp-go/client"
 	"github.com/mark3labs/mcp-go/client/transport"
 	"github.com/mark3labs/mcp-go/mcp"
@@ -34,7 +34,7 @@ func withSignIns(t *testing.T) func(*tools.Deps) {
 	require.NoError(t, err)
 	sealer, err := requeststate.New(ring)
 	require.NoError(t, err)
-	elicitor, err := urlelicitation.New(sealer, urlelicitation.WithExpired(func(err error) bool {
+	elicitor, err := urlelicitationmcpgo.New(sealer, urlelicitationmcpgo.WithExpired(func(err error) bool {
 		return errors.Is(err, requeststate.ErrExpired)
 	}))
 	require.NoError(t, err)
@@ -52,7 +52,7 @@ func (failingSealer) Open(*providers.UserInfo, string, string) ([]byte, error) {
 }
 
 func TestSealingFailureFailsCall(t *testing.T) {
-	elicitor, err := urlelicitation.New(failingSealer{})
+	elicitor, err := urlelicitationmcpgo.New(failingSealer{})
 	require.NoError(t, err)
 	st := newStack(t, func(deps *tools.Deps) { deps.URLElicitations = elicitor })
 	fixtures(st.ghs)
@@ -73,7 +73,7 @@ func TestDeclineWithoutURLCapabilityRunsNothing(t *testing.T) {
 	require.True(t, result.NeedsInput())
 	reads := len(st.muster.seen())
 	withoutURL := st.elicitingClient(t, stranger, false, mcp.LATEST_PROTOCOL_VERSION)
-	declined, err := verifyAnswering(t, withoutURL, relayAnswer(result.RequestState, mcp.ElicitationResponseActionDecline))
+	declined, err := verifyAnswering(t, withoutURL, relayAnswer(t, result, result.RequestState, mcp.ElicitationResponseActionDecline))
 	require.NoError(t, err)
 	require.True(t, declined.IsError)
 	require.Contains(t, resultText(declined), "decline")
@@ -110,10 +110,23 @@ func verifyAnswering(t *testing.T, c *client.Client, roundTrip mcp.MultiRoundTri
 	return c.CallTool(t.Context(), req)
 }
 
-func relayAnswer(state string, action mcp.ElicitationResponseAction) mcp.MultiRoundTripParams {
+// onlyKey is the key of the one input request in res.
+func onlyKey(t *testing.T, res *mcp.CallToolResult) string {
+	t.Helper()
+	require.Len(t, res.InputRequests, 1)
+	for key := range res.InputRequests {
+		return key
+	}
+	return ""
+}
+
+// relayAnswer answers the one input request of pending with action, under
+// state.
+func relayAnswer(t *testing.T, pending *mcp.CallToolResult, state string, action mcp.ElicitationResponseAction) mcp.MultiRoundTripParams {
+	t.Helper()
 	return mcp.MultiRoundTripParams{
 		RequestState: state,
-		InputResponses: mcp.InputResponses{urlelicitation.RelayKey: mcp.NewElicitationInputResponse(mcp.ElicitationResult{
+		InputResponses: mcp.InputResponses{onlyKey(t, pending): mcp.NewElicitationInputResponse(mcp.ElicitationResult{
 			ElicitationResponse: mcp.ElicitationResponse{Action: action},
 		})},
 	}
@@ -164,7 +177,7 @@ func TestVerifyInstallationRelaysMustersSignIn(t *testing.T) {
 	require.NoError(t, err)
 	require.True(t, res.NeedsInput(), resultText(res))
 	require.Len(t, res.InputRequests, 1)
-	asked := res.InputRequests[urlelicitation.RelayKey].Elicitation
+	asked := res.InputRequests[onlyKey(t, res)].Elicitation
 	require.NotNil(t, asked)
 	require.Equal(t, mcp.ElicitationModeURL, asked.Mode)
 	require.Equal(t, musterSignInURL, asked.URL)
@@ -172,7 +185,7 @@ func TestVerifyInstallationRelaysMustersSignIn(t *testing.T) {
 	first := st.muster.asked()[0]
 	require.Empty(t, first.RequestState)
 
-	res, err = verifyAnswering(t, c, relayAnswer(res.RequestState, mcp.ElicitationResponseActionAccept))
+	res, err = verifyAnswering(t, c, relayAnswer(t, res, res.RequestState, mcp.ElicitationResponseActionAccept))
 	require.NoError(t, err)
 	require.False(t, res.NeedsInput())
 	require.False(t, res.IsError, resultText(res))
@@ -205,7 +218,7 @@ func TestVerifyInstallationDeclinedSignInReadsNothing(t *testing.T) {
 			require.True(t, res.NeedsInput())
 			reads := len(st.muster.seen())
 
-			res, err = verifyAnswering(t, c, relayAnswer(res.RequestState, action))
+			res, err = verifyAnswering(t, c, relayAnswer(t, res, res.RequestState, action))
 			require.NoError(t, err)
 			require.True(t, res.IsError)
 			require.Contains(t, resultText(res), "did not run")
@@ -224,12 +237,12 @@ func TestVerifyInstallationRequestStateIsBoundToThePerson(t *testing.T) {
 	reads := len(st.muster.seen())
 
 	t.Run("tampered", func(t *testing.T) {
-		_, err := verifyAnswering(t, c, relayAnswer(tampered(state), mcp.ElicitationResponseActionAccept))
+		_, err := verifyAnswering(t, c, relayAnswer(t, res, tampered(state), mcp.ElicitationResponseActionAccept))
 		require.ErrorContains(t, err, "invalid requestState")
 	})
 	t.Run("another person", func(t *testing.T) {
 		viewer := st.elicitingClient(t, st.dex.token(t, liveViewer, []string{liveAudience}, time.Hour), true, mcp.LATEST_PROTOCOL_VERSION)
-		_, err := verifyAnswering(t, viewer, relayAnswer(state, mcp.ElicitationResponseActionAccept))
+		_, err := verifyAnswering(t, viewer, relayAnswer(t, res, state, mcp.ElicitationResponseActionAccept))
 		require.ErrorContains(t, err, "invalid requestState")
 	})
 	require.Len(t, st.muster.seen(), reads)
@@ -295,20 +308,20 @@ func TestWatchActionRelaysMustersSignInBeforeItsEffects(t *testing.T) {
 	res, err := callAnswering(t, c, tools.ToolWatchAction, args, mcp.MultiRoundTripParams{})
 	require.NoError(t, err)
 	require.True(t, res.NeedsInput(), resultText(res))
-	require.Equal(t, musterSignInURL, res.InputRequests[urlelicitation.RelayKey].Elicitation.URL)
+	require.Equal(t, musterSignInURL, res.InputRequests[onlyKey(t, res)].Elicitation.URL)
 	require.Equal(t, before, stageOf(new(getAction(t, aliceC, a.Name)), rowan))
 	require.Equal(t, posts, resultsPosted(st))
 
 	withoutURL := st.elicitingClient(t, st.dex.token(t, liveStranger, []string{liveAudience}, time.Hour), false, mcp.LATEST_PROTOCOL_VERSION)
 	for _, action := range []mcp.ElicitationResponseAction{mcp.ElicitationResponseActionDecline, mcp.ElicitationResponseActionCancel} {
-		refused, err := callAnswering(t, withoutURL, tools.ToolWatchAction, args, relayAnswer(res.RequestState, action))
+		refused, err := callAnswering(t, withoutURL, tools.ToolWatchAction, args, relayAnswer(t, res, res.RequestState, action))
 		require.NoError(t, err)
 		require.True(t, refused.IsError)
 		require.Equal(t, before, stageOf(new(getAction(t, aliceC, a.Name)), rowan))
 		require.Equal(t, posts, resultsPosted(st))
 	}
 
-	res, err = callAnswering(t, c, tools.ToolWatchAction, args, relayAnswer(res.RequestState, mcp.ElicitationResponseActionAccept))
+	res, err = callAnswering(t, c, tools.ToolWatchAction, args, relayAnswer(t, res, res.RequestState, mcp.ElicitationResponseActionAccept))
 	require.NoError(t, err)
 	require.False(t, res.NeedsInput())
 	require.False(t, res.IsError, resultText(res))
@@ -341,7 +354,7 @@ func TestMergeActionRelaysMustersSignInBeforeItMerges(t *testing.T) {
 	withoutURL := st.elicitingClient(t, st.dex.token(t, liveAdmin, []string{liveAudience}, time.Hour), false, mcp.LATEST_PROTOCOL_VERSION)
 	stateBefore := getAction(t, aliceC, name).Status.State
 	postsBefore := resultsPosted(st)
-	rerouted, err := callAnswering(t, c, tools.ToolDenyAction, map[string]any{tools.ArgAction: name, tools.ArgReason: "refused"}, relayAnswer(res.RequestState, mcp.ElicitationResponseActionDecline))
+	rerouted, err := callAnswering(t, c, tools.ToolDenyAction, map[string]any{tools.ArgAction: name, tools.ArgReason: "refused"}, relayAnswer(t, res, res.RequestState, mcp.ElicitationResponseActionDecline))
 	require.ErrorContains(t, err, "requestState is not supported")
 	require.Nil(t, rerouted)
 	require.Equal(t, stateBefore, getAction(t, aliceC, name).Status.State)
@@ -351,14 +364,14 @@ func TestMergeActionRelaysMustersSignInBeforeItMerges(t *testing.T) {
 		require.False(t, pullRequest.Merged)
 	}
 
-	missingAnswer, err := callAnswering(t, withoutURL, tools.ToolMergeAction, args, mcp.MultiRoundTripParams{RequestState: res.RequestState})
+	missingAnswer, err := callAnswering(t, c, tools.ToolMergeAction, args, mcp.MultiRoundTripParams{RequestState: res.RequestState})
 	require.NoError(t, err)
-	require.True(t, missingAnswer.IsError)
+	require.True(t, missingAnswer.NeedsInput(), resultText(missingAnswer))
 	for _, pullRequest := range st.remote.PullRequests() {
 		require.False(t, pullRequest.Merged)
 	}
 	for _, action := range []mcp.ElicitationResponseAction{mcp.ElicitationResponseActionDecline, mcp.ElicitationResponseActionCancel} {
-		refused, err := callAnswering(t, withoutURL, tools.ToolMergeAction, args, relayAnswer(res.RequestState, action))
+		refused, err := callAnswering(t, withoutURL, tools.ToolMergeAction, args, relayAnswer(t, res, res.RequestState, action))
 		require.NoError(t, err)
 		require.True(t, refused.IsError)
 		for _, pullRequest := range st.remote.PullRequests() {
@@ -366,7 +379,7 @@ func TestMergeActionRelaysMustersSignInBeforeItMerges(t *testing.T) {
 		}
 	}
 
-	res, err = callAnswering(t, c, tools.ToolMergeAction, args, relayAnswer(res.RequestState, mcp.ElicitationResponseActionAccept))
+	res, err = callAnswering(t, c, tools.ToolMergeAction, args, relayAnswer(t, res, res.RequestState, mcp.ElicitationResponseActionAccept))
 	require.NoError(t, err)
 	require.False(t, res.IsError, resultText(res))
 	require.Equal(t, actions.StateRollingOut, getAction(t, aliceC, name).Status.State)
