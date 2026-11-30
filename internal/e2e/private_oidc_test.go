@@ -1,9 +1,5 @@
 package e2e
 
-// A reconcile of an installation reached through the hub's tunnel whose
-// record declares the management cluster public: its Dex sits on the same
-// private ingress, so muster's allowPrivateIPOIDC must stay true.
-
 import (
 	"strings"
 	"testing"
@@ -13,21 +9,11 @@ import (
 	"github.com/giantswarm/giantswarm-platform-manager/internal/verify"
 )
 
-// allowPrivateIPOIDCPath is the flag's path in the agent-platform patch, and
-// allowPrivateIPOIDCOn the line a rendered or hand-written patch carries.
 const (
 	allowPrivateIPOIDCPath = "muster.muster.oauth.server.dex.allowPrivateIPOIDC"
 	allowPrivateIPOIDCOn   = "allowPrivateIPOIDC: true"
 )
 
-// birch is reached through the hub's tunnel while its record says
-// managementCluster.private: false, and its patch on record carries muster's
-// allowPrivateIPOIDC by hand, as an installation whose Dex resolves to a
-// private ingress does, since the shared default derives the flag from the
-// record's managementCluster.private. The reconcile's dry run reads the flag
-// as defined — no planned removal, no drift, the rendered patch carries it —
-// and the committed reconcile writes it true, from the record's private
-// fact.
 func TestReconcileKeepsAllowPrivateIPOIDCOnAPrivateInstallation(t *testing.T) {
 	st := newStack(t)
 	fixtures(st.ghs)

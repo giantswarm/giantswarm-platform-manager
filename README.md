@@ -90,7 +90,7 @@ this order, writing nothing before the gate:
    nothing else of (mcp-prometheus's credentials Secret taking the Valkey password its Valkey Secret holds)
    — takes the value from the record by the caller's vault before the commit, since the manager decrypts
    nothing: the dry run lists each **carry** (`generatedSecrets[].carries`, the record's file and key path
-   it comes from and the file and key path it goes to, with the `beekeeper secret copy` or sops step;
+   it comes from and the file and key path it goes to, a step the caller takes with sops;
    `platformctl installation dex-split` writes a Dex client's Secret this way and moves the client out of
    the dex-app patch with it), and the commit is refused until the carry is on record (`commitRefused`).
    Over a set, a plan that moves a side of a token-exchange pair carries the wave's **vault copy**
@@ -109,8 +109,8 @@ this order, writing nothing before the gate:
    of any other generated value the record holds is listed outside it and the wave refuses it by name:
    the installation's own reconcile carries it, so a cut-over commit never carries a credential its author
    did not mean to move.
-   A value no file on record holds that a file on record lacks is drawn there by the vault the same way
-   (`beekeeper secret set`, a carry without a `from`), and every other file to write takes it from there; a
+   A value no file on record holds that a file on record lacks is drawn there with sops the same way (a
+   carry without a `from`), and every other file to write takes it from there; a
    credentials revision a file on record lacks waits instead (`pendingIn`): the file stands, the revision
    joins it with the next rotation asked for. A file to create whose values no record holds is written at
    commit. A name **rotates** only when a file of the name is written anew whole — an existing file whose
@@ -245,8 +245,8 @@ values its targets' plans ask for in `secrets`, in the same call: a key `<field>
 that asks for the field (the two sides of a pairing hold one value), `<installation>/<field>` to that
 target alone; a value missing or one no target asks for refuses the wave whole, by field, before
 anything is written. `platformctl installation reconcile <installation>... --commit --secret
-<field>=beekeeper:<ref>` (repeatable) resolves each reference through `beekeeper secret copy <ref> --
-<consumer>`, so every value of a wave is passed in one run and never printed.
+<field>=<source>` (repeatable; `@<file>`, `env:<NAME>` or `-` for stdin) passes every value of a wave in one
+run, never on the command line and never printed.
 
 ### Rotation on request
 
@@ -479,7 +479,7 @@ cosign bundle) next to the image and the chart. It has no logic of its own:
   its sign-in URL and exit code 3; `muster auth login --server giantswarm-platform-manager` is the same
   sign-in.
 - `platformctl installation dex-split <installation> --configs <checkout> --management-clusters <checkout>
-  [--vault sops|beekeeper] [--hub <mc> --hub-management-clusters <checkout>] [--write]` is the laptop
+  [--hub <mc> --hub-management-clusters <checkout>] [--write]` is the laptop
   side of the encrypted-list gate (`DexSecretRefusal`), and it calls no muster. An installation whose encrypted
   `installations/<mc>/apps/dex-app/secret-values.yaml.patch` carries `oidc.extraStaticClients`, the
   authenticator's `trustedPeers` or a built-in client's inline `clientSecret` is moved into the shape the
@@ -519,11 +519,8 @@ cosign bundle) next to the image and the chart. It has no logic of its own:
   `muster-token-exchange-<mc>` value with the hub's `<mc>-token-exchange-credentials`, which must stay
   one value; `--write` refuses when they differ.
 
-  `--vault sops` (the default, a person) runs the local sops with the person's age identity.
-  `--vault beekeeper` (an agent, beekeeper 0.114.0 or newer) moves each value with `beekeeper secret
-  copy`, compares with `beekeeper secret compare` and drops the moved keys with `beekeeper secret
-  unset`, so no secret reaches the agent. The configuration fields come from `beekeeper secret
-  reveal`, which refuses the call when its classifier takes a leaf for a secret.
+  It runs the local sops with the person's age identity; `--vault` is deprecated, sops being the only
+  vault.
 
 Installing it and keeping it current:
 

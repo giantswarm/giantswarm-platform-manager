@@ -471,15 +471,8 @@ func (in *Input) musterValues() render.Map {
 	if in.IdentityCheckConnectors != nil {
 		dex = append(dex, e("identityCheckConnectors", in.IdentityCheckConnectors))
 	}
-	// Dex and the chat gateway's client_id (a metadata document served on
-	// agentgateway's hostname) both resolve to the internal load balancer on
-	// a private installation: muster's SSRF guard is lifted for Dex's OIDC
-	// discovery (dex.allowPrivateIPOIDC) and for agentgateway's host alone
-	// (allowPrivateIPClientMetadataHosts, muster 5.35.0), every other private
-	// host keeps it. The shared defaults derive allowPrivateIPOIDC from
-	// managementCluster.private, which is false on an installation whose
-	// ingress alone is private, so the record's private fact renders it here
-	// like its siblings.
+	// Private ingress can coexist with a public management cluster, so the
+	// installation's private flag determines whether Dex is reachable privately.
 	if in.Installation.Private {
 		if in.klausGateway() {
 			base := "https://" + in.host("agentgateway")

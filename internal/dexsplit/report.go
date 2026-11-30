@@ -30,9 +30,6 @@ func (r Report) Print(w io.Writer) {
 		}
 		return
 	}
-	if !r.Revealed {
-		p("Keys only: %s. Clients are named by key path; ids, names, redirect URIs and peers show with --vault sops.\n", r.Unrevealed)
-	}
 	if len(r.Clients) > 0 {
 		p("\nClients (%d):\n", len(r.Clients))
 	}
@@ -82,15 +79,12 @@ func (r Report) Print(w io.Writer) {
 			p("  %s: %s\n", l.Path, ids)
 		}
 	}
-	switch pr := r.Pairing; {
-	case pr != nil:
+	if pr := r.Pairing; pr != nil {
 		p("\nToken exchange: %s pairs with the hub's %s: %s", pr.Client, pr.HubRef, pr.State)
 		if pr.Reason != "" {
 			p(" (%s)", pr.Reason)
 		}
 		p("\n")
-	case !r.Revealed:
-		p("\nToken exchange: a %s<installation> client pairs with the hub's <installation>-token-exchange-credentials (ids unrevealed)\n", tokenExchangePrefix)
 	}
 	verb := "Writes"
 	if r.Write {

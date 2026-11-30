@@ -51,7 +51,6 @@ const (
 	customerActionsDone = "Customer actions done: model-key."
 )
 
-// setAccepted turns the default ModelConfig's Accepted condition.
 func setAccepted(inst *fakeInstallation, status, msg string) {
 	inst.edit("ModelConfig", kagentNamespace, modelConfig, func(obj map[string]any) {
 		obj[statusKey] = map[string]any{conditionsKey: []any{map[string]any{typeKey: accepted, statusKey: status, message: msg}}}

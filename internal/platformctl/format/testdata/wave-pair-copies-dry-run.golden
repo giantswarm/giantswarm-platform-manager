@@ -25,7 +25,7 @@ oak: enabled
     oak-mcp-prometheus-valkey-password: giantswarm/acme-management-clusters:management-clusters/oak/extras/mcp-prometheus/valkey-credentials.enc.yaml#stringData.default → giantswarm/acme-management-clusters:management-clusters/oak/extras/mcp-prometheus/oauth-credentials.enc.yaml#stringData.VALKEY_PASSWORD
 
 Supplied at commit, in one run for the set: --secret <field>=<source> for every installation that asks for the field,
-  --secret <installation>/<field>=<source> for that installation alone; <source> is beekeeper:<ref>, @<file>, env:<NAME> or - (one field)
+  --secret <installation>/<field>=<source> for that installation alone; <source> is @<file>, env:<NAME> or - (one field)
 
 Pull requests, in order:
   1. giantswarm/acme-management-clusters: 3 changes for oak

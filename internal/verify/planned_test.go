@@ -538,11 +538,6 @@ func TestEveryRemovalKeyNamesAPath(t *testing.T) {
 	}
 }
 
-// What the registrations on record render — muster's exchange client allowed
-// a private address, the public-registration allowlist — and the keep switch
-// of the move are no removal's: rendered where a registration asks for it,
-// drift where it is written by hand without one. muster's mcpClient
-// token-exchange block holds nothing else, so no migration names it.
 func TestRegistrationLeavesAreNotPlanned(t *testing.T) {
 	rs, err := definitions.Removals(installations.AgentPlatform)
 	if err != nil {

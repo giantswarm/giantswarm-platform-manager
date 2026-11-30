@@ -1278,13 +1278,6 @@ func TestFactsAreTheProvidersOnTheFourLine(t *testing.T) {
 	}
 }
 
-// TestPrivateInstallationLiftsMusterGuards renders muster's three
-// private-address flags together from the record's private fact — Dex's OIDC
-// discovery (dex.allowPrivateIPOIDC), the chat gateway's client_id on
-// agentgateway's host and private redirect URIs — and none of them on a
-// public installation. The shared default derives allowPrivateIPOIDC from
-// managementCluster.private, which is false where the ingress alone is
-// private, so the definition's own fact decides it and a reconcile keeps it.
 func TestPrivateInstallationLiftsMusterGuards(t *testing.T) {
 	flags := []string{"allowPrivateIPClientMetadataHosts:\n          - agentgateway.", privateRedirectPermission}
 	for shape, private := range map[string]bool{shapeGiantswarmSlackApp: true, shapeGiantswarmSlackAppPub: false} {

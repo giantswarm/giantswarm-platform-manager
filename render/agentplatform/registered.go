@@ -84,12 +84,6 @@ func confidentialDexClient(c RegisteredClient) render.Map {
 // secret, drawn once and read by the client's operator from the cluster.
 func confidentialSecretName(c RegisteredClient) string { return c.ClientID + "-dex-client-secret" }
 
-// registeredExchange says whether a registered server exchanges the person's
-// token at a Dex of its own. muster's token-exchange client then reaches that
-// Dex: a workload cluster's, behind an internal load balancer, resolves to a
-// private address, which the client's guard refuses unless allowed
-// (muster.muster.oauth.mcpClient.tokenExchange.allowPrivateIP). The endpoint
-// the guard is lifted for is on record, in the object.
 func (in *Input) registeredExchange() bool {
 	for _, s := range in.Installation.MCPServers {
 		if s.Auth == authExchange {
