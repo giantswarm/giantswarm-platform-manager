@@ -11,6 +11,11 @@ platformctl reconcile <installation> agent-platform --dry-run \
   --input 'credentialApi.managers={"system:serviceaccount:model-manager:model-manager": ["tenant-credential-model-"]}'
 ```
 
+An explicit `credentialApi.managers` map replaces all managers read from the record. Include every
+manager to keep; omitted entries are removed. To remove all managers, use
+`--input 'credentialApi.managers={}'`. Omitting the input keeps the managers on record and changing
+only this map preserves `credentialApi.enabled`.
+
 ## What the definition renders
 
 - The component and its values: `components.credential-api.enabled`, `credential-api.installation`
