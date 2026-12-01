@@ -233,38 +233,22 @@ func TestKeepAudiencesLeavesTheRenderWithNothingOnRecord(t *testing.T) {
 	}
 }
 
-func TestKeepSubtreesMusterDurableRunValues(t *testing.T) {
+func TestKeepSubtreesMusterNetworkPolicy(t *testing.T) {
 	const rendered = `muster:
   muster:
     oauth:
       server:
         existingSecret: muster-oauth
 `
-	const record = rendered + `    # Keep run history across muster restarts.
-    procedures:
-      enabled: true
-      postgres:
-        existingSecret: history
-      dryRun:
-        trustedServers:
-          - example
+	const record = rendered + `  # muster reaches Dex through its public issuer.
   networkPolicy:
-    enabled: true
-    postgres:
-      namespace: db
-      podLabels:
-        cnpg.io/cluster: history
     principalDex:
-      enabled: true
+      enabled: false
     principalAudienceServers:
       - namespace: agents-example
         podLabels:
           app: example
-        port: 8080
-  procedures:
-    admissionPolicy:
-      definitionWriters:
-        - system:serviceaccount:flux-system:agents-example # Flux applies the example organization's Procedures.
+        port: 8080 # The example organization's tool server.
 `
 	for _, tc := range []struct {
 		name     string
@@ -273,14 +257,10 @@ func TestKeepSubtreesMusterDurableRunValues(t *testing.T) {
 		wantKept []Kept
 	}{
 		{
-			name:  "with the definition's kept entries",
-			paths: keptPlatformKeys,
-			want:  record,
-			wantKept: []Kept{
-				{List: "muster.muster", Entry: "procedures"},
-				{List: musterKey, Entry: "procedures"},
-				{List: musterKey, Entry: "networkPolicy"},
-			},
+			name:     "with the definition's kept entries",
+			paths:    keptPlatformKeys,
+			want:     record,
+			wantKept: []Kept{{List: musterKey, Entry: "networkPolicy"}},
 		},
 		{name: "without kept entries", want: rendered},
 	} {
