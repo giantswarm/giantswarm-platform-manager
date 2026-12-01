@@ -780,6 +780,11 @@
                       }
                     },
                     "additionalProperties": false
+                  },
+                  "trustAssertedEmail": {
+                    "type": "boolean",
+                    "default": false,
+                    "description": "Accept this outside issuer although the Kubernetes API maps usernames from email. Dex copies the issuer's email claim, so the issuer can act as any person whose email it asserts, staff included. Only for an issuer run by the installation's own customer whose identity provider never lets end users choose a verified email. Without it, an outside issuer requires Kubernetes usernames derived from Dex sub."
                   }
                 }
               }

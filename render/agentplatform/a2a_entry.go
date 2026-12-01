@@ -34,6 +34,10 @@ type A2AIssuer struct {
 	ConnectorID    string            `json:"connectorId"`
 	JWKS           map[string]any    `json:"jwks"`
 	Card           map[string]string `json:"card,omitempty"`
+	// TrustAssertedEmail accepts an outside issuer while the Kubernetes API
+	// maps usernames from email. Dex copies the issuer's email claim, so the
+	// issuer can then act as any person whose email it asserts, staff included.
+	TrustAssertedEmail bool `json:"trustAssertedEmail,omitempty"`
 }
 
 type A2ASecretRef struct {
@@ -81,8 +85,8 @@ func (in *Input) checkA2AEntry() error {
 	}
 	names, issuers, connectors := map[string]bool{}, map[string]bool{}, map[string]bool{}
 	for _, issuer := range entry.Issuers {
-		if issuer.Issuer != "https://"+in.host("dex") && in.Installation.KubernetesUsernameClaim != "sub" {
-			return refuse("outside A2A issuers require Kubernetes usernames derived from Dex sub; email usernames can collide with staff RBAC identities")
+		if issuer.Issuer != "https://"+in.host("dex") && in.Installation.KubernetesUsernameClaim != "sub" && !issuer.TrustAssertedEmail {
+			return refuse("outside A2A issuers require Kubernetes usernames derived from Dex sub, or trustAssertedEmail on the issuer: with email usernames the issuer can claim any email, staff included")
 		}
 		parsed, err := url.Parse(issuer.Issuer)
 		if err != nil || parsed.Scheme != "https" || parsed.Host == "" || parsed.User != nil || parsed.RawQuery != "" || parsed.Fragment != "" {
@@ -123,6 +127,9 @@ func (in *Input) a2aRoute() render.Map {
 		entry := render.Map{e("name", issuer.Name), e("issuer", issuer.Issuer), e("audience", issuer.Audience), e("allowedClients", issuer.AllowedClients), e("connectorId", issuer.ConnectorID), e("jwks", issuer.JWKS)}
 		if len(issuer.Card) > 0 {
 			entry = append(entry, e("card", issuer.Card))
+		}
+		if issuer.TrustAssertedEmail {
+			entry = append(entry, e("trustAssertedEmail", true))
 		}
 		issuers = append(issuers, entry)
 	}
