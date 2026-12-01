@@ -107,11 +107,15 @@ func (in *Input) checkA2AEntry() error {
 	for _, client := range in.confidentialClients() {
 		clientIDs[client.ClientID] = true
 	}
+	applicationNames := map[string]bool{}
 	for _, client := range entry.Applications {
 		if client.ID == "" || clientIDs[client.ID] || client.SecretRef.Name == "" || client.SecretRef.Key == "" {
 			return refuse("klausGateway.a2aServer.applications requires unique client IDs and existing Secret references")
 		}
-		clientIDs[client.ID] = true
+		if strings.TrimSpace(client.Name) == "" || strings.Contains(client.Name, "@") || applicationNames[client.Name] {
+			return refuse("klausGateway.a2aServer.applications requires unique names without @: the name is the application's email at kagent and its Kubernetes username, so it must never equal a person's email")
+		}
+		clientIDs[client.ID], applicationNames[client.Name] = true, true
 		if !slices.ContainsFunc(entry.Issuers, func(issuer A2AIssuer) bool {
 			return issuer.Issuer == "https://"+in.host("dex") && issuer.Audience == a2aApplicationAudience && slices.Contains(issuer.AllowedClients, client.ID)
 		}) {
@@ -186,6 +190,11 @@ func (in *Input) a2aDexPatch(patch *render.Map) {
 		configuration := render.Map{e("issuer", issuer.Issuer), e("clientID", issuer.Audience), e("redirectURI", "https://"+in.host("dex")+"/callback"), e("insecureEnableGroups", true)}
 		if issuer.Issuer != "https://"+in.host("dex") {
 			configuration = append(configuration, e("claimModifications", render.Map{e("modifyGroupNames", render.Map{e("prefix", issuer.ConnectorID+":")})}))
+		} else {
+			// An application's client_credentials token has no email, and kagent keys
+			// users by email: the exchanged token carries the application's name
+			// (preferred_username, a name without @) as a verified email instead.
+			configuration = append(configuration, e("insecureSkipEmailVerified", true), e("claimMapping", render.Map{e("email", "preferred_username")}))
 		}
 		connectorEntries = append(connectorEntries, e(issuer.ConnectorID, render.Map{
 			e("connectorType", "oidc"), e("connectorName", issuer.Name), e("grantTypes", []string{a2aExchangeGrant}),

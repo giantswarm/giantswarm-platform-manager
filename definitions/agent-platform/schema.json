@@ -861,7 +861,8 @@
                   },
                   "name": {
                     "type": "string",
-                    "minLength": 1
+                    "minLength": 1,
+                    "description": "Unique, without @. Dex puts it in the exchanged token as the application's email, so kagent and the Kubernetes API know the application by this name; the application requests the profile scope to carry it."
                   },
                   "secretRef": {
                     "type": "object",

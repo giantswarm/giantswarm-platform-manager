@@ -60,6 +60,16 @@ Only these application clients receive `client_credentials`; the exchange client
 receives token exchange only. A reconcile reads the application references and
 grant restrictions back from the Dex patch.
 
+A `client_credentials` token carries no email, and kagent keys users by email.
+The connector for the installation's own Dex therefore maps `preferred_username`
+to a verified email, so the exchanged token carries the application's `name` as
+its email. kagent and the Kubernetes API know the application by that name. The
+application must request the `profile` scope, which puts the name in
+`preferred_username`. Names must be unique and must not contain `@`, so an
+application can never take a person's email. Outside issuers are not mapped.
+Keying applications by issuer and `sub` instead is tracked in
+[giantswarm/giantswarm#38860](https://github.com/giantswarm/giantswarm/issues/38860).
+
 An application identity and a session reference do not authenticate an end user.
 Customer backends use muster's backend OAuth flow and their own user access
 tokens. Platform bearer tokens must not be forwarded to customer backends.
