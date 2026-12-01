@@ -104,7 +104,7 @@ gateway:
     enabled: true
 agent-manager:
   credentials:
-    uiURL: https://portal.example.io/organizations/jasper/{parent}/{organization}/credentials/{operation}
+    uiURL: https://portal.example.io/organizations/jasper/{namespace}/{organization}/credentials/{operation}
 agentManager:
   route:
     enabled: true
