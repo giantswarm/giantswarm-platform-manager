@@ -44,6 +44,10 @@ components:
         name: muster-credentials-revision
         valuesKey: revision
         targetPath: valkey.auth.usersExistingSecretChecksum
+      - kind: Secret
+        name: credential-api-valkey
+        valuesKey: password
+        targetPath: valkey.auth.aclUsers.credential-api.password
   model-manager:
     valuesFromRefs:
       - kind: Secret
@@ -148,4 +152,3 @@ valkey:
           passwordKey: valkey-password
         credential-api:
           permissions: resetchannels -@all ~credential-api:* +get +set +getdel +del
-          passwordKey: credential-api-password

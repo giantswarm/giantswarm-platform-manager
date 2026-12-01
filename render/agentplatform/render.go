@@ -286,6 +286,9 @@ func (in *Input) configmapPatch() render.Map {
 			components = kagentRevisionRefs(components)
 		}
 	}
+	if in.credentialAPI() {
+		components = withValuesFromRefs(components, componentValkey, credentialAPIValkeyRefs())
+	}
 	components = in.componentHolds(components)
 	m = append(m, e("components", components))
 
@@ -360,8 +363,10 @@ func (in *Input) configmapPatch() render.Map {
 	}
 	users := render.Map{e("default", render.Map{e("passwordKey", "valkey-password")})}
 	if in.credentialAPI() {
-		users = append(users, e(credentialAPIValkeyUser, render.Map{
-			e("permissions", credentialAPIValkeyPermissions), e("passwordKey", credentialAPIValkeyPasswordKey)}))
+		// No password here: the Valkey HelmRelease reads it from
+		// credentialAPIValkeySecret (credentialAPIValkeyRefs), and Flux lets
+		// spec.values win over valuesFrom.
+		users = append(users, e(credentialAPIValkeyUser, render.Map{e("permissions", credentialAPIValkeyPermissions)}))
 	}
 	m = append(m, e("valkey", render.Map{e("valkey", render.Map{e("auth", render.Map{
 		e("usersExistingSecret", musterValkeySecret),
@@ -779,17 +784,21 @@ func kagentRevisionRefs(components render.Map) render.Map {
 	return withValuesFromRefs(components, componentKagent, revisionRefs(kagentRevisionSecret, kagentRevisionAnnotation))
 }
 
-// withValuesFromRefs sets component's valuesFromRefs in components, in the
-// component's entry where the patch already carries one (its toggle), in a
-// new entry otherwise.
+// withValuesFromRefs adds refs to component's valuesFromRefs in components:
+// after the ones its entry already carries, in the component's entry where
+// the patch already carries one (its toggle), in a new entry otherwise.
 func withValuesFromRefs(components render.Map, component string, refs []render.Map) render.Map {
-	entry := e("valuesFromRefs", refs)
 	i := slices.IndexFunc(components, func(en render.Entry) bool { return en.Key == component })
 	if i < 0 {
-		return append(components, e(component, render.Map{entry}))
+		return append(components, e(component, render.Map{e("valuesFromRefs", refs)}))
 	}
-	body, _ := components[i].Value.(render.Map)
-	components[i].Value = append(slices.Clone(body), entry)
+	body := slices.Clone(components[i].Value.(render.Map))
+	if j := slices.IndexFunc(body, func(en render.Entry) bool { return en.Key == "valuesFromRefs" }); j >= 0 {
+		body[j].Value = append(slices.Clone(body[j].Value.([]render.Map)), refs...)
+	} else {
+		body = append(body, e("valuesFromRefs", refs))
+	}
+	components[i].Value = body
 	return components
 }
 
@@ -866,6 +875,9 @@ func (in *Input) platformExtras(r *render.Result, repo render.Repository, dir st
 		if in.kagent() {
 			watched = append(watched, kagentRevisionSecret)
 		}
+		if in.credentialAPI() {
+			watched = append(watched, credentialAPIValkeySecret)
+		}
 		for _, name := range watched {
 			k.Patches = append(k.Patches, patch{
 				Patch:  strings.TrimRight(render.WatchPatch(name), "\n"),
@@ -903,9 +915,6 @@ func (in *Input) platformExtras(r *render.Result, repo render.Repository, dir st
 		in.generated("oauth-encryption-key", "muster-oauth-encryption-key", render.Base64, 32),
 	}
 	valkeyKeys := []render.SecretKey{in.generated("valkey-password", "muster-valkey-password", render.Alphanumeric, 32)}
-	if in.credentialAPI() {
-		valkeyKeys = append(valkeyKeys, in.credentialAPIValkeyPassword())
-	}
 	revision := in.generatedName("muster-credentials-revision")
 	if in.musterRevision() {
 		oauthKeys = append(oauthKeys, render.GeneratedKey("credentials-revision", revision, render.Alphanumeric, revisionLength))
