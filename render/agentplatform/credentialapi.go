@@ -43,8 +43,14 @@ const credentialAPIChart = "4.187.0-rc.13" // #nosec G101 -- a chart version, no
 const (
 	credentialAPIValkeyUser        = "credential-api" // #nosec G101 -- a user name, not a value
 	credentialAPIValkeyPermissions = "resetchannels -@all ~credential-api:* +get +set +getdel +del"
-	credentialAPIValkeyPasswordKey = "credential-api-password" // #nosec G101 -- a Secret key, not a value
 )
+
+// credentialAPIValkeySecret holds credential-api's Valkey password in the
+// Flux namespace, where the Valkey HelmRelease reads it into the user's
+// inline password. muster's Valkey Secret has no key for the user, so the
+// Valkey takes the inline one, and a change of it rolls the Valkey through
+// the chart's checksum of its own auth Secret.
+const credentialAPIValkeySecret = "credential-api-valkey" // #nosec G101 -- a Secret name, not a value
 
 // credentialPrefix opens every Secret name a manager may ask credential-api for.
 const credentialPrefix = "tenant-credential-" // #nosec G101 -- a Secret name prefix, not a value
@@ -58,10 +64,16 @@ func (in *Input) credentialAPIRedirectURI() string {
 	return "https://" + in.host("credentials") + "/credentials/callback"
 }
 
-// credentialAPIValkeyPassword is credential-api's Valkey password, a key of
-// muster's Valkey Secret the Valkey's users file reads.
+// credentialAPIValkeyPassword is credential-api's Valkey password.
 func (in *Input) credentialAPIValkeyPassword() render.SecretKey {
-	return in.generated(credentialAPIValkeyPasswordKey, "credential-api-valkey-password", render.Alphanumeric, 32)
+	return in.generated("password", "credential-api-valkey-password", render.Alphanumeric, 32)
+}
+
+// credentialAPIValkeyRefs hands credential-api's Valkey password to the
+// Valkey HelmRelease as the user's inline password.
+func credentialAPIValkeyRefs() []render.Map {
+	return []render.Map{{e("kind", "Secret"), e("name", credentialAPIValkeySecret), e("valuesKey", "password"),
+		e("targetPath", "valkey.auth.aclUsers."+credentialAPIValkeyUser+".password")}}
 }
 
 // credentialAPIValues appends credential-api's values to the configmap
@@ -83,10 +95,10 @@ func (in *Input) credentialAPIValues(m render.Map) render.Map {
 }
 
 // credentialAPISecrets adds credential-api's namespace and Secret to the
-// platform extras. The namespace is rendered so the Secret applies before
-// helm-controller first installs the release. The Valkey URL carries
-// credential-api's own user and the password muster's Valkey Secret holds
-// for it.
+// platform extras, and its Valkey password for the Valkey HelmRelease. The
+// namespace is rendered so the Secret applies before helm-controller first
+// installs the release. The Valkey URL carries credential-api's own user and
+// the same password.
 func (in *Input) credentialAPISecrets(add func(file string, f render.File)) {
 	if !in.credentialAPI() {
 		return
@@ -95,7 +107,9 @@ func (in *Input) credentialAPISecrets(add func(file string, f render.File)) {
 		e("apiVersion", "v1"), e("kind", "Namespace"),
 		e("metadata", render.Map{e("name", credentialAPINamespace), e("labels", teamLabels)}),
 	}))
-	password := in.credentialAPIValkeyPassword().Generated
+	passwordKey := in.credentialAPIValkeyPassword()
+	add(credentialAPIValkeySecret+".yaml", render.Secret(credentialAPIValkeySecret, fluxNamespace, teamLabels, passwordKey))
+	password := passwordKey.Generated
 	url := "redis://" + credentialAPIValkeyUser + ":%s@muster-valkey." + platformNamespace + ".svc:6379"
 	add(componentCredentialAPI+".yaml", render.Secret(componentCredentialAPI, credentialAPINamespace, teamLabels,
 		render.DexClientSecretKey("client-secret", in.generatedName("credential-api-dex-client-secret")),
