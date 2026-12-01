@@ -100,7 +100,10 @@ func (in *Input) checkA2AEntry() error {
 		}
 		names[issuer.Name], issuers[issuer.Issuer], connectors[issuer.ConnectorID] = true, true, true
 	}
-	clientIDs := map[string]bool{a2aExchangeClient: true, a2aAudienceClient: true, a2aApplicationAudience: true, authenticatorClient: true, componentKagent: true, in.Installation.MusterClientID: true}
+	clientIDs := map[string]bool{a2aExchangeClient: true, a2aAudienceClient: true, a2aApplicationAudience: true, authenticatorClient: true, componentKagent: true}
+	for _, client := range in.musterClientIDs() {
+		clientIDs[client] = true
+	}
 	for _, client := range in.portalAudiences() {
 		clientIDs[client] = true
 	}

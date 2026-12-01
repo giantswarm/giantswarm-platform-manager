@@ -79,6 +79,7 @@ kagent:
     auth:
       audiences:
         - 00000000-0000-4000-8000-000000000009
+        - muster
         - dex-k8s-authenticator
 muster:
   muster:

@@ -471,19 +471,31 @@ func (in *Input) kagentValues() render.Map {
 
 // controllerAudiences are the clients whose people's tokens the kagent
 // controller accepts, which the meta chart also gives its route's JWT policy:
-// muster's client, the authenticator (a portal calls every installation but
+// muster's clients (musterClientIDs), the authenticator (a portal calls every installation but
 // its host with a token muster's exchange broker mints for it) and the
 // portals' (portalAudiences), each once. The kagent UI's client is not
 // among them: nothing calls the controller through the UI. The list replaces
 // the shared defaults' whole, so it repeats their entries.
 func (in *Input) controllerAudiences() []string {
-	a := []string{in.Installation.MusterClientID, authenticatorClient}
+	a := append(in.musterClientIDs(), authenticatorClient)
 	for _, id := range in.portalAudiences() {
 		if !slices.Contains(a, id) {
 			a = append(a, id)
 		}
 	}
 	return a
+}
+
+// musterClientIDs are the Dex client ids muster signs people in through: the
+// record's, and the readable muster that every installation's record moves
+// to, each once. A list that trusts muster's tokens trusts both, so the
+// record's id changes without a window in which the new id's tokens are
+// refused.
+func (in *Input) musterClientIDs() []string {
+	if in.Installation.MusterClientID == componentMuster {
+		return []string{componentMuster}
+	}
+	return []string{in.Installation.MusterClientID, componentMuster}
 }
 
 // postLoginRedirectAllowlist is where muster may send the browser after a
