@@ -27,6 +27,7 @@ kagent:
     auth:
       audiences:
         - 00000000-0000-4000-8000-000000000002
+        - muster
         - dex-k8s-authenticator
         - backstage
 muster:
@@ -69,6 +70,7 @@ agent-manager:
     existingSecret: muster-oauth-credentials
     trustedAudiences:
       - 00000000-0000-4000-8000-000000000002
+      - muster
 valkey:
   valkey:
     auth:
