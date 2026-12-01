@@ -51,8 +51,10 @@ const (
 // write the keys for a chart that refuses or ignores them, so a governed
 // platform would not be governed. While it is unset every governance input
 // is refused (fail closed). Set it to the release once it is cut; tests set
-// it to exercise the render.
-var GovernanceChart = "4.188.0-rc.2"
+// it to exercise the render. A stable release, so installations that follow
+// stable releases only get the floors too (a release candidate gate is
+// never resolvable there).
+var GovernanceChart = "4.188.0"
 
 // GovernanceMuster is the first muster release that reads the governance
 // configuration (the meta chart's agent-platform.muster.governanceFloor).

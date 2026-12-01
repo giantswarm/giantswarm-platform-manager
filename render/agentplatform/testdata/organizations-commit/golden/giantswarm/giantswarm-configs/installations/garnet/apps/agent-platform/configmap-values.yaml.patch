@@ -165,6 +165,27 @@ agent-platform-operator:
     installationKustomization:
       name: agent-platform-organizations
       namespace: flux-giantswarm
+# The platform's governance: Giant Swarm's role floors (roleFloors), rendered
+# always, and the input governance.mode, read back so a reconcile keeps it.
+# Changed only through an Action a second person approves.
+governance:
+  roleFloors:
+    platformManager:
+      - approve_action
+      - merge_action
+# The servers muster governs, over the meta chart's: Giant Swarm's own
+# (giantswarm-platform-manager), rendered always, and the input
+# governance.governedServers, read back so a reconcile keeps it. Changed only
+# through an Action a second person approves; null drops a source.
+governedServers:
+  giantswarm-platform-manager/giantswarm-platform-manager:
+    role: platformManager
+    safe:
+      - get_info
+      - list_installations
+      - list_actions
+      - get_action
+      - verify_capability
 valkey:
   valkey:
     auth:
