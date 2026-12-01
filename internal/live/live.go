@@ -33,8 +33,7 @@ import (
 	"time"
 
 	"github.com/giantswarm/mcp-oauth/providers/oidc"
-	"github.com/giantswarm/mcp-toolkit/urlelicitation"
-	"github.com/mark3labs/mcp-go/client"
+	urlelicitationmcpgo "github.com/giantswarm/mcp-toolkit/urlelicitation/mcpgo"
 	"github.com/mark3labs/mcp-go/mcp"
 
 	"github.com/giantswarm/giantswarm-platform-manager/internal/aggregator"
@@ -425,41 +424,27 @@ func (k *cluster) call(ctx context.Context, op string, args map[string]any) (str
 		args[k.c.cfg.KubernetesInstanceArg] = member
 	}
 	name := k.tool(op)
-	relay := relayFrom(ctx)
 	request := mcp.CallToolRequest{}
 	request.Params.Name = name
 	request.Params.Arguments = args
-	target, err := urlelicitation.RequestBinding(request)
+	res, err := urlelicitationmcpgo.RelayCall(ctx, request, func(callCtx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+		do := func() (*mcp.CallToolResult, error) {
+			return k.s.s.Answer(callCtx, name, args, req.Params.MultiRoundTripParams)
+		}
+		res, err := callPaced(ctx, do)
+		if toolNotFound(res, err) {
+			// muster does not list the tool for this session yet (the fan-out
+			// to the installation's servers runs after initialize): wait for it,
+			// bounded, and call once more.
+			if werr := k.waitForTool(ctx, name); werr != nil {
+				return nil, werr
+			}
+			res, err = callPaced(ctx, do)
+		}
+		return res, err
+	})
 	if err != nil {
 		return "", err
-	}
-	callCtx, roundTrip := ctx, mcp.MultiRoundTripParams{}
-	if relay != nil {
-		callCtx, roundTrip = client.WithRequestClientCapabilities(ctx, urlElicitation), relay.answer(target)
-	}
-	do := func() (*mcp.CallToolResult, error) { return k.s.s.Answer(callCtx, name, args, roundTrip) }
-	res, err := callPaced(ctx, do)
-	if toolNotFound(res, err) {
-		// muster does not list the tool for this session yet (the fan-out
-		// to the installation's servers runs after initialize): wait for it,
-		// bounded, and call once more.
-		if werr := k.waitForTool(ctx, name); werr != nil {
-			return "", werr
-		}
-		res, err = callPaced(ctx, do)
-	}
-	if err != nil {
-		return "", err
-	}
-	if res.NeedsInput() {
-		relayed, err := urlelicitation.FromInputRequired(res)
-		if err != nil {
-			return "", fmt.Errorf("muster: %s: %w", name, err)
-		}
-		if relay != nil {
-			relay.record(target, relayed)
-		}
-		return "", fmt.Errorf("muster requires URL input: %s Open %s and then retry", relayed.Message, relayed.URL)
 	}
 	text := aggregator.TextOf(res)
 	if res.IsError {

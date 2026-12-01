@@ -101,7 +101,7 @@ const (
 	dHubName = "gopher"
 	dStays   = "stays"
 	dDir     = "./agent-platform/"
-	kagentNS = "kagent"
+	kagentNS = kagentName
 )
 
 var (

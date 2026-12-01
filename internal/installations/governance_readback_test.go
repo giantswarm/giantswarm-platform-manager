@@ -1,6 +1,7 @@
 package installations
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -12,7 +13,30 @@ import (
 // governanceOnRecord appends the platform's governance to a configmap patch,
 // as a commit of governance.* writes it.
 func governanceOnRecord(patch string) string {
-	return patch + "governance:\n  mode: governed\ngovernedServers:\n  skill-manager:\n    safe:\n      - get_skill\n  mcp-kubernetes: null\n"
+	return withoutTopLevel(patch, "governance", "governedServers") + "governance:\n  mode: governed\ngovernedServers:\n  skill-manager:\n    safe:\n      - get_skill\n  mcp-kubernetes: null\n"
+}
+
+// withoutTopLevel drops the named top-level keys and their blocks from a
+// values patch, so a record written by hand replaces what the render put
+// there instead of repeating it.
+func withoutTopLevel(patch string, keys ...string) string {
+	var out []string
+	skipping := false
+	for _, line := range strings.Split(patch, "\n") {
+		top := line != "" && line[0] != ' ' && line[0] != '#'
+		if top {
+			skipping = false
+			for _, k := range keys {
+				if strings.HasPrefix(line, k+":") {
+					skipping = true
+				}
+			}
+		}
+		if !skipping {
+			out = append(out, line)
+		}
+	}
+	return strings.Join(out, "\n")
 }
 
 // The governance on record is read back as governance.mode and
@@ -47,7 +71,9 @@ func TestGovernanceSurvivesAReconcile(t *testing.T) {
 // when it is typed: the definition never carries a governance the
 // installation's chart cannot enforce (fail closed).
 func TestGovernanceOnRecordIsRefusedUntilItsReleaseExists(t *testing.T) {
-	require.Empty(t, agentplatform.GovernanceChart, "the governance release is unset until it is cut")
+	chart, muster := agentplatform.GovernanceChart, agentplatform.GovernanceMuster
+	agentplatform.GovernanceChart, agentplatform.GovernanceMuster = "", ""
+	t.Cleanup(func() { agentplatform.GovernanceChart, agentplatform.GovernanceMuster = chart, muster })
 	definition, found := FindCapability(AgentPlatform)
 	require.True(t, found)
 	_, read, doc, _ := inputFromTheRecord(t, "platform-tenant-retired", governanceOnRecord)

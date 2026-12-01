@@ -19,11 +19,15 @@ const (
 // every manifest among the files by kind, namespace and name — a
 // kustomization, a values patch and a file that is no YAML document
 // contribute none, and an object rendered twice is listed once.
+
+// kagentName names kagent: its namespace, its Dex client and its audience.
+const kagentName = "kagent"
+
 func TestObjectsReadTheManifestsAndTheReleases(t *testing.T) {
 	res := &render.Result{Probes: []render.Probe{
 		{Kind: render.HelmReleaseReady, Namespace: fluxNS, Resource: helmReleaseKind, Name: "muster"},
 		{Kind: render.HelmReleaseReady, Namespace: fluxNS, Resource: helmReleaseKind, Name: installations.AgentPlatform},
-		{Kind: render.ResourcePresent, Namespace: "kagent", Resource: secretKind, Name: "chart-owned"},
+		{Kind: render.ResourcePresent, Namespace: kagentName, Resource: secretKind, Name: "chart-owned"},
 	}}
 	repo := render.Repository("giantswarm/acme-management-clusters")
 	res.Add(repo, "extras/agent-platform/secrets/b.yaml", render.Secret("b-credentials", platformNS, nil, render.ValueKey("k", "v")))

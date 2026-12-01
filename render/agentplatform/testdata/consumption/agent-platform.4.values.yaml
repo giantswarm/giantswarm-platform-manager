@@ -21,3 +21,9 @@ kagent:
 # the children's valuesFrom).
 gitops:
   namespace: flux-giantswarm
+# The A2A target the shared template gives klaus-gateway (klausGateway.a2a.url):
+# from meta chart 4.188.0 the chart no longer defaults it and refuses A2A
+# without it or a kagent controller route.
+klausGateway:
+  a2a:
+    url: grpc://agentgateway.agent-platform.svc.cluster.local:8080

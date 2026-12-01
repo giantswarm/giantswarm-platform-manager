@@ -23,7 +23,7 @@ import (
 
 	"github.com/giantswarm/mcp-oauth/oauthconfig"
 	"github.com/giantswarm/mcp-oauth/requeststate"
-	"github.com/giantswarm/mcp-toolkit/urlelicitation"
+	urlelicitationmcpgo "github.com/giantswarm/mcp-toolkit/urlelicitation/mcpgo"
 
 	"github.com/giantswarm/giantswarm-platform-manager/internal/actions"
 	"github.com/giantswarm/giantswarm-platform-manager/internal/approvals"
@@ -133,7 +133,7 @@ func run(ctx context.Context, o *options, log *slog.Logger) error {
 		}
 		defer lc.Close()
 		deps.Live = lc
-		if deps.URLElicitations, err = urlElicitor(); err != nil {
+		if deps.URLElicitations, err = urlElicitor(log); err != nil {
 			return err
 		}
 		if deps.URLElicitations == nil {
@@ -183,7 +183,7 @@ func envBool(key string) bool {
 // requestState sealed by OAUTH_REQUEST_STATE_KEY (and, during a rotation,
 // OAUTH_REQUEST_STATE_PREVIOUS_KEY, each also as _FILE); nil when no key is
 // set.
-func urlElicitor() (*tools.URLElicitor, error) {
+func urlElicitor(log *slog.Logger) (*tools.URLElicitor, error) {
 	sealer, err := oauthconfig.NewRequestStateSealerFromEnv()
 	if err != nil {
 		return nil, fmt.Errorf("request state key: %w", err)
@@ -191,7 +191,8 @@ func urlElicitor() (*tools.URLElicitor, error) {
 	if sealer == nil {
 		return nil, nil
 	}
-	return urlelicitation.New(sealer, urlelicitation.WithExpired(func(err error) bool {
-		return errors.Is(err, requeststate.ErrExpired)
-	}))
+	return urlelicitationmcpgo.New(sealer,
+		urlelicitationmcpgo.WithExpired(func(err error) bool { return errors.Is(err, requeststate.ErrExpired) }),
+		urlelicitationmcpgo.WithLogger(log),
+	)
 }

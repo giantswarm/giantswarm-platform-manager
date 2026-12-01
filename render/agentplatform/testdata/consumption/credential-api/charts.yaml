@@ -1,0 +1,40 @@
+# The credential-api shape's pins: it follows release candidates, so the meta chart
+# that carries the credential-api component and takes governance (GovernanceChart), the credential-api chart inside its range, and the
+# 4 line's children at releases inside that meta chart's ranges.
+charts:
+  - name: agent-platform
+    line: "4"
+    registry: gsoci.azurecr.io/charts/giantswarm/agent-platform
+    version: 4.188.0-rc.2
+  - name: agent-platform-connectivity
+    line: "4"
+    registry: gsoci.azurecr.io/charts/giantswarm/agent-platform-connectivity
+    version: 4.188.0-rc.2
+  - name: credential-api
+    line: "4"
+    registry: gsoci.azurecr.io/charts/giantswarm/credential-api
+    version: 0.1.0
+  - name: agent-manager
+    line: "4"
+    registry: gsoci.azurecr.io/charts/giantswarm/agent-manager
+    version: 4.1.0-rc.2
+  - name: cluster-manager
+    line: "4"
+    registry: gsoci.azurecr.io/charts/giantswarm/cluster-manager
+    version: 0.40.0-rc.4
+  - name: kagent
+    line: "4"
+    registry: gsoci.azurecr.io/giantswarm/kagent/helm/kagent
+    version: 1.34.0-rc.4
+  - name: model-manager
+    line: "4"
+    registry: gsoci.azurecr.io/charts/giantswarm/model-manager
+    version: 1.26.0-rc.2
+  - name: muster
+    line: "4"
+    registry: gsoci.azurecr.io/charts/giantswarm/muster
+    version: 5.67.0-rc.62
+  - name: skill-manager
+    line: "4"
+    registry: gsoci.azurecr.io/charts/giantswarm/skill-manager
+    version: 0.5.0-rc.2

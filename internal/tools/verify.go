@@ -6,9 +6,8 @@ import (
 	"fmt"
 	"time"
 
+	tooldescmcpgo "github.com/giantswarm/mcp-toolkit/tooldesc/mcpgo"
 	"github.com/mark3labs/mcp-go/mcp"
-
-	"github.com/giantswarm/mcp-toolkit/tooldesc"
 
 	"github.com/giantswarm/giantswarm-platform-manager/internal/identity"
 	"github.com/giantswarm/giantswarm-platform-manager/internal/installations"
@@ -17,7 +16,7 @@ import (
 
 func verifyCapabilityTool() mcp.Tool {
 	return mcp.NewTool(ToolVerifyCapability,
-		tooldesc.Describe("Compare an installation's repositories with a capability's definition, each feature as defined, planned or drifted.",
+		tooldescmcpgo.Describe("Compare an installation's repositories with a capability's definition, each feature as defined, planned or drifted.",
 			"Names every difference by file and path and the input that drives it, a planned change a newer definition removes, or drift, and the plan a commit would write. The running installation is "+ToolVerifyInstallation+"'s."),
 		readOnly(),
 		mcp.WithString(ArgInstallation, mcp.Required(), mcp.Description("The installation to verify, by name.")),

@@ -130,7 +130,7 @@ func TestKeepAudiencesKeepsNothingIntoAListTheRenderLacks(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !slices.Equal(kept, []Kept{{List: ListTrustedAudiences, Entry: "local-dev-client"}, {List: ListTrustedAudiences, Entry: "portal-client"}, {List: ListTrustedAudiences, Entry: sharedID}}) || strings.Contains(string(got), "kagent") || strings.Contains(string(got), "edge-only") {
+	if !slices.Equal(kept, []Kept{{List: ListTrustedAudiences, Entry: "local-dev-client"}, {List: ListTrustedAudiences, Entry: "portal-client"}, {List: ListTrustedAudiences, Entry: sharedID}}) || strings.Contains(string(got), kagentName) || strings.Contains(string(got), "edge-only") {
 		t.Errorf("kept %v:\n%s", kept, got)
 	}
 }
@@ -218,7 +218,7 @@ func TestKeepAudiencesKeepsTheControllersOwnEntries(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := []Kept{{List: ListControllerAudiences, Entry: "kagent"}, {List: ListControllerAudiences, Entry: "hand-kept-portal"}}
+	want := []Kept{{List: ListControllerAudiences, Entry: kagentName}, {List: ListControllerAudiences, Entry: "hand-kept-portal"}}
 	if !slices.Equal(kept, want) {
 		t.Fatalf("kept %v, want %v", kept, want)
 	}

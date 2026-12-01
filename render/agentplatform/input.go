@@ -190,6 +190,10 @@ type Input struct {
 	// them in git (policy.yaml's organizations).
 	Organizations       Organizations
 	organizationsPolicy OrganizationsPolicy
+	// CredentialAPI is the person's choice of credential-api
+	// (credentialApi.*), read back from the configmap patch on record so a
+	// reconcile keeps it (credentialapi.go).
+	CredentialAPI CredentialAPI
 	// PlatformTenant is the person's choice of the platform tenant's
 	// bindings (tenants.*) and muster's MCP-server viewers
 	// (musterMcpServerViewers), read back from the configmap patch on record
@@ -743,6 +747,7 @@ type document struct {
 		} `json:"slack"`
 	} `json:"klausGateway"`
 	Organizations          Organizations `json:"organizations"`
+	CredentialAPI          CredentialAPI `json:"credentialApi"`
 	MusterMcpServerViewers *[]Subject    `json:"musterMcpServerViewers"`
 	Tenants                struct {
 		Platform struct {
@@ -974,6 +979,7 @@ func Parse(raw any) (*Input, error) {
 	in.Governance = d.Governance
 	in.Governance.withoutPlatformServers()
 	in.InlineApproval = d.InlineApproval.Enabled
+	in.CredentialAPI = d.CredentialAPI
 	in.selectLine(pol.targetLine(in.Installation))
 	if err := in.checkRecord(); err != nil {
 		return nil, err
@@ -1182,6 +1188,9 @@ func (in *Input) checkRecord() error {
 		return err
 	}
 	if err := in.checkInlineApproval(); err != nil {
+		return err
+	}
+	if err := in.checkCredentialAPI(); err != nil {
 		return err
 	}
 	if in.Installation.Private && in.klausGateway() && !holdAdmits(in.Versions.Components[componentMuster], "5.64.0") {
