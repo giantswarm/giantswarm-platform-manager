@@ -31,17 +31,14 @@ platformctl reconcile <installation> agent-platform --dry-run \
 - The namespace `agent-platform-credential-api` and the Secret `credential-api` in it:
   `client-secret` (the Dex client's secret), `session-key` (32 random bytes, base64) and `valkey-url`
   (`redis://credential-api:<password>@muster-valkey.agent-platform.svc:6379`).
+- credential-api's credentials revision: a key `credentials-revision` of the Secret `credential-api`
+  and the Secret `credential-api-credentials-revision` in `flux-giantswarm`. Flux watches that Secret,
+  and the credential-api HelmRelease reads it into the pod annotation
+  `credential-api-credentials-revision`. A rotation of any of credential-api's values draws a new
+  revision and rolls the pods, which read `client-secret` and `session-key` once, at start.
+
+credential-api needs the meta chart 4.188.0-rc.7 or later, which installs credential-api 0.2:
+0.1's values schema refuses the pod annotation.
 
 Every value is in a file of its own, so turning credential-api on where the platform already runs
 needs no vault step and no rotation: the commit draws them all.
-
-## Known gap: a Valkey password change does not restart credential-api
-
-credential-api reads its Secret once, at start, and its chart does not yet roll the pods when the
-Secret changes. After a rotation of its Valkey password, restart it by hand:
-
-```sh
-kubectl -n agent-platform-credential-api rollout restart deployment/credential-api
-```
-
-Until then it cannot reach Valkey, and sign-ins fail.

@@ -28,6 +28,11 @@ components:
         targetPath: podAnnotations.muster-credentials-revision
   credential-api:
     enabled: true
+    valuesFromRefs:
+      - kind: Secret
+        name: credential-api-credentials-revision
+        valuesKey: revision
+        targetPath: podAnnotations.credential-api-credentials-revision
   muster:
     valuesFromRefs:
       - kind: Secret
