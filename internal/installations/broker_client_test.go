@@ -108,7 +108,7 @@ func TestRenderedBrokerClientReadsBack(t *testing.T) {
 			}
 			require.NoError(t, yaml.Unmarshal(raw, &doc))
 			if exchange {
-				doc.Input["agentManager"] = map[string]any{"github": map[string]any{grantExchangeField: map[string]any{"enabled": true}}}
+				doc.Input["agentManager"] = map[string]any{"github": map[string]any{grantExchangeField: map[string]any{keyEnabled: true}}}
 				delete(doc.Input, "versions")
 			}
 			patch, err := renderedPlatformPatch(doc.Input, doc.Secrets)

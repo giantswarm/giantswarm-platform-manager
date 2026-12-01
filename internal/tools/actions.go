@@ -6,10 +6,9 @@ import (
 	"fmt"
 	"strings"
 
+	tooldescmcpgo "github.com/giantswarm/mcp-toolkit/tooldesc/mcpgo"
 	"github.com/mark3labs/mcp-go/mcp"
 	mcpserver "github.com/mark3labs/mcp-go/server"
-
-	"github.com/giantswarm/mcp-toolkit/tooldesc"
 
 	"github.com/giantswarm/giantswarm-platform-manager/internal/actions"
 	"github.com/giantswarm/giantswarm-platform-manager/internal/installations"
@@ -46,13 +45,13 @@ func (t *Tools) actionsInfo() ActionsInfo {
 
 func (t *Tools) registerActionTools(s *mcpserver.MCPServer) {
 	s.AddTool(mcp.NewTool(ToolGetAction,
-		tooldesc.Describe("One Action record by name: actor, installations, capability, inputs, pull requests, approval, rollout and result.",
+		tooldescmcpgo.Describe("One Action record by name: actor, installations, capability, inputs, pull requests, approval, rollout and result.",
 			"The record follows GitHub, read as you: a pull request merged or closed outside this manager is recorded, and a fileset gone from the default branch moves the action to removed, naming the objects left for a person to delete."),
 		readOnly(),
 		mcp.WithString(ArgName, mcp.Required(), mcp.Description("The Action's name.")),
 	), t.getAction)
 	s.AddTool(mcp.NewTool(ToolListActions,
-		tooldesc.Describe("List the Action records on the hub, newest first; narrow with installation and capability.",
+		tooldescmcpgo.Describe("List the Action records on the hub, newest first; narrow with installation and capability.",
 			"Each follows GitHub as "+ToolGetAction+" does."),
 		readOnly(),
 		mcp.WithString(ArgInstallation, mcp.Description("Only actions that include this installation.")),

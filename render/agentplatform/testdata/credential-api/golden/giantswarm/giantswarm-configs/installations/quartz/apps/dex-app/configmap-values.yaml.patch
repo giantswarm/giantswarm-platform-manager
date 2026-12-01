@@ -1,0 +1,38 @@
+# Rendered by giantswarm-platform-manager, agent-platform definition. Do not edit by hand:
+# the next reconcile writes it again from the installation's inputs.
+oidc:
+  staticClients:
+    muster:
+      clientSecretRef:
+        name: dex-client-muster
+        key: secret
+    mcpKubernetes:
+      clientSecretRef:
+        name: dex-client-mcp-kubernetes
+        key: secret
+    mcpPrometheus:
+      clientSecretRef:
+        name: dex-client-mcp-prometheus
+        key: secret
+    mcpCapi:
+      clientSecretRef:
+        name: dex-client-mcp-capi
+        key: secret
+    dexK8SAuthenticator:
+      trustedPeers:
+        - credential-api
+  extraStaticClients:
+    kagent:
+      name: kagent-ui
+      secretRef:
+        name: dex-client-kagent
+        key: secret
+      redirectURIs:
+        - https://kagent.quartz.example.io/oauth2/callback
+    credential-api:
+      name: credential-api
+      secretRef:
+        name: dex-client-credential-api
+        key: secret
+      redirectURIs:
+        - https://credentials.quartz.example.io/credentials/callback

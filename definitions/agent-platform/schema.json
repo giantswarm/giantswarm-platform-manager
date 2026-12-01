@@ -20,6 +20,7 @@
       "additionalProperties": false,
       "required": ["name", "baseDomain", "customer", "provider", "private", "chartLine", "musterClientId", "podCertificateRequest"],
       "properties": {
+        "kubernetesUsernameClaim": {"type": "string", "x-source": "registry", "x-feature": "identity", "description": "The Kubernetes OIDC username claim on the cluster's record. Outside A2A issuers require sub so an external email cannot become a staff RBAC username."},
         "name": {"type": "string", "minLength": 1, "x-source": "registry", "x-feature": "runtime", "x-renders": ["configmap:components.klaus-gateway.enabled", "configmap:klausGateway", "configmap:muster.muster.oauth.mcpClient.postLoginRedirectAllowlist", "extras:agent-platform/secrets/klaus-gateway-obo-keys.yaml", "extras:agent-platform/secrets/klaus-gateway-slack-credentials.yaml"], "description": "The installation's codename. Where the policy's klausGateway.installations names it, a Slack app exists for the installation and the chat gateway runs, its credentials supplied at commit; elsewhere no gateway renders."},
         "baseDomain": {"type": "string", "minLength": 1, "x-source": "registry", "x-feature": "identity", "x-renders": ["configmap:global.domain"], "description": "The installation's base domain; every hostname of the platform (muster, agentgateway, dex, kagent, avatars) derives from it."},
         "customer": {"type": "string", "minLength": 1, "x-source": "registry", "x-feature": "runtime", "x-renders": ["configmap:components.<component>.enabled", "configmap:postgres.enabled", "configmap:llmRouting.enabled", "configmap:kagent.providers.anthropic", "configmap:kagent.oauth2-proxy.config.existingSecret"], "description": "The owning organisation as the configs repository names it; selects the policy's component list and prefixes the connector names a target's Dex registers for this hub. Where the list carries kagent, the platform Postgres, the LLM routing and the UI's credentials Secret render with it, and kagent's model provider (the key Secret, the edge as its base URL, the output cap of a call) where the meta chart the installation resolves still takes it: the 3 line, or a hold of the chart (versions.chart) below 4.175.0, from which the chart declares no model and the installation's models are ModelConfig objects under extras."},
@@ -39,7 +40,7 @@
           "type": "array",
           "x-source": "registry",
           "x-feature": "portal",
-          "x-renders": ["dex-configmap:oidc.extraStaticClients.<id> (backstage)", "dex-configmap:oidc.staticClients.dexK8SAuthenticator.trustedPeers", "configmap:muster.muster.oauth.server.trustedAudiences", "configmap:kagent.oauth2-proxy.extraArgs.oidc-extra-audience", "configmap:muster.muster.oauth.mcpClient.postLoginRedirectAllowlist", "configmap:gateway.jwksEgress", "configmap:extraObjects[*]", "configmap:agent-platform-mcps.agentgateway.jwt.extraProviders[*]", "backstage:app-config:*", "backstage:user-values:*", "backstage:kustomization:*"],
+          "x-renders": ["dex-configmap:oidc.extraStaticClients.<id> (backstage)", "dex-configmap:oidc.staticClients.dexK8SAuthenticator.trustedPeers", "configmap:muster.muster.oauth.server.trustedAudiences", "configmap:kagent.oauth2-proxy.extraArgs.oidc-extra-audience", "configmap:kagent.controller.auth.audiences", "configmap:muster.muster.oauth.mcpClient.postLoginRedirectAllowlist", "configmap:gateway.jwksEgress", "configmap:extraObjects[*]", "configmap:agent-platform-mcps.agentgateway.jwt.extraProviders[*]", "backstage:app-config:*", "backstage:user-values:*", "backstage:kustomization:*"],
           "description": "The developer portals that sign people in on this installation: every portal whose gs.installations lists it, from the hub's app-config and the app-config of each customer-portal installation of the owning organisation. Each forwards the ID tokens of the Dex client it signs in through; the id of a portal's client on its host's Dex (clientId) is an audience the platform trusts on the host alone, never on another installation the portal lists; the definition renders its own client for the portals (backstage, one redirect URI per portal), which every portal is trusted by as well. An id the installation trusts besides is not the definition's: the plan keeps it in the audience list it is on record in (the dex patch's trustedPeers, the platform patch's trustedAudiences, oidc-extra-audience or the edge provider's audiences), nowhere else. The platform's portal section is written into the installation's own portal, else into the organisation's portal on a sibling that is not hand-kept (a customer aggregator's); a hand-kept sibling portal, the hub's Dev Portal, carries its own section for the installations it proxies and takes no other installation's Component.",
           "items": {
             "type": "object",
@@ -57,7 +58,8 @@
                 "name": {"type": "string", "minLength": 1, "description": "The installation's name: its kagent entry and the name and provider of its muster entry derive from it."},
                 "baseDomain": {"type": "string", "minLength": 1, "description": "The installation's base domain: its muster's URL derives from it."}
               }}},
-              "chartLine": {"type": "string", "x-source": "registry", "description": "The chart line the portal follows: the ref its directory kustomization (management-clusters/<host>/extras/backstage/backstage/kustomization.yaml) patches onto the fleet base's backstage OCIRepository — the customer-portal definition's chart.line (>=A <B, or >=A.B.C-0 following the release candidates) or a tag. Before backstage 1.1.0 the portal's agent-platform plugin composes the agent's HelmRelease itself and reads the agents' Flux identity from agentPlatform.fluxServiceAccountName, which the portal section then names (kagent-flux); from 1.1.0 agents are created through agent-manager and the key is not read. Absent when the kustomization patches no ref: a plan with kagent on an installation whose hosted portal carries none, or one of another form, is refused naming the file."}
+            "serviceAccount": {"type": "string", "pattern": "^[a-z0-9]([-a-z0-9]*[a-z0-9])?$", "x-source": "registry", "description": "The ServiceAccount the portal's pods run as: the chart's name where the portal's values on record (management-clusters/<host>/extras/backstage/backstage/app-config.yaml, data.values) set one. Absent, the chart's default, backstage. The inline approval binds it (inlineApproval.enabled)."},
+            "chartLine": {"type": "string", "x-source": "registry", "description": "The chart line the portal follows: the ref its directory kustomization (management-clusters/<host>/extras/backstage/backstage/kustomization.yaml) patches onto the fleet base's backstage OCIRepository — the customer-portal definition's chart.line (>=A <B, or >=A.B.C-0 following the release candidates) or a tag. Before backstage 1.1.0 the portal's agent-platform plugin composes the agent's HelmRelease itself and reads the agents' Flux identity from agentPlatform.fluxServiceAccountName, which the portal section then names (kagent-flux); from 1.1.0 agents are created through agent-manager and the key is not read. Absent when the kustomization patches no ref: a plan with kagent on an installation whose hosted portal carries none, or one of another form, is refused naming the file."}
             }
           }
         },
@@ -661,6 +663,224 @@
       "additionalProperties": false,
       "description": "The chat gateway's choices, where the fleet policy runs it: the bots whose posts reach an agent's thread context, by ID and by Slack profile name.",
       "properties": {
+        "a2aServer": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "External application entry through upstream JWT authentication and token exchange. Permissions use the existing resource RBAC, including explicit cross-organization sharing.",
+          "properties": {
+            "enabled": {
+              "type": "boolean",
+              "default": false,
+              "x-source": "person",
+              "x-feature": "runtime",
+              "x-readback": {
+                "file": "configmap",
+                "key": "klausGateway.agentgatewayRoute.a2aServer.enabled"
+              },
+              "x-renders": [
+                "configmap:klausGateway.agentgatewayRoute.a2aServer",
+                "dex-configmap:oidc"
+              ],
+              "description": "Enable the authenticated A2A entry. Requires explicit platform RBAC subjects, trusted issuers, staff connectors, and existing exchange Secret references."
+            },
+            "issuers": {
+              "type": "array",
+              "default": [],
+              "x-source": "person",
+              "x-feature": "runtime",
+              "x-requires": "klausGateway.a2aServer.enabled",
+              "description": "Trusted token issuers and their exact audiences, requesting clients and signing-key endpoints.",
+              "x-readback": {
+                "file": "configmap",
+                "key": "klausGateway.agentgatewayRoute.a2aServer.issuers"
+              },
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "name",
+                  "issuer",
+                  "audience",
+                  "allowedClients",
+                  "connectorId",
+                  "jwks"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "issuer": {
+                    "type": "string",
+                    "pattern": "^https://"
+                  },
+                  "audience": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "connectorId": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "allowedClients": {
+                    "type": "array",
+                    "minItems": 1,
+                    "uniqueItems": true,
+                    "items": {
+                      "type": "string",
+                      "minLength": 1
+                    }
+                  },
+                  "jwks": {
+                    "type": "object",
+                    "required": [
+                      "host",
+                      "path"
+                    ],
+                    "properties": {
+                      "host": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "path": {
+                        "type": "string",
+                        "pattern": "^/"
+                      },
+                      "port": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 65535
+                      },
+                      "tls": {
+                        "type": "object",
+                        "properties": {
+                          "enabled": {
+                            "const": true
+                          },
+                          "caSecretName": {
+                            "type": "string"
+                          }
+                        },
+                        "additionalProperties": false
+                      }
+                    },
+                    "additionalProperties": false
+                  },
+                  "card": {
+                    "type": "object",
+                    "properties": {
+                      "tokenUrl": {
+                        "type": "string"
+                      },
+                      "metadataUrl": {
+                        "type": "string"
+                      },
+                      "openIdConnectUrl": {
+                        "type": "string"
+                      }
+                    },
+                    "additionalProperties": false
+                  }
+                }
+              }
+            },
+            "staffConnectors": {
+              "type": "array",
+              "default": [],
+              "uniqueItems": true,
+              "items": {
+                "type": "string",
+                "minLength": 1
+              },
+              "x-source": "person",
+              "x-feature": "runtime",
+              "x-requires": "klausGateway.a2aServer.enabled",
+              "description": "Connectors permitted for staff and existing interactive clients; excludes the A2A exchange-only connectors.",
+              "x-readback": {
+                "file": "dex-configmap",
+                "key": "oidc.staticClients.muster.allowedConnectors"
+              }
+            },
+            "exchangeSecretRef": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "x-source": "person",
+                  "x-feature": "runtime",
+                  "x-requires": "klausGateway.a2aServer.enabled",
+                  "description": "Existing Secret name.",
+                  "x-readback": {
+                    "file": "configmap",
+                    "key": "klausGateway.agentgatewayRoute.a2aServer.exchange.secretName"
+                  }
+                },
+                "key": {
+                  "type": "string",
+                  "x-source": "person",
+                  "x-feature": "runtime",
+                  "x-requires": "klausGateway.a2aServer.enabled",
+                  "description": "Existing Secret key.",
+                  "x-readback": {
+                    "file": "configmap",
+                    "key": "klausGateway.agentgatewayRoute.a2aServer.exchange.secretKey"
+                  }
+                }
+              }
+            },
+            "applications": {
+              "type": "array",
+              "default": [],
+              "x-source": "person",
+              "x-feature": "runtime",
+              "x-requires": "klausGateway.a2aServer.enabled",
+              "description": "Application identities using client_credentials. The person creates their Dex Secret values; these identities do not represent end users.",
+              "x-readback": {
+                "file": "dex-configmap",
+                "key": "oidc.extraStaticClients",
+                "kind": "a2a-applications"
+              },
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "id",
+                  "name",
+                  "secretRef"
+                ],
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "name": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "secretRef": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "name",
+                      "key"
+                    ],
+                    "properties": {
+                      "name": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "key": {
+                        "type": "string",
+                        "minLength": 1
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
         "slack": {
           "type": "object",
           "additionalProperties": false,
@@ -849,7 +1069,105 @@
           "x-readback": {"file": "configmap", "key": "tenants.platformTeam"},
           "x-feature": "tool-access",
           "x-renders": ["configmap:tenants.platformTeam"],
-          "description": "The customer's platform team (tenants.platformTeam): RBAC subjects bound to agent-platform:editor in the kagent namespace beside tenants.platform.editors, and added to muster's mcpserver-editor and workflow-editor subjects. Unset, the chart's default: none. With tenants.platform.editors empty, the agent-platform:editor binding stays for the platform team alone. A broad system group (system:authenticated, system:unauthenticated, system:serviceaccounts or system:serviceaccounts:<namespace>) is refused, typed or read back. The 4 chart line only; a hold of the meta chart below 4.132.0-rc.1 is refused."
+          "description": "The customer's platform team (tenants.platformTeam): RBAC subjects bound to agent-platform:editor in the kagent namespace beside tenants.platform.editors, and added to muster's mcpserver-editor and workflow-editor subjects. Unset, the chart's default: none. With tenants.platform.editors empty, the agent-platform:editor binding stays for the platform team alone. A broad system group (system:authenticated, system:unauthenticated, system:serviceaccounts or system:serviceaccounts:<namespace>) is refused, typed or read back. A change is a governance change a second person approves, on test installations too: the platform team may loosen approvals. The 4 chart line only; a hold of the meta chart below 4.132.0-rc.1 is refused."
+        }
+      }
+    },
+    "governance": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "The platform's governance (Governing tool calls, giantswarm/giantswarm#38902): the mode and the servers muster governs with their safe lists, the meta chart's top-level governance and governedServers. Only admins change it, never an agent: a commit that changes either is an Action a second person approves, on Giant Swarm's test installations too, its review showing the change old -> new and naming what loosens. Refused while no meta chart release renders muster's governance configuration (the definition's GovernanceChart is unset until that release exists, giantswarm/giantswarm#38902 decision #89), off the 4 chart line and under a hold of the meta chart below that release. Read back from the configmap patch on record, so a reconcile keeps it.",
+      "properties": {
+        "mode": {
+          "title": "the platform's governance mode",
+          "type": "string",
+          "enum": ["trusted", "governed"],
+          "default": "trusted",
+          "x-source": "person",
+          "x-readback": {"file": "configmap", "key": "governance.mode"},
+          "x-feature": "tool-access",
+          "x-renders": ["configmap:governance.mode"],
+          "description": "The platform's governance mode (the meta chart's governance): trusted, the default and not written, lets agents run what the connectors' own settings allow; governed asks a person before an agent runs any tool of a governed server not on that server's safe list, and before any of muster's own tools but its reads. muster's floors ask in both modes. governed under a hold of muster below the release that reads the governance configuration is refused, since the meta chart refuses the render there. Read back from the configmap patch on record, so a reconcile keeps it; typed (--input governance.mode=governed), it replaces it."
+        },
+        "governedServers": {
+          "title": "the servers muster governs",
+          "type": ["object", "null"],
+          "default": {},
+          "propertyNames": {"minLength": 1},
+          "additionalProperties": {
+            "anyOf": [
+              {"type": "null"},
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "role": {"type": "string", "enum": ["agentManager", "platformManager", "connectorManager", "sessionManager", "modelManager", "clusterManager", "vmManager", "workspaceManager", "toolchainManager", "skillManager", "infrastructure"], "description": "The role whose floors hold on the source's servers in both modes: for a source of the meta chart its own role (an override may not change it), required for any other server key."},
+                  "safe": {"type": "array", "maxItems": 64, "items": {"type": "string", "pattern": "^[A-Za-z0-9_.-]{1,128}$"}, "description": "The source's own tool names agents call unasked on governed: reads only, never a floor of any role. It replaces the meta chart's list; left out, the chart's list stands."}
+                }
+              }
+            ]
+          },
+          "x-source": "person",
+          "x-readback": {"file": "configmap", "key": "governedServers"},
+          "x-feature": "tool-access",
+          "x-renders": ["configmap:governedServers"],
+          "description": "Overrides of the meta chart's governedServers, by source: a source the chart knows (agent-manager, kagent, model-manager, cluster-manager, vm-manager, toolchain-manager, workspace-manager, skill-manager, mcp-kubernetes, giantswarm-platform-manager) or a muster server key (<name>, <namespace>/<name>), each {role, safe} or null, which drops the source (muster governs nothing for it). Helm merges the maps: a source left out keeps the chart's entry, a role or safe list left out the chart's, a safe list typed replaces the chart's. Refused: an unknown role; a role other than the meta chart's for one of its sources (muster applies floors by a server's role, so a new role would drop them); a server key without role, or one naming a chart source under another key; a floor of any role on a safe list; a safe entry that is no tool name or is repeated; more than 64 safe entries; an entry with neither role nor safe list. None, the default, the key is not written. Read back from the configmap patch on record, so a reconcile keeps it; typed (--input 'governance.governedServers={\"giantswarm-platform-manager\": {\"safe\": [\"get_info\"]}}'), it replaces it."
+        }
+      }
+    },
+    "credentialApi": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "credential-api (giantswarm/giantswarm#39473): the page on credentials.<domain> where a person writes a credential into a Secret with their own sign-in, and the managers that open its operations.",
+      "properties": {
+        "enabled": {
+          "title": "credential-api",
+          "type": "boolean",
+          "default": false,
+          "x-source": "person",
+          "x-readback": {"file": "configmap", "key": "components.credential-api.enabled"},
+          "x-feature": "secrets",
+          "x-renders": [
+            "configmap:components.credential-api.enabled",
+            "configmap:credential-api.installation",
+            "configmap:valkey.valkey.auth.aclUsers.credential-api",
+            "dex-configmap:oidc.extraStaticClients.<id> (credential-api)",
+            "dex-configmap:oidc.staticClients.dexK8SAuthenticator.trustedPeers",
+            "extras:agent-platform/secrets/muster-valkey-credentials.yaml",
+            "extras:agent-platform/secrets/credential-api.yaml",
+            "extras:agent-platform/secrets/agent-platform-credential-api-namespace.yaml",
+            "extras:agent-platform/secrets/dex-client-<clientId>-secret.yaml"
+          ],
+          "description": "Run credential-api (components.credential-api.enabled, the meta chart 4.187.0-rc.13 or later). On, the configmap patch turns the component on with the installation's name; Dex gets the client credential-api with the redirect URI https://credentials.<domain>/credentials/callback, trusted by dex-k8s-authenticator so its sign-in asks for the person's Kubernetes token; the platform Valkey gets the ACL user credential-api, limited to its own keys (credential-api:*) and GET, SET, GETDEL and DEL, its password a key of muster-valkey-credentials; and the extras carry the namespace agent-platform-credential-api with the Secret credential-api (client-secret, session-key, valkey-url with the user credential-api). A change of the Valkey password does not restart credential-api: restart it by hand (kubectl -n agent-platform-credential-api rollout restart deployment/credential-api). The 4 chart line only, and a meta chart this installation resolves at or above 4.187.0-rc.13 (a release candidate only where it follows them); refused otherwise. Read back from the configmap patch on record, so a reconcile keeps it."
+        },
+        "managers": {
+          "title": "credential-api's managers",
+          "type": "object",
+          "default": {},
+          "propertyNames": {"pattern": "^system:serviceaccount:[a-z0-9]([-a-z0-9]*[a-z0-9])?:[a-z0-9]([-a-z0-9.]*[a-z0-9])?$"},
+          "additionalProperties": {"type": "array", "minItems": 1, "items": {"type": "string", "pattern": "^tenant-credential-[a-z0-9]([-a-z0-9]*[a-z0-9])?-$"}},
+          "x-source": "person",
+          "x-readback": {"file": "configmap", "key": "credential-api.managers"},
+          "x-requires": "credentialApi.enabled",
+          "x-feature": "secrets",
+          "x-renders": ["configmap:credential-api.managers"],
+          "description": "The managers that open credential-api's operations (credential-api.managers): by ServiceAccount username (system:serviceaccount:<namespace>:<name>), the Secret name prefixes it may ask for, each tenant-credential-<kind>-. credential-api binds each to its manager Role and refuses any other caller. Refused: a key that is no ServiceAccount username, a manager without a prefix, a prefix of another shape, and two managers whose prefixes overlap. None, the default, the key is not written and no manager may open an operation; nor with credentialApi.enabled off, where typing one is refused. Read back from the configmap patch on record, so a reconcile keeps it; typed (--input 'credentialApi.managers={\"system:serviceaccount:model-manager:model-manager\": [\"tenant-credential-model-\"]}'), it replaces it."
+        }
+      }
+    },
+    "inlineApproval": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "One choice: the portal's inline tool approval.",
+      "properties": {
+        "enabled": {
+          "type": "boolean",
+          "default": false,
+          "x-source": "person",
+          "x-readback": {"file": "configmap", "key": "muster.rbac.approvalDecider.subjects.[namespace=backstage]", "kind": "present"},
+          "x-feature": "portal",
+          "x-renders": ["configmap:backstage.oidcClientId", "configmap:muster.muster.approval.trustedClients", "configmap:muster.rbac.approvalDecider", "backstage:agent-platform/values:backstage.musterWorkloadToken"],
+          "description": "Let the portal running on this installation decide tool approvals inline in its chat (giantswarm/giantswarm#38902). muster takes a person's decision from the portal only with a token of a client it trusts with approvals, the portal backend's own ServiceAccount token beside it, and that ServiceAccount bound to its Role muster-approval-decider. On, the configmap patch names the portal's Dex client (backstage, the definition's portal client, read from the record) as the portal's own (backstage.oidcClientId) and muster's one trusted client (muster.muster.approval.trustedClients), binds muster-approval-decider to the portal's ServiceAccount (installation.portals[*].serviceAccount, else backstage) in namespace backstage, and the Component's values have the portal's chart project the token for audience muster and name it in muster.workloadTokenFile (backstage.musterWorkloadToken.enabled). Off, the default, the chat opens muster's approval page instead. Needs a portal running on this installation (the token is valid only in its own cluster; a portal on another installation opens muster's page), signing in through the definition's portal client, the 4 chart line, and a meta chart, muster and portal chart line this installation resolves to at or above InlineApprovalChart, InlineApprovalMuster and PortalWorkloadTokenChart (a release candidate only where the installation, or the portal's line, follows them); refused otherwise, and while any of the three is unset. Read back from the portal's binding in the configmap patch on record, so a reconcile keeps it."
         }
       }
     },

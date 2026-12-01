@@ -100,6 +100,7 @@ const (
 // registry and the repositories), the fleet policy (policy.yaml) applied to
 // it, and the choices a person makes. The renderer reads nothing else.
 type Input struct {
+	A2AEntry A2AEntry
 	// withoutLogins are the targets whose federation login pair a render
 	// without deferred pairs leaves out (render.Result.WithoutPairs).
 	withoutLogins []string
@@ -189,11 +190,23 @@ type Input struct {
 	// them in git (policy.yaml's organizations).
 	Organizations       Organizations
 	organizationsPolicy OrganizationsPolicy
+	// CredentialAPI is the person's choice of credential-api
+	// (credentialApi.*), read back from the configmap patch on record so a
+	// reconcile keeps it (credentialapi.go).
+	CredentialAPI CredentialAPI
 	// PlatformTenant is the person's choice of the platform tenant's
 	// bindings (tenants.*) and muster's MCP-server viewers
 	// (musterMcpServerViewers), read back from the configmap patch on record
 	// so a reconcile keeps them (tenants.go).
 	PlatformTenant PlatformTenant
+	// Governance is the person's choice of the platform's governance mode
+	// and the servers muster governs (governance.*), read back from the
+	// configmap patch on record so a reconcile keeps it (governance.go).
+	Governance Governance
+	// InlineApproval is the person's choice to wire the portal's inline
+	// tool approval (inlineApproval.enabled, inlineapproval.go), read back
+	// from the configmap patch on record.
+	InlineApproval bool
 	// Components are the components the policy gives the installation, by
 	// name: its organisation's list and, where the policy names a Slack app
 	// for the installation, the chat gateway.
@@ -273,13 +286,14 @@ type Connectors struct {
 
 // Installation is the record; see the schema for each field.
 type Installation struct {
-	Name           string `json:"name"`
-	BaseDomain     string `json:"baseDomain"`
-	Customer       string `json:"customer"`
-	Provider       string `json:"provider"`
-	Private        bool   `json:"private"`
-	ChartLine      string `json:"chartLine"`
-	MusterClientID string `json:"musterClientId"`
+	KubernetesUsernameClaim string `json:"kubernetesUsernameClaim,omitempty"`
+	Name                    string `json:"name"`
+	BaseDomain              string `json:"baseDomain"`
+	Customer                string `json:"customer"`
+	Provider                string `json:"provider"`
+	Private                 bool   `json:"private"`
+	ChartLine               string `json:"chartLine"`
+	MusterClientID          string `json:"musterClientId"`
 	// ClusterIssuer is the cert-manager ClusterIssuer of the installation's
 	// Gateway API hosts, where the record says: the serving slice's models
 	// Gateway takes its certificate from it.
@@ -361,6 +375,9 @@ type PortalRef struct {
 	GrafanaWired  bool                 `json:"grafanaWired,omitempty"`
 	HandKeptChat  bool                 `json:"handKeptChat,omitempty"`
 	Installations []PortalInstallation `json:"installations,omitempty"`
+	// ServiceAccount is the ServiceAccount the portal's pods run as, where
+	// its values on record name the chart other than its default.
+	ServiceAccount string `json:"serviceAccount,omitempty"`
 }
 
 // PortalInstallation is an installation a portal shows that runs the agent
@@ -719,7 +736,8 @@ type document struct {
 		GitHub  managerGitHubChoice `json:"github"`
 	} `json:"skillManager"`
 	KlausGateway struct {
-		Slack struct {
+		A2AServer A2AEntry `json:"a2aServer"`
+		Slack     struct {
 			ContextBotIDs          []ContextBot `json:"contextBotIDs"`
 			ContextBotIDsComment   string       `json:"contextBotIDsComment"`
 			ContextBotNames        []ContextBot `json:"contextBotNames"`
@@ -729,6 +747,7 @@ type document struct {
 		} `json:"slack"`
 	} `json:"klausGateway"`
 	Organizations          Organizations `json:"organizations"`
+	CredentialAPI          CredentialAPI `json:"credentialApi"`
 	MusterMcpServerViewers *[]Subject    `json:"musterMcpServerViewers"`
 	Tenants                struct {
 		Platform struct {
@@ -737,6 +756,10 @@ type document struct {
 		} `json:"platform"`
 		PlatformTeam *[]Subject `json:"platformTeam"`
 	} `json:"tenants"`
+	Governance     Governance `json:"governance"`
+	InlineApproval struct {
+		Enabled bool `json:"enabled"`
+	} `json:"inlineApproval"`
 	Versions Versions `json:"versions"`
 }
 
@@ -897,7 +920,7 @@ type managerGitHubChoice struct {
 // the cluster does not serve PodCertificateRequest, the chat or skill
 // repositories on an installation whose organisation hosts no portal for
 // them, the chat without a model, or on Vertex without its Google project or
-// location, the Hive where the installation cannot serve it, the MCP backends' network policy or the LLM listener's rate limits on the 3 line, the rate limits or the session idle TTL where no kagent runs, the session idle TTL on the 3 line, the default agent turned off or its model override on the 3 line, where kagent and the agent-manager do not both run or with a chart hold below the release that ships it, the skill-manager's sources or GitHub App on the 3 line, where no agent-manager runs or with a chart hold below the release with the skill-manager, a source naming the platform's own skill repository, the agent-manager's skill repositories where it may take its skills from the skill-manager or beside the skill-manager's sources, the cluster-manager's commit mode where no cluster-manager runs, context bots where no chat gateway runs)
+// location, the Hive where the installation cannot serve it, the MCP backends' network policy or the LLM listener's rate limits on the 3 line, the rate limits or the session idle TTL where no kagent runs, the session idle TTL on the 3 line, the default agent turned off or its model override on the 3 line, where kagent and the agent-manager do not both run or with a chart hold below the release that ships it, the skill-manager's sources or GitHub App on the 3 line, where no agent-manager runs or with a chart hold below the release with the skill-manager, a source naming the platform's own skill repository, the agent-manager's skill repositories where it may take its skills from the skill-manager or beside the skill-manager's sources, the cluster-manager's commit mode where no cluster-manager runs, context bots where no chat gateway runs, the governance where it cannot be enforced as chosen: checkGovernance)
 // is ErrInput too.
 func Parse(raw any) (*Input, error) {
 	schema, err := render.DefinitionSchema("agent-platform/schema.json")
@@ -934,6 +957,8 @@ func Parse(raw any) (*Input, error) {
 		AgentManagerSkills: d.AgentManager.Skills, SkillManagerSources: d.SkillManager.Sources, SkillManagerAppSecret: d.SkillManager.GitHub.App.SecretName, DefaultAgent: d.DefaultAgent, AgentManagerTokenExchange: d.AgentManager.GitHub.TokenExchange.Enabled, AgentManagerCredentialUI: d.AgentManager.Credentials.UIURL, Versions: d.Versions, ContextBots: d.KlausGateway.Slack.ContextBotIDs, ContextBotsComment: d.KlausGateway.Slack.ContextBotIDsComment, ContextBotNames: d.KlausGateway.Slack.ContextBotNames, ContextBotNamesComment: d.KlausGateway.Slack.ContextBotNamesComment, SlashCommand: d.KlausGateway.Slack.SlashCommand, SlashCommandComment: d.KlausGateway.Slack.SlashCommandComment, Gateway: pol.gateway(d.Installation), Teleport: pol.Federation.Teleport, SourceInterval: pol.Flux.SourceInterval,
 		ReleaseCandidates: pol.releaseCandidates(d.Installation)}
 	in.ClusterManagerTokenExchange = d.ClusterManager.GitHub.TokenExchange.Enabled
+	in.A2AEntry = d.KlausGateway.A2AServer
+	slices.SortFunc(in.A2AEntry.Applications, func(left, right A2AApplication) int { return strings.Compare(left.ID, right.ID) })
 	in.ModelManagerTokenExchange = d.ModelManager.GitHub.TokenExchange.Enabled
 	in.SkillManagerTokenExchange = d.SkillManager.GitHub.TokenExchange.Enabled
 	if in.Components, err = pol.components(in.Installation); err != nil {
@@ -951,6 +976,10 @@ func Parse(raw any) (*Input, error) {
 	pol.browseOnly(in.Installation.Federation.Targets)
 	in.Organizations, in.organizationsPolicy = d.Organizations, pol.Organizations
 	in.PlatformTenant = PlatformTenant{Users: d.Tenants.Platform.Users, Editors: d.Tenants.Platform.Editors, PlatformTeam: d.Tenants.PlatformTeam, Viewers: d.MusterMcpServerViewers}
+	in.Governance = d.Governance
+	in.Governance.withoutPlatformServers()
+	in.InlineApproval = d.InlineApproval.Enabled
+	in.CredentialAPI = d.CredentialAPI
 	in.selectLine(pol.targetLine(in.Installation))
 	if err := in.checkRecord(); err != nil {
 		return nil, err
@@ -1029,6 +1058,9 @@ func describe(field string) string { return render.Describe("agent-platform", fi
 // checkRecord refuses a record the definition cannot render as it stands:
 // one sentence naming the fact, what is wrong with it and what supplies it.
 func (in *Input) checkRecord() error {
+	if err := in.checkA2AEntry(); err != nil {
+		return err
+	}
 	if !readableHold(in.Versions.Chart) {
 		return refuse(fmt.Sprintf("%s is %q, which is neither a version nor a semver range; Flux cannot resolve the meta chart from it", describe("versions.chart"), in.Versions.Chart))
 	}
@@ -1112,13 +1144,13 @@ func (in *Input) checkRecord() error {
 	if len(in.LLMRateLimits) > 0 && !in.kagent() {
 		return refuse(fmt.Sprintf("%s bound the LLM listener, and the fleet policy runs no kagent on %s's installations, so no listener is rendered", describe("llmRouting.rateLimits"), in.Installation.Customer))
 	}
-	if len(in.ContextBots) > 0 && !in.klausGateway() {
+	if len(in.ContextBots) > 0 && !in.slackGateway() {
 		return refuse(fmt.Sprintf("%s names the bots whose posts reach the chat gateway's thread context, and the fleet policy names no Slack app for %s, so no gateway runs there", describe("klausGateway.slack.contextBotIDs"), in.Installation.Name))
 	}
-	if len(in.ContextBotNames) > 0 && !in.klausGateway() {
+	if len(in.ContextBotNames) > 0 && !in.slackGateway() {
 		return refuse(fmt.Sprintf("%s names the bots whose posts reach the chat gateway's thread context, and the fleet policy names no Slack app for %s, so no gateway runs there", describe("klausGateway.slack.contextBotNames"), in.Installation.Name))
 	}
-	if in.SlashCommand != "" && !in.klausGateway() {
+	if in.SlashCommand != "" && !in.slackGateway() {
 		return refuse(fmt.Sprintf("%s names the slash command of the chat gateway's Slack app, and the fleet policy names no Slack app for %s, so no gateway runs there", describe("klausGateway.slack.slashCommand"), in.Installation.Name))
 	}
 	if in.AgentManagerSkills.set() && !in.agentManager() {
@@ -1150,6 +1182,15 @@ func (in *Input) checkRecord() error {
 		return err
 	}
 	if err := in.checkPlatformTenant(); err != nil {
+		return err
+	}
+	if err := in.checkGovernance(); err != nil {
+		return err
+	}
+	if err := in.checkInlineApproval(); err != nil {
+		return err
+	}
+	if err := in.checkCredentialAPI(); err != nil {
 		return err
 	}
 	if in.Installation.Private && in.klausGateway() && !holdAdmits(in.Versions.Components[componentMuster], "5.64.0") {
@@ -1197,7 +1238,8 @@ func (in *Input) hasPrivateTarget() bool {
 
 func (in *Input) kagent() bool         { return in.Components[componentKagent] }
 func (in *Input) agentManager() bool   { return in.Components[componentAgentManager] }
-func (in *Input) klausGateway() bool   { return in.Components[componentKlausGateway] }
+func (in *Input) klausGateway() bool   { return in.slackGateway() || in.A2AEntry.Enabled }
+func (in *Input) slackGateway() bool   { return in.Components[componentKlausGateway] }
 func (in *Input) clusterManager() bool { return in.Components[componentClusterManager] }
 func (in *Input) modelManager() bool   { return in.Installation.ChartLine == lineFour }
 

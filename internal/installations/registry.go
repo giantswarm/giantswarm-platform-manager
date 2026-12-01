@@ -353,6 +353,9 @@ type portalConfig struct {
 	HandKept        bool
 	GrafanaWired    bool
 	HandKeptChat    bool
+	// Name is the portal chart's name the values set, the ServiceAccount
+	// its pods run as; empty for the chart's default.
+	Name string
 }
 
 func parsePortalConfig(data string) (*portalConfig, error) {
@@ -368,6 +371,7 @@ func parsePortalConfig(data string) (*portalConfig, error) {
 		return nil, errors.New("the ConfigMap has no data.values")
 	}
 	var values struct {
+		Name      string `yaml:"name"`
 		Backstage struct {
 			AppConfig string `yaml:"appConfig"`
 		} `yaml:"backstage"`
@@ -415,7 +419,7 @@ func parsePortalConfig(data string) (*portalConfig, error) {
 	}
 	_, grafanaWired := appConfig.Proxy.Endpoints[render.PortalGrafanaProxy]
 	cfg := &portalConfig{Installations: appConfig.GS.Installations, BaseURL: appConfig.App.BaseURL, BrokerTokenURL: appConfig.GS.ClusterTokenBroker.TokenURL,
-		Tunnelled: map[string]bool{}, PlatformProxied: map[string]bool{}, HandKept: appConfig.App.Extensions.Kind == yaml.SequenceNode, GrafanaWired: grafanaWired, HandKeptChat: !appConfig.AIChat.IsZero()}
+		Tunnelled: map[string]bool{}, PlatformProxied: map[string]bool{}, HandKept: appConfig.App.Extensions.Kind == yaml.SequenceNode, GrafanaWired: grafanaWired, HandKeptChat: !appConfig.AIChat.IsZero(), Name: values.Name}
 	for _, m := range appConfig.Kubernetes.ClusterLocatorMethods {
 		for _, cluster := range m.Clusters {
 			if hostOf(cluster.URL) == tunnelKubernetesHost(cluster.Name) {

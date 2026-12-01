@@ -6,9 +6,8 @@ import (
 	"strings"
 	"time"
 
+	tooldescmcpgo "github.com/giantswarm/mcp-toolkit/tooldesc/mcpgo"
 	"github.com/mark3labs/mcp-go/mcp"
-
-	"github.com/giantswarm/mcp-toolkit/tooldesc"
 
 	"github.com/giantswarm/giantswarm-platform-manager/internal/identity"
 	"github.com/giantswarm/giantswarm-platform-manager/internal/installations"
@@ -68,7 +67,7 @@ func statesInfo() StatesInfo {
 // listInstallationsTool is the tool as registered.
 func listInstallationsTool() mcp.Tool {
 	return mcp.NewTool(ToolListInstallations,
-		tooldesc.Describe("List every installation with each capability's state: enabled, pending approval, rolling out, drifted, failed, …",
+		tooldescmcpgo.Describe("List every installation with each capability's state: enabled, pending approval, rolling out, drifted, failed, …",
 			"Read with your GitHub token now: an installation whose repositories you cannot read is listed as unreadable with the reason. Also each installation's inputs on record, last action and whether agent-platform workspaces are on. Narrow with installations or customer; summary: true answers states, workspaces and last actions alone, a fraction of the reads."),
 		readOnly(),
 		mcp.WithArray(ArgInstallations, mcp.Description("Installation names to answer for; empty is every installation of the registry."), mcp.Items(stringItems())),

@@ -269,6 +269,9 @@ func (in *Input) configmapPatch() render.Map {
 	components := render.Map{e("kagent", render.Map{e("enabled", in.kagent())}),
 		e("agent-manager", render.Map{e("enabled", in.agentManager())})}
 	components = in.componentToggles(components)
+	if in.credentialAPI() {
+		components = append(components, e(componentCredentialAPI, render.Map{e("enabled", true)}))
+	}
 	if in.DefaultAgent.disabled() {
 		components = append(components, e(componentDefaultAgent, render.Map{e("enabled", false)}))
 	}
@@ -297,6 +300,11 @@ func (in *Input) configmapPatch() render.Map {
 		}))
 	}
 	m = append(m, e("muster", in.musterValues()))
+	if in.inlineApproval() {
+		// The portal runs as a release of its own; its client is named here so
+		// the meta chart takes it as muster's trusted client (inlineapproval.go).
+		m = append(m, e("backstage", render.Map{e("oidcClientId", in.inlineApprovalClient())}))
+	}
 	targets := in.Installation.Federation.Targets
 	var mcps render.Map
 	if len(targets) > 0 {
@@ -339,7 +347,9 @@ func (in *Input) configmapPatch() render.Map {
 		m = append(m, e(componentSkillManager, render.Map{e("github", github)}))
 	}
 	m = in.organizationsValues(m)
+	m = in.credentialAPIValues(m)
 	m = in.platformTenantValues(m)
+	m = in.governanceValues(m)
 	if len(in.MCPBackends) > 0 {
 		m = append(m, e("networkPolicy", render.Map{e("mcpBackends", in.mcpBackends())}))
 	}
@@ -348,9 +358,14 @@ func (in *Input) configmapPatch() render.Map {
 			e("nodeSelector", render.Map{e(karpenterCapacityType, capacityOnDemand)}),
 		})}))
 	}
+	users := render.Map{e("default", render.Map{e("passwordKey", "valkey-password")})}
+	if in.credentialAPI() {
+		users = append(users, e(credentialAPIValkeyUser, render.Map{
+			e("permissions", credentialAPIValkeyPermissions), e("passwordKey", credentialAPIValkeyPasswordKey)}))
+	}
 	m = append(m, e("valkey", render.Map{e("valkey", render.Map{e("auth", render.Map{
 		e("usersExistingSecret", musterValkeySecret),
-		e("aclUsers", render.Map{e("default", render.Map{e("passwordKey", "valkey-password")})}),
+		e("aclUsers", users),
 	})})}))
 	return m
 }
@@ -418,8 +433,9 @@ func (in *Input) portalJWTProvider() render.Map {
 const kagentModelMaxTokens = 32000
 
 // kagentValues is the kagent section: the UI's oauth2-proxy with its
-// credentials Secret and the audiences it accepts, the controller's session
-// idle TTL where the person chose one (sessions.idleTTL), and, where the meta
+// credentials Secret and the audiences it accepts, the controller's trusted
+// audiences (controllerAudiences) and its session idle TTL where the person
+// chose one (sessions.idleTTL), and, where the meta
 // chart still takes it (declaresModels), the model provider wired through the
 // edge to the key Secret the installation creates (modelKeySecret; no file is
 // rendered for it) with the output cap of a call. From modelFreeChart on the
@@ -439,10 +455,29 @@ func (in *Input) kagentValues() render.Map {
 		e("config", render.Map{e("existingSecret", kagentOAuth2ProxySecret)}),
 		e("extraArgs", render.Map{e("oidc-extra-audience", strings.Join(in.audiences(), ","))}),
 	}))
+	var controller render.Map
 	if in.SessionIdleTTL != "" {
-		m = append(m, e("controller", render.Map{e("sessionIdleTTL", in.SessionIdleTTL)}))
+		controller = append(controller, e("sessionIdleTTL", in.SessionIdleTTL))
 	}
-	return m
+	controller = append(controller, e("auth", render.Map{e("audiences", in.controllerAudiences())}))
+	return append(m, e("controller", controller))
+}
+
+// controllerAudiences are the clients whose people's tokens the kagent
+// controller accepts, which the meta chart also gives its route's JWT policy:
+// muster's client, the authenticator (a portal calls every installation but
+// its host with a token muster's exchange broker mints for it) and the
+// portals' (portalAudiences), each once. The kagent UI's client is not
+// among them: nothing calls the controller through the UI. The list replaces
+// the shared defaults' whole, so it repeats their entries.
+func (in *Input) controllerAudiences() []string {
+	a := []string{in.Installation.MusterClientID, authenticatorClient}
+	for _, id := range in.portalAudiences() {
+		if !slices.Contains(a, id) {
+			a = append(a, id)
+		}
+	}
+	return a
 }
 
 // postLoginRedirectAllowlist is where muster may send the browser after a
@@ -521,7 +556,20 @@ func (in *Input) musterValues() render.Map {
 	if in.hasPrivateTarget() {
 		muster = append(muster, e("extraCaFile", extraCaFile()))
 	}
-	return render.Map{e("muster", append(muster, e("oauth", oauth)))}
+	if in.inlineApproval() {
+		muster = append(muster, e("approval", in.musterApproval()))
+	}
+	out := render.Map{e("muster", append(muster, e("oauth", oauth)))}
+	rbac := in.connectorAdmins()
+	comment := "Giant Swarm's connector admins and workflow editors: the admin groups\nbound to muster's mcpserver-editor and workflow-editor Roles (the meta chart\nappends the platform team)."
+	if in.inlineApproval() {
+		rbac = append(rbac, e("approvalDecider", in.approvalDecider()))
+		comment += "\nThe portal's ServiceAccount, bound to muster-approval-decider: muster takes\na person's inline approval decision only with its token beside theirs."
+	}
+	if rbac != nil {
+		out = append(out, render.Entry{Key: "rbac", Value: rbac, Comment: comment})
+	}
+	return out
 }
 
 // dexClientRef is the referenced-Secret form of a Dex client secret.
@@ -594,6 +642,10 @@ func (in *Input) dexPatch() render.Map {
 	// asks Dex for the cluster tokens (audience:server:client_id) through the
 	// client it signed in with, so the peer is that client's id.
 	peers := append(in.portalAudiences(), in.exchange().TrustedPeers()...)
+	if in.credentialAPI() {
+		// credential-api asks for the person's Kubernetes token in its own sign-in.
+		peers = append(peers, componentCredentialAPI)
+	}
 	if len(peers) > 0 {
 		static = append(static, e("dexK8SAuthenticator", render.Map{e("trustedPeers", peers)}))
 	}
@@ -605,6 +657,11 @@ func (in *Input) dexPatch() render.Map {
 	}
 	if in.portalClient() {
 		extra = append(extra, in.portalDexClient())
+	}
+	if in.credentialAPI() {
+		extra = append(extra, render.Map{e("id", componentCredentialAPI), e("name", componentCredentialAPI),
+			e("secretRef", dexClientRef(componentCredentialAPI)),
+			e("redirectURIs", []string{in.credentialAPIRedirectURI()})})
 	}
 	extra = append(extra, in.exchange().DexClients()...)
 	for _, t := range in.federationLogins() {
@@ -619,6 +676,9 @@ func (in *Input) dexPatch() render.Map {
 	}
 	oidc = append(oidc, render.ConnectorsByOwner(in.HubConnectors, in.Installation.Name, in.Installation.BaseDomain)...)
 	patch := render.Map{e("oidc", oidc)}
+	if in.A2AEntry.Enabled {
+		in.a2aDexPatch(&patch)
+	}
 	if mounts := render.TunnelDexValues(in.HubConnectors); mounts != nil {
 		patch = append(patch, e("dex", mounts))
 	}
@@ -843,6 +903,9 @@ func (in *Input) platformExtras(r *render.Result, repo render.Repository, dir st
 		in.generated("oauth-encryption-key", "muster-oauth-encryption-key", render.Base64, 32),
 	}
 	valkeyKeys := []render.SecretKey{in.generated("valkey-password", "muster-valkey-password", render.Alphanumeric, 32)}
+	if in.credentialAPI() {
+		valkeyKeys = append(valkeyKeys, in.credentialAPIValkeyPassword())
+	}
 	revision := in.generatedName("muster-credentials-revision")
 	if in.musterRevision() {
 		oauthKeys = append(oauthKeys, render.GeneratedKey("credentials-revision", revision, render.Alphanumeric, revisionLength))
@@ -910,6 +973,7 @@ func (in *Input) platformExtras(r *render.Result, repo render.Repository, dir st
 		r.Revision(revision, in.managerBrokerKey(grant))
 	}
 	in.componentSecrets(add, secrets)
+	in.credentialAPISecrets(add)
 	names := make([]string, 0, len(files))
 	for _, f := range files {
 		names = append(names, f.Key)

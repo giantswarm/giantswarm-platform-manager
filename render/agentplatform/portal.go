@@ -362,14 +362,20 @@ func (in *Input) portalAppConfig() render.Map {
 // alone changes nothing the HelmRelease sees), the OTLP export of the
 // backend's traces and its scraped metrics where the chart takes them, and,
 // for a chat on Vertex, the Google project and location the chart exports to
-// the pod. No list: the portal's environment is the customer-portal
+// the pod, and the portal's workload token for muster where
+// inlineApproval is on (inlineapproval.go). No list: the portal's environment is the customer-portal
 // definition's.
 func (in *Input) portalValues() render.Map {
 	fragment := render.Map{e("filename", portalAppConfigFile), e("configMapRef", portalAppConfigMap)}
 	if in.portalRollsOnFragment() {
 		fragment = append(fragment, e("checksum", fmt.Sprintf("%x", sha256.Sum256(render.MustYAML(in.portalAppConfig())))))
 	}
-	m := render.Map{e("backstage", render.Map{e("extraAppConfig", []render.Map{fragment})})}
+	backstage := render.Map{e("extraAppConfig", []render.Map{fragment})}
+	if in.inlineApproval() {
+		// The portal's workload token for muster (workloadtoken.go).
+		backstage = append(backstage, e("musterWorkloadToken", render.Map{e("enabled", true)}))
+	}
+	m := render.Map{e("backstage", backstage)}
 	if in.portalExportsTraces() {
 		observability := render.Map{e("otel", render.Map{
 			e("endpoint", portalOTLPEndpoint), e("protocol", "grpc"), e("headers", portalOTLPHeaders)})}

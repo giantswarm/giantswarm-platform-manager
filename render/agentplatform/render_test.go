@@ -41,6 +41,7 @@ const (
 	shapeOrganizationsCommit    = "organizations-commit"
 	shapeOrganizationsPortal    = "organizations-portal"
 	shapeCredentialForm         = "credential-form" //nolint:gosec // a golden shape's name, no credential
+	shapeCredentialAPI          = "credential-api"  //nolint:gosec // a golden shape's name, no credential
 	shapePlatformTenantRetired  = "platform-tenant-retired"
 	shapePlatformTenantTeam     = "platform-tenant-team"
 	// The skill-manager's sources and GitHub App, with the default agent
@@ -99,7 +100,7 @@ const (
 
 // shapes are the installation shapes, in the order the goldens are rendered.
 var shapes = []string{shapePublicCustomer, shapeGiantswarmOwned, shapeGiantswarmSlackApp, shapeGiantswarmSlackAppPub, shapeHubPrivateTarget, shapeMultiClusterAggregator, shapeSecondHub, shapeHandKeptPortal, shapeRegisteredServers, shapePortalGitHubGrant, shapePortalHive, shapeCustomerSibling, shapeConfidentialClient,
-	shapeOrganizationsApply, shapeOrganizationsCommit, shapeOrganizationsPortal, shapeCredentialForm, shapePlatformTenantRetired, shapePlatformTenantTeam,
+	shapeOrganizationsApply, shapeOrganizationsCommit, shapeOrganizationsPortal, shapeCredentialForm, shapeCredentialAPI, shapePlatformTenantRetired, shapePlatformTenantTeam,
 	shapeSkillManagerAgentOff, shapeSkillManagerAgentModel}
 
 func loadInput(t *testing.T, shape string) (map[string]any, map[string]string) {
@@ -551,8 +552,9 @@ func TestProbesAreLiveDimensions(t *testing.T) {
 	// probed is, per dimension, the shape that probes it: the public-customer
 	// shape stands for every dimension but the 4 line's own, which a 4-line
 	// shape (giantswarm-owned) stands for, the registered servers', which
-	// the shape that registers some stands for, and agent-manager's route,
-	// which the shape with the credential form stands for.
+	// the shape that registers some stands for, agent-manager's route,
+	// which the shape with the credential form stands for, and
+	// credential-api's page, which the shape running it stands for.
 	probed := map[string]bool{}
 	standsFor := func(shape, id string) bool {
 		switch id {
@@ -562,6 +564,8 @@ func TestProbesAreLiveDimensions(t *testing.T) {
 			return shape == shapeRegisteredServers
 		case agentManagerRouteDimension:
 			return shape == shapeCredentialForm
+		case credentialAPIPageDimension:
+			return shape == shapeCredentialAPI
 		}
 		return shape == shapePublicCustomer
 	}

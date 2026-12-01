@@ -1,0 +1,151 @@
+# Rendered by giantswarm-platform-manager, agent-platform definition. Do not edit by hand:
+# the next reconcile writes it again from the installation's inputs.
+global:
+  domain: quartz.example.io
+gitops:
+  prereleases: true
+components:
+  kagent:
+    enabled: true
+    valuesFromRefs:
+      - kind: Secret
+        name: kagent-credentials-revision
+        valuesKey: revision
+        targetPath: oauth2-proxy.podAnnotations.kagent-credentials-revision
+  agent-manager:
+    enabled: true
+    valuesFromRefs:
+      - kind: Secret
+        name: muster-credentials-revision
+        valuesKey: revision
+        targetPath: podAnnotations.muster-credentials-revision
+  cluster-manager:
+    enabled: true
+    valuesFromRefs:
+      - kind: Secret
+        name: muster-credentials-revision
+        valuesKey: revision
+        targetPath: podAnnotations.muster-credentials-revision
+  credential-api:
+    enabled: true
+  muster:
+    valuesFromRefs:
+      - kind: Secret
+        name: muster-credentials-revision
+        valuesKey: revision
+        targetPath: muster.oauth.server.existingSecretChecksum
+      - kind: Secret
+        name: muster-credentials-revision
+        valuesKey: revision
+        targetPath: muster.oauth.server.storage.valkey.existingSecretChecksum
+  valkey:
+    valuesFromRefs:
+      - kind: Secret
+        name: muster-credentials-revision
+        valuesKey: revision
+        targetPath: valkey.auth.usersExistingSecretChecksum
+  model-manager:
+    valuesFromRefs:
+      - kind: Secret
+        name: muster-credentials-revision
+        valuesKey: revision
+        targetPath: podAnnotations.muster-credentials-revision
+  skill-manager:
+    valuesFromRefs:
+      - kind: Secret
+        name: muster-credentials-revision
+        valuesKey: revision
+        targetPath: podAnnotations.muster-credentials-revision
+postgres:
+  enabled: true
+llmRouting:
+  enabled: true
+kagent:
+  oauth2-proxy:
+    config:
+      existingSecret: kagent-oauth2-proxy-credentials
+    extraArgs:
+      oidc-extra-audience: dex-k8s-authenticator,kagent # gitleaks:allow
+  controller:
+    auth:
+      audiences:
+        - 00000000-0000-4000-8000-000000000009
+        - dex-k8s-authenticator
+muster:
+  muster:
+    oauth:
+      server:
+        existingSecret: muster-oauth-credentials
+        storage:
+          valkey:
+            existingSecret: muster-valkey-credentials
+        trustedAudiences:
+          - dex-k8s-authenticator
+          - kagent
+  # Giant Swarm's connector admins and workflow editors: the admin groups
+  # bound to muster's mcpserver-editor and workflow-editor Roles (the meta chart
+  # appends the platform team).
+  rbac:
+    mcpServerEditor:
+      subjects:
+        - apiGroup: rbac.authorization.k8s.io
+          kind: Group
+          name: giantswarm-ad:giantswarm-admins
+        - apiGroup: rbac.authorization.k8s.io
+          kind: Group
+          name: giantswarm-github:giantswarm:giantswarm-admins
+    workflowEditor:
+      subjects:
+        - apiGroup: rbac.authorization.k8s.io
+          kind: Group
+          name: giantswarm-ad:giantswarm-admins
+        - apiGroup: rbac.authorization.k8s.io
+          kind: Group
+          name: giantswarm-github:giantswarm:giantswarm-admins
+cluster-manager:
+  installation:
+    name: quartz
+clusterManager:
+  networkPolicy:
+    workloadClusters:
+      provider: aws
+    egress:
+      fqdns:
+        - matchName: gsoci.azurecr.io
+        - matchPattern: '*.blob.core.windows.net'
+credential-api:
+  installation: quartz
+  managers:
+    system:serviceaccount:model-manager:model-manager:
+      - tenant-credential-model-
+# The platform's governance: Giant Swarm's role floors (roleFloors), rendered
+# always, and the input governance.mode, read back so a reconcile keeps it.
+# Changed only through an Action a second person approves.
+governance:
+  roleFloors:
+    platformManager:
+      - approve_action
+      - merge_action
+# The servers muster governs, over the meta chart's: Giant Swarm's own
+# (giantswarm-platform-manager), rendered always, and the input
+# governance.governedServers, read back so a reconcile keeps it. Changed only
+# through an Action a second person approves; null drops a source.
+governedServers:
+  giantswarm-platform-manager/giantswarm-platform-manager:
+    role: platformManager
+    safe:
+      - get_info
+      - list_installations
+      - list_actions
+      - get_action
+      - verify_capability
+valkey:
+  valkey:
+    auth:
+      usersExistingSecret: muster-valkey-credentials
+      aclUsers:
+        default:
+          passwordKey: valkey-password
+        credential-api:
+          permissions: resetchannels -@all ~credential-api:* +get +set +getdel +del
+          passwordKey: credential-api-password
