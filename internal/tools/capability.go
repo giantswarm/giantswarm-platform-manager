@@ -560,17 +560,23 @@ func mergeInputs(ctx context.Context, def installations.Capability, r installati
 			return nil, nil, fmt.Errorf("%s.installation must be an object of installation facts", ArgInputs)
 		}
 	}
-	overlay(merged, typed)
+	overlay(merged, typed, person...)
 	return merged, back, nil
 }
 
-// overlay lays over on base, key by key: a mapping over a mapping merges,
-// anything else replaces.
-func overlay(base, over map[string]any) {
+// overlay merges object sections and replaces schema input leaves and
+// non-object values. Inputs are dotted paths relative to base.
+func overlay(base, over map[string]any, inputs ...string) {
 	for k, v := range over {
-		if ov, ok := v.(map[string]any); ok {
+		if ov, ok := v.(map[string]any); ok && !slices.Contains(inputs, k) {
 			if bv, ok := base[k].(map[string]any); ok {
-				overlay(bv, ov)
+				var nestedInputs []string
+				for _, input := range inputs {
+					if nested, ok := strings.CutPrefix(input, k+"."); ok {
+						nestedInputs = append(nestedInputs, nested)
+					}
+				}
+				overlay(bv, ov, nestedInputs...)
 				continue
 			}
 		}
