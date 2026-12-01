@@ -462,3 +462,23 @@ func TestHubConnectorFacts(t *testing.T) {
 		t.Errorf("a hub not inspected without a configs repository on record: %v", err)
 	}
 }
+
+// A portal's values that name the chart other than its default name the
+// ServiceAccount its pods run as, which the inline approval binds; without
+// the key it is empty, the chart's default.
+func TestPortalConfigServiceAccount(t *testing.T) {
+	appConfig := "app:\n  baseUrl: https://portal.aspen.fleet.test\ngs:\n  installations:\n    aspen: {}\n"
+	for _, c := range []struct{ name, values, want string }{
+		{"named", "name: dev-portal\n", "dev-portal"},
+		{"the chart's default", "", ""},
+	} {
+		values := c.values + "backstage:\n  appConfig: |\n" + indent(appConfig, "    ")
+		cfg, err := parsePortalConfig("apiVersion: v1\nkind: ConfigMap\ndata:\n  values: |\n" + indent(values, "    "))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if cfg.Name != c.want {
+			t.Errorf("%s: name %q, want %q", c.name, cfg.Name, c.want)
+		}
+	}
+}

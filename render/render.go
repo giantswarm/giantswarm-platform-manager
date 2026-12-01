@@ -512,11 +512,25 @@ type SecretKey struct {
 	Key       string
 	Generated *Generated
 	Value     string
+	// Format, where set, is the text a Generated value is written into: its
+	// one %s is the placeholder. The commit step and the encryption replace
+	// the placeholder wherever it stands.
+	Format string
 }
 
 // GeneratedKey is a SecretKey whose value the commit step generates.
 func GeneratedKey(key, name string, kind GeneratedKind, length int) SecretKey {
 	return SecretKey{Key: key, Generated: &Generated{Name: name, Placeholder: Placeholder(name), Kind: kind, Length: length}}
+}
+
+// EmbeddedKey is a SecretKey whose value is format with the generated
+// value in place of its one %s, for a consumer that reads the value inside
+// a longer string such as a URL with credentials. The value's kind must not
+// need escaping there.
+func EmbeddedKey(key, format, name string, kind GeneratedKind, length int) SecretKey {
+	k := GeneratedKey(key, name, kind, length)
+	k.Format = format
+	return k
 }
 
 // ValueKey is a SecretKey with a value the caller supplied.
@@ -562,6 +576,9 @@ func Secret(name, namespace string, labels map[string]string, keys ...SecretKey)
 		value := k.Value
 		if k.Generated != nil {
 			value = k.Generated.Placeholder
+			if k.Format != "" {
+				value = fmt.Sprintf(k.Format, value)
+			}
 			f.Generated = append(f.Generated, *k.Generated)
 		}
 		data = append(data, Entry{Key: k.Key, Value: value})

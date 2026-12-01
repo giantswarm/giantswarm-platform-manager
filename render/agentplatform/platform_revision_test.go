@@ -107,6 +107,9 @@ func TestMusterCredentialsRevision(t *testing.T) {
 			if component == componentKagent {
 				continue // kagent's own revision (TestKagentCredentialsRevision)
 			}
+			if component == componentCredentialAPI {
+				continue // credential-api's own revision (TestCredentialAPICredentialsRevision)
+			}
 			paths, consumer := want[component]
 			if !consumer {
 				if body.ValuesFromRefs != nil {
@@ -117,6 +120,9 @@ func TestMusterCredentialsRevision(t *testing.T) {
 			delete(want, component)
 			var got []string
 			for _, ref := range body.ValuesFromRefs {
+				if component == componentValkey && ref["name"] == credentialAPIValkeySecret {
+					continue // credential-api's Valkey password (TestCredentialAPIValkeyUser)
+				}
 				if ref["kind"] != "Secret" || ref["name"] != musterRevisionSecret || ref["valuesKey"] != revisionKey {
 					t.Errorf("%s: components.%s.valuesFromRefs entry %v", shape, component, ref)
 				}

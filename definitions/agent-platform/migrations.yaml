@@ -18,6 +18,13 @@
 #
 # The M numbers are the wave-1 migration list's (M1–M11) and continue removals.yaml's (M30…).
 migrations:
+  # --- M46 — the kagent controller names the clients it trusts ---
+  # From meta chart 4.187.0 on the controller and its route's JWT policy check the audience of a person's
+  # token. The shared defaults list muster's client and the authenticator; an installation's own portals
+  # forward their clients' tokens, and a patch replaces the defaults' list whole.
+  - key: configmap:kagent.controller.auth.audiences
+    reason: "Added: the kagent controller and its route accept people's tokens issued for muster's client, the dex-k8s-authenticator client and this installation's portals' clients, which meta chart 4.187.0 checks · M46"
+
   # --- M45 — a person signs in to a target's Dex through the connector of a hub that brokers into it ---
   # The connector was a token exchange alone, with no client of its own, so a login through it (muster's
   # same-person check sends the browser there) failed at the hub's Dex. The hub's Dex registers a login client

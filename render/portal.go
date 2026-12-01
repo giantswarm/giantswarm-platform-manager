@@ -19,6 +19,10 @@ const (
 	// definition references the Secret and renders the client only where it
 	// is on record (installation.portalClientSecret).
 	PortalDexClientSecretFile = "dex-client-backstage-secret.enc.yaml" // #nosec G101 -- a file name, not a value
+	// PortalServiceAccount is the ServiceAccount a portal's pods run as
+	// where its values set no other chart name: the backstage chart's
+	// default name, which the customer-portal definition never overrides.
+	PortalServiceAccount = "backstage"
 	// PortalDexClientName is the client's display name in Dex.
 	PortalDexClientName = "Dev Portal"
 	// DexSecretKey is the key every Dex client Secret carries.

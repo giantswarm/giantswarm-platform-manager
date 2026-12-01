@@ -13,14 +13,18 @@ import (
 const platformPatchFile = "/apps/agent-platform/configmap-values.yaml.patch"
 
 // The audience lists the installation adds its own entries to, by the key
-// path the plan names them under in Kept: three of the platform patch and
+// path the plan names them under in Kept: four of the platform patch and
 // one of the dex-app configmap patch. Each keeps the entries on record the
 // render does not carry, in that list and nowhere else.
 const (
 	ListTrustedAudiences = "muster.muster.oauth.server.trustedAudiences"
 	ListExtraAudience    = "kagent.oauth2-proxy.extraArgs.oidc-extra-audience"
 	ListEdgeAudiences    = "agent-platform-mcps.agentgateway.jwt.extraProviders[*].audiences"
-	ListTrustedPeers     = listStaticClients + "." + keyAuthenticator + "." + keyTrustedPeers
+	// ListControllerAudiences is the kagent controller's list of the clients
+	// whose people's tokens it accepts, which the meta chart also gives the
+	// controller route's JWT policy.
+	ListControllerAudiences = "kagent.controller.auth.audiences"
+	ListTrustedPeers        = listStaticClients + "." + keyAuthenticator + "." + keyTrustedPeers
 	// ListAllowedCallers is the chat gateway's list of the platform workloads
 	// allowed to call its team reviews: the policy names the platform's own,
 	// an installation the other teams' that run there (the hub's sweeps).
@@ -41,7 +45,7 @@ const (
 // a live object carries whole: the values the HelmRelease reads, the kagent
 // UI's flag, muster's config. The live probes hold them against the render
 // with the entries the commit kept (Kept), not against the bare render.
-var LiveLists = []string{ListTrustedAudiences, ListExtraAudience, ListAllowedCallers}
+var LiveLists = []string{ListTrustedAudiences, ListExtraAudience, ListControllerAudiences, ListAllowedCallers}
 
 // LiveKept holds the audience identifiers and complete issuer digests used
 // for live verification, in kept's order. Never nil for none.
@@ -79,7 +83,7 @@ func JoinedList(path, yamlPath string) bool {
 
 // keepAudiences answers rendered with every entry of current's audience
 // lists that rendered does not carry — muster's trustedAudiences, the kagent
-// UI's comma-separated oidc-extra-audience (merged as a set, written back
+// controller's audiences, the kagent UI's comma-separated oidc-extra-audience (merged as a set, written back
 // comma-joined), the audiences of the edge's JWT provider of the same issuer,
 // the chat gateway's review callers — after the render's, in current's
 // order, and with every key the definition keeps (the removals of kind kept:
@@ -104,6 +108,8 @@ func keepAudiences(rendered, current []byte) ([]byte, []Kept, error) {
 	var kept []Kept
 	trusted := append(slices.Clone(musterServerPath), "trustedAudiences")
 	keepList(at(ren, trusted...), at(cur, trusted...), ListTrustedAudiences, &kept)
+	controller := strings.Split(ListControllerAudiences, ".")
+	keepList(at(ren, controller...), at(cur, controller...), ListControllerAudiences, &kept)
 	for _, list := range joinedLists {
 		keys := strings.Split(list, ".")
 		keepJoined(at(ren, keys...), at(cur, keys...), list, &kept)

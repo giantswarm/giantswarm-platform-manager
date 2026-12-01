@@ -19,9 +19,10 @@
 features:
   identity:
     title: Identity
-    description: Dex clients and the audiences and issuers muster, the kagent UI and the edge trust.
+    description: Dex clients and the audiences and issuers muster, the kagent UI, the kagent controller and the edge trust.
     dimensions:
       - {id: oauth2-proxy-extra-audience, kind: configmap, key: kagent.oauth2-proxy.extraArgs.oidc-extra-audience}
+      - {id: kagent-controller-audiences, kind: configmap, key: kagent.controller.auth.audiences}
       - {id: muster-dex-connector-id, kind: configmap, key: muster.muster.oauth.server.dex.connectorId}
       - {id: muster-dex-identity-check-connectors, kind: configmap, key: muster.muster.oauth.server.dex.identityCheckConnectors}
       - {id: muster-dex-client-id, kind: configmap, key: muster.muster.oauth.server.dex.clientId}
@@ -57,6 +58,8 @@ features:
       - {id: other-secret-shapes, kind: extras, key: "agent-platform/secrets/ (every other Secret: name, namespace, labels, keys)"}
       - {id: adopted-client-secrets, kind: extras, key: "agent-platform/mcpclients/ (a confidential MCP client's Secret registered by hand, adopted in its file: name, namespace, keys)"}
       - {id: live-kagent-flux-sa, kind: live, key: ServiceAccount kagent-flux}
+      - {id: credential-api, kind: configmap, key: "components.credential-api / credential-api (credential-api, the page where a person writes a credential into a Secret, and the managers that open its operations)"}
+      - {id: live-credential-api-page, kind: live, key: "https://credentials.<domain>/credentials/app.js answered 200 with credential-api's page script, where credentialApi.enabled is on"}
   runtime:
     title: Runtime
     description: kagent, the platform Postgres, connectivity and the chart release.
@@ -93,6 +96,8 @@ features:
       - {id: agent-manager-route, kind: configmap, key: "agentManager.route (agent-manager's REST API on the gateway behind its JWT policy, for the credential form's backend; derived from agent-manager.credentials.uiURL)"}
       - {id: live-agent-manager-route-protected, kind: live, key: "https://agentgateway.<domain>/agent-manager/api/v1/info answered 401 by the route's JWT policy, where agent-manager.credentials.uiURL is set"}
       - {id: platform-tenant-bindings, kind: configmap, key: "tenants / musterMcpServerViewers (who the platform tenant binds in the kagent namespace, and who lists muster's MCP servers)"}
+      - {id: governance, kind: configmap, key: "governance / governedServers (the platform's governance mode, Giant Swarm's role floors and the servers muster governs with their safe lists; changed only through an Action a second person approves)"}
+      - {id: connector-admins, kind: configmap, key: "muster.rbac.mcpServerEditor / muster.rbac.workflowEditor (Giant Swarm's connector admins and workflow editors: the admin groups bound to muster's mcpserver-editor and workflow-editor Roles)"}
       - {id: own-mcp-servers, kind: configmap, key: "agent-platform-mcps.mcpServers[http://<name>.svc:8080/mcp] / agent-platform-mcps.mcpServers[<scheme>://mcp-<name>.<domain>/mcp] (the installation's own: at the in-cluster Service, or on its own base domain)"}
       - {id: own-mcp-kubernetes-url, kind: configmap, key: "agent-platform-mcps.mcpServers[http://mcp-kubernetes.mcp-kubernetes.svc:8080/mcp].url"}
       - {id: muster-private-exchange, kind: configmap, key: muster.muster.oauth.mcpClient.tokenExchange.allowPrivateIP}
@@ -135,4 +140,6 @@ features:
       - {id: portal-auth-provider, kind: backstage, key: agent-platform/app-config.yaml gs.authProvider / auth.providers}
       - {id: portal-database-client, kind: backstage, key: agent-platform/app-config.yaml backend.database.client}
       - {id: portal-extra-app-config, kind: backstage, key: agent-platform/values.yaml backstage.extraAppConfig (the Component's app-config file and its checksum)}
+      - {id: portal-workload-token, kind: backstage, key: "agent-platform/values.yaml backstage.musterWorkloadToken (the portal's projected token for muster, named in muster.workloadTokenFile)"}
+      - {id: portal-inline-approval, kind: configmap, key: "muster.rbac.approvalDecider / muster.muster.approval / backstage.oidcClientId (the portal's ServiceAccount bound to muster-approval-decider, and its Dex client as muster's trusted client)"}
       - {id: portal-helmrelease-values-from, kind: backstage, key: agent-platform/kustomization.yaml patches (the HelmRelease valuesFrom patch)}
