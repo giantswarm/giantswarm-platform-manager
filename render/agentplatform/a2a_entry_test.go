@@ -111,7 +111,48 @@ func TestA2AApplicationIdentity(t *testing.T) {
 	}
 	require.Equal(t, []string{a2aFixtureApplication}, mapValue(mapValue(clients, "klaus-gateway-app").(render.Map), "trustedPeers"))
 	connector := mapValue(mapValue(mapValue(oidc, "giantswarm").(render.Map), "connectors").(render.Map), a2aFixtureConnector).(render.Map)
-	require.Nil(t, mapValue(mapValue(connector, "config").(render.Map), "claimModifications"))
+	configuration := mapValue(connector, "config").(render.Map)
+	require.Nil(t, mapValue(configuration, "claimModifications"))
+	require.Equal(t, true, mapValue(configuration, "insecureSkipEmailVerified"))
+	require.Equal(t, "preferred_username", mapValue(mapValue(configuration, "claimMapping").(render.Map), "email"))
+}
+
+func TestA2AOutsideIssuerKeepsEmail(t *testing.T) {
+	input, _ := a2aEntryInput(t)
+	parsed, err := Parse(input)
+	require.NoError(t, err)
+	oidc := mapValue(parsed.dexPatch(), "oidc").(render.Map)
+	connector := mapValue(mapValue(mapValue(oidc, "giantswarm").(render.Map), "connectors").(render.Map), a2aFixtureConnector).(render.Map)
+	configuration := mapValue(connector, "config").(render.Map)
+	require.Nil(t, mapValue(configuration, "insecureSkipEmailVerified"))
+	require.Nil(t, mapValue(configuration, "claimMapping"))
+}
+
+func TestA2AApplicationNameRefusals(t *testing.T) {
+	application := func(id, name string) map[string]any {
+		return map[string]any{"id": id, fieldName: name, "secretRef": map[string]any{fieldName: id + "-client", fieldKey: "secret"}}
+	}
+	for _, testCase := range []struct {
+		name         string
+		applications []any
+	}{
+		{"blank name", []any{application(a2aFixtureApplication, " ")}},
+		{"email name", []any{application(a2aFixtureApplication, "admin@example.com")}},
+		{"duplicate name", []any{application(a2aFixtureApplication, "Application"), application("second", "Application")}},
+	} {
+		t.Run(testCase.name, func(t *testing.T) {
+			input, _ := a2aEntryInput(t)
+			installation := input["installation"].(map[string]any)
+			choice := a2aChoice(input)
+			issuer := choice["issuers"].([]any)[0].(map[string]any)
+			issuer["issuer"] = "https://dex." + installation["baseDomain"].(string)
+			issuer["audience"] = "klaus-gateway-app"
+			issuer["allowedClients"] = []any{a2aFixtureApplication, "second"}
+			choice["applications"] = testCase.applications
+			_, err := Parse(input)
+			require.ErrorContains(t, err, "unique names without @")
+		})
+	}
 }
 
 func TestA2AEntryRefusals(t *testing.T) {
