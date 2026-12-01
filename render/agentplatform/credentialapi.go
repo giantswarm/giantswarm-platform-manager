@@ -33,9 +33,22 @@ const componentCredentialAPI = "credential-api" // #nosec G101 -- a component's 
 // and where it reads its Secret.
 const credentialAPINamespace = "agent-platform-credential-api"
 
-// credentialAPIChart is the first meta chart that carries the
-// credential-api component.
-const credentialAPIChart = "4.187.0-rc.13" // #nosec G101 -- a chart version, not a value
+// credentialAPIChart is the first meta chart that installs credential-api
+// 0.2, whose chart takes podAnnotations; 0.1's closed schema refuses the
+// credentials revision's annotation.
+const credentialAPIChart = "4.188.0-rc.7" // #nosec G101 -- a chart version, not a value
+
+// credentialAPIRevisionSecret carries credential-api's credentials revision
+// in the Flux namespace for the credential-api HelmRelease (valuesFrom),
+// which takes it into credentialAPIRevisionAnnotation and so rolls the pods;
+// the revision is also a key of credential-api's Secret, the shape of
+// kagent's.
+const credentialAPIRevisionSecret = "credential-api-credentials-revision" // #nosec G101 -- a Secret name, not a value
+
+// credentialAPIRevisionAnnotation is the pod annotation the credential-api
+// chart renders the revision into. The key carries no dot: Flux reads a
+// targetPath as a Helm --set path.
+const credentialAPIRevisionAnnotation = "podAnnotations.credential-api-credentials-revision" // #nosec G101 -- a values path, not a value
 
 // credentialAPIValkeyUser is credential-api's user on the platform Valkey,
 // and credentialAPIValkeyPermissions its ACL: its own key prefix and the
@@ -95,11 +108,12 @@ func (in *Input) credentialAPIValues(m render.Map) render.Map {
 }
 
 // credentialAPISecrets adds credential-api's namespace and Secret to the
-// platform extras, and its Valkey password for the Valkey HelmRelease. The
+// platform extras, its credentials revision for its HelmRelease, and its
+// Valkey password for the Valkey HelmRelease. The
 // namespace is rendered so the Secret applies before helm-controller first
 // installs the release. The Valkey URL carries credential-api's own user and
 // the same password.
-func (in *Input) credentialAPISecrets(add func(file string, f render.File)) {
+func (in *Input) credentialAPISecrets(r *render.Result, add func(file string, f render.File)) {
 	if !in.credentialAPI() {
 		return
 	}
@@ -111,10 +125,18 @@ func (in *Input) credentialAPISecrets(add func(file string, f render.File)) {
 	add(credentialAPIValkeySecret+".yaml", render.Secret(credentialAPIValkeySecret, fluxNamespace, teamLabels, passwordKey))
 	password := passwordKey.Generated
 	url := "redis://" + credentialAPIValkeyUser + ":%s@muster-valkey." + platformNamespace + ".svc:6379"
-	add(componentCredentialAPI+".yaml", render.Secret(componentCredentialAPI, credentialAPINamespace, teamLabels,
+	revision := in.generatedName(credentialAPIRevisionSecret)
+	keys := []render.SecretKey{
 		render.DexClientSecretKey("client-secret", in.generatedName("credential-api-dex-client-secret")),
 		in.generated("session-key", "credential-api-session-key", render.Base64, 32),
-		render.EmbeddedKey("valkey-url", url, password.Name, password.Kind, password.Length)))
+		render.EmbeddedKey("valkey-url", url, password.Name, password.Kind, password.Length),
+		render.GeneratedKey("credentials-revision", revision, render.Alphanumeric, revisionLength),
+	}
+	// Every value credential-api reads rolls its pods with the revision.
+	r.Revision(revision, keys...)
+	add(componentCredentialAPI+".yaml", render.Secret(componentCredentialAPI, credentialAPINamespace, teamLabels, keys...))
+	add(credentialAPIRevisionSecret+".yaml", render.Secret(credentialAPIRevisionSecret, fluxNamespace, teamLabels,
+		render.GeneratedKey(revisionKey, revision, render.Alphanumeric, revisionLength)))
 	add(dexClientSecretFile(componentCredentialAPI), dexClientSecret(componentCredentialAPI, in.generatedName("credential-api-dex-client-secret")))
 }
 

@@ -288,6 +288,7 @@ func (in *Input) configmapPatch() render.Map {
 	}
 	if in.credentialAPI() {
 		components = withValuesFromRefs(components, componentValkey, credentialAPIValkeyRefs())
+		components = withValuesFromRefs(components, componentCredentialAPI, revisionRefs(credentialAPIRevisionSecret, credentialAPIRevisionAnnotation))
 	}
 	components = in.componentHolds(components)
 	m = append(m, e("components", components))
@@ -876,7 +877,7 @@ func (in *Input) platformExtras(r *render.Result, repo render.Repository, dir st
 			watched = append(watched, kagentRevisionSecret)
 		}
 		if in.credentialAPI() {
-			watched = append(watched, credentialAPIValkeySecret)
+			watched = append(watched, credentialAPIValkeySecret, credentialAPIRevisionSecret)
 		}
 		for _, name := range watched {
 			k.Patches = append(k.Patches, patch{
@@ -982,7 +983,7 @@ func (in *Input) platformExtras(r *render.Result, repo render.Repository, dir st
 		r.Revision(revision, in.managerBrokerKey(grant))
 	}
 	in.componentSecrets(add, secrets)
-	in.credentialAPISecrets(add)
+	in.credentialAPISecrets(r, add)
 	names := make([]string, 0, len(files))
 	for _, f := range files {
 		names = append(names, f.Key)

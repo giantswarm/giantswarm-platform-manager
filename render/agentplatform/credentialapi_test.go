@@ -2,7 +2,9 @@ package agentplatform
 
 import (
 	"errors"
+	"maps"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -145,6 +147,70 @@ func TestCredentialAPIValkeyUser(t *testing.T) {
 		kustomization := string(secrets["management-clusters/quartz/extras/agent-platform/kustomization.yaml"].Content)
 		if !strings.Contains(kustomization, "name: "+credentialAPIValkeySecret) {
 			t.Fatalf("the kustomization does not have Flux watch %s:\n%s", credentialAPIValkeySecret, kustomization)
+		}
+	}
+}
+
+// TestCredentialAPICredentialsRevision holds credential-api's credentials
+// revision in its Secret and in the revision Secret in the Flux namespace,
+// which Flux watches and the credential-api HelmRelease reads into a pod
+// annotation, so a rotation of any of its values rolls the pods: they read
+// client-secret and session-key once, at start.
+func TestCredentialAPICredentialsRevision(t *testing.T) {
+	input, _ := loadInput(t, shapeCredentialAPI)
+	in, err := Parse(input)
+	if err != nil {
+		t.Fatal(err)
+	}
+	result, err := Render(input, nil, render.ModeCommit)
+	if err != nil {
+		t.Fatal(err)
+	}
+	name := in.generatedName(credentialAPIRevisionSecret)
+	var held []string
+	for _, files := range result.Files {
+		for path, f := range files {
+			for _, g := range f.Generated {
+				if g.Name == name {
+					held = append(held, path[strings.LastIndex(path, "/")+1:])
+				}
+			}
+		}
+	}
+	slices.Sort(held)
+	if want := []string{credentialAPIRevisionSecret + ".yaml", componentCredentialAPI + ".yaml"}; !slices.Equal(held, want) {
+		t.Fatalf("%s is held by %v, want %v", name, held, want)
+	}
+	secrets := result.Files[render.Repository("giantswarm/giantswarm-management-clusters")]
+	revisionSecret := string(secrets["management-clusters/quartz/extras/agent-platform/secrets/"+credentialAPIRevisionSecret+".yaml"].Content)
+	if !strings.Contains(revisionSecret, "namespace: "+fluxNamespace) {
+		t.Fatalf("the revision Secret is not in %s:\n%s", fluxNamespace, revisionSecret)
+	}
+	var doc struct {
+		Components map[string]struct {
+			Enabled        *bool               `yaml:"enabled"`
+			ValuesFromRefs []map[string]string `yaml:"valuesFromRefs"`
+		} `yaml:"components"`
+	}
+	files := result.Files[render.Repository("giantswarm/giantswarm-configs")]
+	if err := yaml.Unmarshal(files["installations/quartz/apps/agent-platform/configmap-values.yaml.patch"].Content, &doc); err != nil {
+		t.Fatal(err)
+	}
+	component := doc.Components[componentCredentialAPI]
+	want := []map[string]string{{fieldKind: kindSecret, fieldName: credentialAPIRevisionSecret, "valuesKey": revisionKey, "targetPath": "podAnnotations.credential-api-credentials-revision"}}
+	if !slices.EqualFunc(component.ValuesFromRefs, want, maps.Equal) {
+		t.Fatalf("components.credential-api.valuesFromRefs is %v, want %v", component.ValuesFromRefs, want)
+	}
+	if component.Enabled == nil || !*component.Enabled {
+		t.Fatalf("components.credential-api carries the revision but lost its toggle (enabled: %v)", component.Enabled)
+	}
+	kustomization := string(secrets["management-clusters/quartz/extras/agent-platform/kustomization.yaml"].Content)
+	if !strings.Contains(kustomization, "name: "+credentialAPIRevisionSecret+"\n        labels:\n          "+render.WatchLabel+": Enabled") {
+		t.Fatalf("the extras kustomization does not mark %s for Flux to watch:\n%s", credentialAPIRevisionSecret, kustomization)
+	}
+	for _, value := range []string{"credential-api-dex-client-secret", "credential-api-session-key", "credential-api-valkey-password"} {
+		if got := result.Revisions[in.generatedName(value)]; got != name {
+			t.Errorf("a rotation of %s draws revision %q, want %q", value, got, name)
 		}
 	}
 }
