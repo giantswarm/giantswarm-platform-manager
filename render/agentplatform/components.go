@@ -250,13 +250,13 @@ func orGeneric(person, generic string) string {
 // managerOAuth is a manager's OAuth section on the 3 chart line, where the
 // template carries no global identity block: the resource server's public base
 // URL under the gateway, the platform's Dex client and its Secret, the
-// platform client id as the trusted audience.
+// platform's client ids as the trusted audiences (musterClientIDs).
 func (in *Input) managerOAuth(path string) render.Map {
 	return render.Map{
 		e("baseURL", "https://"+in.host("agentgateway")+"/"+path),
 		e("dex", render.Map{e("issuerURL", "https://"+in.host("dex")), e("clientID", in.Installation.MusterClientID)}),
 		e("existingSecret", musterOAuthSecret),
-		e("trustedAudiences", []string{in.Installation.MusterClientID}),
+		e("trustedAudiences", in.musterClientIDs()),
 	}
 }
 

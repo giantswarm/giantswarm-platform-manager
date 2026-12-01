@@ -29,7 +29,7 @@ func TestKagentControllerAudiences(t *testing.T) {
 				require.Nil(t, kagent)
 				return
 			}
-			want := []any{in.Installation.MusterClientID, authenticatorClient}
+			want := []any{in.Installation.MusterClientID, componentMuster, authenticatorClient}
 			for _, id := range in.portalAudiences() {
 				want = append(want, id)
 			}
@@ -39,4 +39,12 @@ func TestKagentControllerAudiences(t *testing.T) {
 			require.NotContains(t, auth["audiences"], componentKagent)
 		})
 	}
+}
+
+func TestMusterClientIDs(t *testing.T) {
+	uuid := &Input{Installation: Installation{MusterClientID: "00000000-0000-4000-8000-00000000000a"}}
+	require.Equal(t, []string{"00000000-0000-4000-8000-00000000000a", componentMuster}, uuid.musterClientIDs())
+
+	readable := &Input{Installation: Installation{MusterClientID: componentMuster}}
+	require.Equal(t, []string{componentMuster}, readable.musterClientIDs())
 }
