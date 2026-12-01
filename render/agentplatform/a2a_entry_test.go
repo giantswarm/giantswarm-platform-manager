@@ -11,6 +11,7 @@ import (
 
 const a2aFixtureConnector = "a2a-outside"
 const a2aFixtureApplication = "application"
+const a2aEmailUsernames = "email"
 
 func a2aEntryInput(t *testing.T) (map[string]any, map[string]string) {
 	t.Helper()
@@ -121,8 +122,16 @@ func TestA2AEntryRefusals(t *testing.T) {
 	}{
 		{"implicit RBAC", func(input map[string]any) { delete(input, "tenants") }, "explicit RBAC"},
 		{"email usernames", func(input map[string]any) {
-			input["installation"].(map[string]any)["kubernetesUsernameClaim"] = "email"
-		}, "email usernames can collide"},
+			input["installation"].(map[string]any)["kubernetesUsernameClaim"] = a2aEmailUsernames
+		}, "or trustAssertedEmail on the issuer"},
+		{"unknown usernames", func(input map[string]any) {
+			delete(input["installation"].(map[string]any), "kubernetesUsernameClaim")
+		}, "or trustAssertedEmail on the issuer"},
+		{"trusted email still distinct from staff connectors", func(input map[string]any) {
+			input["installation"].(map[string]any)["kubernetesUsernameClaim"] = a2aEmailUsernames
+			a2aChoice(input)["issuers"].([]any)[0].(map[string]any)["trustAssertedEmail"] = true
+			a2aChoice(input)["staffConnectors"] = []any{a2aFixtureConnector}
+		}, "distinct from staffConnectors"},
 		{"broad RBAC", func(input map[string]any) {
 			input["musterMcpServerViewers"] = []any{map[string]any{fieldKind: "Group", fieldName: "system:authenticated"}}
 		}, "broad system groups"},
@@ -158,4 +167,23 @@ func TestA2AEntryPrivateInstallationAllowsDexJWKS(t *testing.T) {
 		}
 		require.Equal(t, []string{parsed.host("dex")}, mapValue(mapValue(token, "token").(render.Map), "allowPrivateIpJwksHosts"))
 	}
+}
+
+func TestA2AEntryTrustAssertedEmail(t *testing.T) {
+	input, _ := a2aEntryInput(t)
+	input["installation"].(map[string]any)["kubernetesUsernameClaim"] = a2aEmailUsernames
+	a2aChoice(input)["issuers"].([]any)[0].(map[string]any)["trustAssertedEmail"] = true
+	parsed, err := Parse(input)
+	require.NoError(t, err)
+	issuers := mapValue(parsed.a2aRoute(), "issuers").([]render.Map)
+	require.Len(t, issuers, 1)
+	require.Equal(t, true, mapValue(issuers[0], "trustAssertedEmail"))
+}
+
+func TestA2AEntryRouteOmitsUntrustedEmail(t *testing.T) {
+	input, _ := a2aEntryInput(t)
+	parsed, err := Parse(input)
+	require.NoError(t, err)
+	issuers := mapValue(parsed.a2aRoute(), "issuers").([]render.Map)
+	require.Nil(t, mapValue(issuers[0], "trustAssertedEmail"))
 }

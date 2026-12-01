@@ -69,7 +69,18 @@ rollout and acceptance requirements.
 Outside issuers require a Kubernetes OIDC username derived from Dex `sub`, read
 from the cluster's record. Email usernames can collide with a staff identity even
 when the external issuer has its own connector. The definition refuses an unknown
-or email-based mapping. It prefixes external groups through the upstream OIDC
+or email-based mapping unless the issuer sets `trustAssertedEmail: true`.
+
+`trustAssertedEmail` accepts the issuer's email as the person's identity. Dex
+copies the email claim from the issuer's token, so the issuer can act as anyone
+whose email it asserts, staff included, in kagent and the Kubernetes API. Set it
+only for an issuer run by the installation's own customer, after the customer
+confirms that their identity provider never lets end users choose a verified
+email. The customer's login connector on the same installation already carries
+that trust. Platform-wide email authority is tracked in
+[giantswarm/giantswarm#38860](https://github.com/giantswarm/giantswarm/issues/38860).
+
+The definition prefixes external groups through the upstream OIDC
 connector's `claimModifications.modifyGroupNames.prefix`, preserving groups from
 the installation's own Dex. Existing RBAC bindings must match these identities.
 The prefix also reaches muster's token exchanges to backend MCP servers: a
