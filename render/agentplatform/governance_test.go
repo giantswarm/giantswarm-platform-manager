@@ -174,6 +174,13 @@ func TestPlatformGovernanceIsNoInput(t *testing.T) {
 	if _, err := Render(input, secrets, render.ModeCommit); err != nil {
 		t.Fatalf("the platform's entry read back: %v", err)
 	}
+	// An earlier render keyed the platform's server namespace/name: read back,
+	// it is dropped and the entry rendered under the key of today.
+	input, secrets = governanceInput(t, map[string]any{keyGovernedServers: map[string]any{"giantswarm-platform-manager/giantswarm-platform-manager": map[string]any{keyRole: "platformManager", keySafe: ours}}})
+	_, servers := governanceOf(t, renderedPatch(t, input, secrets))
+	if s := servers.(map[string]any); s[platformManagerKey] == nil || s["giantswarm-platform-manager/giantswarm-platform-manager"] != nil {
+		t.Fatalf("the earlier key is rendered again: %v", servers)
+	}
 }
 
 // Off the governance's release the platform's parts are not written

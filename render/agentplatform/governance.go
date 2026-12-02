@@ -108,12 +108,17 @@ func (in *Input) governanceRenders() bool {
 
 // withoutPlatformServers drops from the chosen governedServers the
 // platform's own entries as the definition renders them: read back from the
-// record they are no choice, and the render writes them again. An entry for
-// a platform source that differs stays, and is refused (checkGovernedSource).
+// record they are no choice, and the render writes them again. An entry
+// naming the platform's server under another key (an earlier render's
+// namespace/name) is dropped the same way. An entry for a platform source
+// that differs stays, and is refused (checkGovernedSource).
 func (g *Governance) withoutPlatformServers() {
-	for source, ours := range definitions.Governance().Platform.GovernedServers {
-		if s, ok := g.GovernedServers[source]; ok && s != nil && s.Role == ours.Role && s.Safe != nil && slices.Equal(*s.Safe, ours.Safe) {
-			delete(g.GovernedServers, source)
+	for key, ours := range definitions.Governance().Platform.GovernedServers {
+		name := key[strings.LastIndex(key, "/")+1:]
+		for source, s := range g.GovernedServers {
+			if source[strings.LastIndex(source, "/")+1:] == name && s != nil && s.Role == ours.Role && s.Safe != nil && slices.Equal(*s.Safe, ours.Safe) {
+				delete(g.GovernedServers, source)
+			}
 		}
 	}
 }
