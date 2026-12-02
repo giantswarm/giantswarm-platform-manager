@@ -182,10 +182,10 @@ func TestMusterHoldBelowTheGovernanceRelease(t *testing.T) {
 // carries it). Review F2: removing either part out of band is a loosening
 // change; putting them on record is a tightening one.
 func TestGovernanceMapWithRoleFloors(t *testing.T) {
-	const pm = "  giantswarm-platform-manager/giantswarm-platform-manager:\n    role: platformManager\n    safe: [get_info, list_installations, list_actions, get_action, verify_capability]\n"
+	const pm = "  giantswarm-platform-manager:\n    role: platformManager\n    safe: [get_info, list_installations, list_actions, get_action, verify_capability]\n"
 	with := "governance:\n  mode: governed\n  roleFloors:\n    platformManager: [approve_action, merge_action]\ngovernedServers:\n" + pm
 	g, ok := GovernanceOf(govPlan(with, govGoverned))
-	if !ok || len(g.Loosens) != 2 || !slices.Contains(g.Loosens, "roleFloors.platformManager −approve_action −merge_action") || !strings.HasPrefix(g.Loosens[1], "governedServers.giantswarm-platform-manager/giantswarm-platform-manager {role: platformManager, 5 safe} → not governed") {
+	if !ok || len(g.Loosens) != 2 || !slices.Contains(g.Loosens, "roleFloors.platformManager −approve_action −merge_action") || !strings.HasPrefix(g.Loosens[1], "governedServers.giantswarm-platform-manager {role: platformManager, 5 safe} → not governed") {
 		t.Fatalf("the platform's parts removed: %v %+v", ok, g)
 	}
 	g, ok = GovernanceOf(govPlan(with, "governance:\n  mode: governed\ngovernedServers:\n"+pm))
