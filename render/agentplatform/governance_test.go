@@ -24,7 +24,7 @@ const (
 	sourcePlatformManager = "giantswarm-platform-manager"
 	// platformManagerKey is the Platform Manager's muster server key: its
 	// MCPServer in its own namespace, outside muster's.
-	platformManagerKey   = "giantswarm-platform-manager/giantswarm-platform-manager"
+	platformManagerKey   = "giantswarm-platform-manager"
 	toolGetInfo          = "get_info"
 	toolGetSkill         = "get_skill"
 	toolApproveAction    = "approve_action"
@@ -121,7 +121,7 @@ func TestGovernanceRendersAndSurvivesAReconcile(t *testing.T) {
 	patch := renderedPatch(t, input, secrets)
 	for _, want := range []string{
 		"\ngovernance:\n  mode: governed\n  roleFloors:\n    platformManager:\n      - approve_action\n      - merge_action\n",
-		"\ngovernedServers:\n  agent-platform/pro:\n    role: infrastructure\n    safe: []\n  giantswarm-platform-manager/giantswarm-platform-manager:\n    role: platformManager\n    safe:\n      - get_info\n      - list_installations\n      - list_actions\n      - get_action\n      - verify_capability\n  mcp-kubernetes: null\n  skill-manager:\n    safe:\n      - get_skill\n      - list_skills\n",
+		"\ngovernedServers:\n  agent-platform/pro:\n    role: infrastructure\n    safe: []\n  giantswarm-platform-manager:\n    role: platformManager\n    safe:\n      - get_info\n      - list_installations\n      - list_actions\n      - get_action\n      - verify_capability\n  mcp-kubernetes: null\n  skill-manager:\n    safe:\n      - get_skill\n      - list_skills\n",
 		"Changed only through an Action a second person approves",
 	} {
 		if !strings.Contains(patch, want) {

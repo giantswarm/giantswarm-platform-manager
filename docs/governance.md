@@ -24,7 +24,7 @@ installation as fixed platform parts, not inputs (`definitions/agent-platform/go
 | Part | Renders | Effect |
 |---|---|---|
 | Platform Manager role floors | `governance.roleFloors: {platformManager: [approve_action, merge_action]}` | a person is asked before an agent approves or merges an Action, in both modes |
-| Platform Manager as governed server | `governedServers.giantswarm-platform-manager/giantswarm-platform-manager: {role: platformManager, safe: [...]}` | on `governed` every tool but the safe list asks agents |
+| Platform Manager as governed server | `governedServers.giantswarm-platform-manager: {role: platformManager, safe: [...]}` | on `governed` every tool but the safe list asks agents |
 | Connector admins | `muster.rbac.mcpServerEditor.subjects`: groups `giantswarm-ad:giantswarm-admins`, `giantswarm-github:giantswarm:giantswarm-admins` | whoever holds muster's `mcpserver-editor` Role edits every connector and its tool approval; the meta chart appends `tenants.platformTeam` |
 
 The floors and the governed server are written where the meta chart takes governance (`GovernanceChart`, 4 line,
@@ -63,7 +63,7 @@ governance:
   roleFloors:
     platformManager: [approve_action, merge_action]
 governedServers:
-  giantswarm-platform-manager/giantswarm-platform-manager:
+  giantswarm-platform-manager:
     role: platformManager
     safe: [get_info, list_installations, list_actions, get_action, verify_capability]
 ```
