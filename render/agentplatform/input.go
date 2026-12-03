@@ -223,6 +223,9 @@ type Input struct {
 	// policy's names over each hub's record (render.FederatedConnectors);
 	// none for a further hub whose connector is kept by hand.
 	HubConnectors []render.FederatedConnector
+	// HubExchangeConnectors are, by hub, the connector the hub's broker
+	// exchanges tokens through at this installation's Dex.
+	HubExchangeConnectors map[string]string
 	// IdentityCheckConnectors is nil unless this installation's browser login
 	// connectors are explicitly selected by the federation policy.
 	IdentityCheckConnectors []string
@@ -693,6 +696,21 @@ func (p *policy) hubConnectors(inst Installation) ([]render.FederatedConnector, 
 	return list, nil
 }
 
+// hubExchangeConnectors are, by hub, the connector each hub's broker
+// exchanges tokens through at this installation's Dex: the id the hub renders
+// as its MCPServers' connectorId (render.ConnectorNames.Exchange).
+func (p *policy) hubExchangeConnectors(inst Installation) (map[string]string, error) {
+	connectors := make(map[string]string, len(inst.Federation.Connectors))
+	for _, h := range inst.Federation.Connectors {
+		id, err := p.Federation.Connector.Exchange(h.First, h.Customer, h.Hub, inst.Name)
+		if err != nil {
+			return nil, fmt.Errorf("%w: %w", ErrPolicy, err)
+		}
+		connectors[h.Hub] = id
+	}
+	return connectors, nil
+}
+
 // document is the input document as the schema shapes it.
 type document struct {
 	Installation Installation `json:"installation"`
@@ -971,6 +989,9 @@ func Parse(raw any) (*Input, error) {
 		return nil, err
 	}
 	if in.HubConnectors, err = pol.hubConnectors(in.Installation); err != nil {
+		return nil, err
+	}
+	if in.HubExchangeConnectors, err = pol.hubExchangeConnectors(in.Installation); err != nil {
 		return nil, err
 	}
 	pol.browseOnly(in.Installation.Federation.Targets)
