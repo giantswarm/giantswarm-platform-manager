@@ -1,0 +1,31 @@
+# The organizations-apply installation, which follows stable releases only, with the change-over
+# to the platform public namespace on (platformPublicNamespace.changeOver): the configmap patch
+# carries platformPublicNamespace.changeOver: true beside agentPlatformOrganizations, and nothing
+# else changes against organizations-apply. The meta chart hands the value to the connectivity
+# release itself. Invented names, placeholder values.
+input:
+  installation:
+    name: garnet
+    baseDomain: garnet.example.io
+    customer: giantswarm
+    provider: capa
+    private: false
+    chartLine: "4"
+    musterClientId: 00000000-0000-4000-8000-000000000007
+    podCertificateRequest: true
+    portalClientSecret: true
+    portals:
+      - installation: gopher
+        customer: giantswarm
+        domain: portal.example.io
+        handKept: true
+        chartLine: ">=2.1.0 <3.0.0"
+    federation:
+      hubs: [gopher]
+      registryHub: gopher
+      targets: []
+  organizations:
+    enabled: true
+    apiHostnames: [internal-api.garnet.example.io]
+  platformPublicNamespace:
+    changeOver: true

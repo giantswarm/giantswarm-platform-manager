@@ -48,6 +48,9 @@ const (
 	// off, or on a named ModelConfig (meta chart 4.179.0 and later).
 	shapeSkillManagerAgentOff   = "skill-manager-default-agent-off"
 	shapeSkillManagerAgentModel = "skill-manager-default-agent-model"
+	// The change-over to the platform public namespace on, on a stable-only
+	// installation with the organizations.
+	shapeChangeOver = "change-over"
 )
 
 // The keys of the choices' documents the refusal cases build.
@@ -101,7 +104,7 @@ const (
 // shapes are the installation shapes, in the order the goldens are rendered.
 var shapes = []string{shapePublicCustomer, shapeGiantswarmOwned, shapeGiantswarmSlackApp, shapeGiantswarmSlackAppPub, shapeHubPrivateTarget, shapeMultiClusterAggregator, shapeSecondHub, shapeHandKeptPortal, shapeRegisteredServers, shapePortalGitHubGrant, shapePortalHive, shapeCustomerSibling, shapeConfidentialClient,
 	shapeOrganizationsApply, shapeOrganizationsCommit, shapeOrganizationsPortal, shapeCredentialForm, shapeCredentialAPI, shapePlatformTenantRetired, shapePlatformTenantTeam,
-	shapeSkillManagerAgentOff, shapeSkillManagerAgentModel}
+	shapeSkillManagerAgentOff, shapeSkillManagerAgentModel, shapeChangeOver}
 
 func loadInput(t *testing.T, shape string) (map[string]any, map[string]string) {
 	t.Helper()
