@@ -339,6 +339,8 @@ func TestTargetFederatesTheServersItRuns(t *testing.T) {
 // servers, registers no identity provider for it and tunnels its Dex and its
 // API server alone. The test's own policy names the target, whatever the
 // fleet's policy.yaml lists; marmot, which it does not name, stays federated.
+// The test applies that policy after Parse, so while policy.yaml names no
+// browse-only target no test holds Parse applying the fleet's list.
 func TestBrowseOnlyTargetIsBrowsedAlone(t *testing.T) {
 	input, _ := loadInput(t, shapeHubPrivateTarget)
 	target := input["installation"].(map[string]any)["federation"].(map[string]any)["targets"].([]any)[0].(map[string]any)
