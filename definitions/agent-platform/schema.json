@@ -632,7 +632,7 @@
           "x-readback": {"file": "configmap", "key": "defaultAgent.modelConfig"},
           "x-feature": "runtime",
           "x-renders": ["configmap:defaultAgent.modelConfig"],
-          "description": "The ModelConfig in kagent the default agent answers with (defaultAgent.modelConfig). Empty, the key is not written and the agent gets a model by itself only where the agent-manager's version range (components.agent-manager.versionRange: a versions.components.agent-manager hold, else the meta chart's default: 4.179.0 >=2.22.0 <3.0.0, 4.180.0 >=2.24.0 <3.0.0, 4.181.0 >=3.0.0 <4.0.0) starts at 2.24.0 or later: the meta chart then has agent-manager set the installation's default model once, while the agent has none, and never re-point it. Anywhere else, set it, or the agent has no model and kagent reports it not ready (Compatible=False, kagent ModelConfig is required). Set it to pin or change the model. The 4 chart line only, where the fleet policy runs kagent and the agent-manager, with no versions.chart hold below the release with the default agent (4.179.0). Read back from the configmap patch on record."
+          "description": "The ModelConfig in kagent (in public-agents after platformPublicNamespace.changeOver) the default agent answers with (defaultAgent.modelConfig). Empty, the key is not written and the agent gets a model by itself only where the agent-manager's version range (components.agent-manager.versionRange: a versions.components.agent-manager hold, else the meta chart's default: 4.179.0 >=2.22.0 <3.0.0, 4.180.0 >=2.24.0 <3.0.0, 4.181.0 >=3.0.0 <4.0.0) starts at 2.24.0 or later: the meta chart then has agent-manager set the installation's default model once, while the agent has none, and never re-point it. Anywhere else, set it, or the agent has no model and kagent reports it not ready (Compatible=False, kagent ModelConfig is required). Set it to pin or change the model. The 4 chart line only, where the fleet policy runs kagent and the agent-manager, with no versions.chart hold below the release with the default agent (4.179.0). Read back from the configmap patch on record."
         }
       }
     },
@@ -1056,7 +1056,7 @@
     "tenants": {
       "type": "object",
       "additionalProperties": false,
-      "description": "The platform tenant's bindings in the kagent namespace (tenants.*, the meta chart 4.132.0 and later, giantswarm/agent-platform#706). Each list, unset, is not written and the chart's default stands; empty, it is written as [] and binds nobody; typed null, the key goes and the default comes back. To retire the platform tenant (giantswarm/giantswarm#38990), set musterMcpServerViewers, then type tenants.platform.users and tenants.platform.editors as []: a removed key brings the chart's default back. Read back from the configmap patch on record, so a reconcile keeps each list, an empty one too.",
+      "description": "The platform tenant's bindings in the kagent namespace, in public-agents after platformPublicNamespace.changeOver (tenants.*, the meta chart 4.132.0 and later, giantswarm/agent-platform#706). Each list, unset, is not written and the chart's default stands; empty, it is written as [] and binds nobody; typed null, the key goes and the default comes back. To retire the platform tenant (giantswarm/giantswarm#38990), set musterMcpServerViewers, then type tenants.platform.users and tenants.platform.editors as []: a removed key brings the chart's default back. Read back from the configmap patch on record, so a reconcile keeps each list, an empty one too.",
       "properties": {
         "platform": {
           "type": "object",
@@ -1070,7 +1070,7 @@
               "x-readback": {"file": "configmap", "key": "tenants.platform.users"},
               "x-feature": "tool-access",
               "x-renders": ["configmap:tenants.platform.users"],
-              "description": "The platform tenant's users (tenants.platform.users): RBAC subjects bound to agent-platform:platform-user in the kagent namespace, and muster's MCP-server viewers while musterMcpServerViewers is unset. Unset, the chart's default: every signed-in person and every ServiceAccount (system:authenticated). Empty ([]), no agent-platform:platform-user binding renders; with organizations.enabled and musterMcpServerViewers unset, that is refused. Where the fleet policy runs kagent, on the 4 chart line; a hold of the meta chart below 4.132.0-rc.1 is refused."
+              "description": "The platform tenant's users (tenants.platform.users): RBAC subjects bound to agent-platform:platform-user in the kagent namespace (in public-agents alone after platformPublicNamespace.changeOver), and muster's MCP-server viewers while musterMcpServerViewers is unset. Unset, the chart's default: every signed-in person and every ServiceAccount (system:authenticated). Empty ([]), no agent-platform:platform-user binding renders; with organizations.enabled and musterMcpServerViewers unset, that is refused. Where the fleet policy runs kagent, on the 4 chart line; a hold of the meta chart below 4.132.0-rc.1 is refused."
             },
             "editors": {
               "title": "the platform tenant's editors",
@@ -1080,7 +1080,7 @@
               "x-readback": {"file": "configmap", "key": "tenants.platform.editors"},
               "x-feature": "tool-access",
               "x-renders": ["configmap:tenants.platform.editors"],
-              "description": "The platform's operators (tenants.platform.editors): RBAC subjects bound to agent-platform:editor in the kagent namespace. Unset, the chart's default: the Giant Swarm admin groups. Empty ([]), the binding renders only for tenants.platformTeam, and not at all without it. A broad system group (system:authenticated, system:unauthenticated, system:serviceaccounts or system:serviceaccounts:<namespace>) is refused, typed or read back. Where the fleet policy runs kagent, on the 4 chart line; a hold of the meta chart below 4.132.0-rc.1 is refused."
+              "description": "The platform's operators (tenants.platform.editors): RBAC subjects bound to agent-platform:editor in the kagent namespace (in public-agents alone after platformPublicNamespace.changeOver). Unset, the chart's default: the Giant Swarm admin groups. Empty ([]), the binding renders only for tenants.platformTeam, and not at all without it. A broad system group (system:authenticated, system:unauthenticated, system:serviceaccounts or system:serviceaccounts:<namespace>) is refused, typed or read back. Where the fleet policy runs kagent, on the 4 chart line; a hold of the meta chart below 4.132.0-rc.1 is refused."
             }
           }
         },
@@ -1092,7 +1092,7 @@
           "x-readback": {"file": "configmap", "key": "tenants.platformTeam"},
           "x-feature": "tool-access",
           "x-renders": ["configmap:tenants.platformTeam"],
-          "description": "The customer's platform team (tenants.platformTeam): RBAC subjects bound to agent-platform:editor in the kagent namespace beside tenants.platform.editors, and added to muster's mcpserver-editor and workflow-editor subjects. Unset, the chart's default: none. With tenants.platform.editors empty, the agent-platform:editor binding stays for the platform team alone. A broad system group (system:authenticated, system:unauthenticated, system:serviceaccounts or system:serviceaccounts:<namespace>) is refused, typed or read back. A change is a governance change a second person approves, on test installations too: the platform team may loosen approvals. The 4 chart line only; a hold of the meta chart below 4.132.0-rc.1 is refused."
+          "description": "The customer's platform team (tenants.platformTeam): RBAC subjects bound to agent-platform:editor in the kagent namespace (in public-agents alone after platformPublicNamespace.changeOver) beside tenants.platform.editors, and added to muster's mcpserver-editor and workflow-editor subjects. Unset, the chart's default: none. With tenants.platform.editors empty, the agent-platform:editor binding stays for the platform team alone. A broad system group (system:authenticated, system:unauthenticated, system:serviceaccounts or system:serviceaccounts:<namespace>) is refused, typed or read back. A change is a governance change a second person approves, on test installations too: the platform team may loosen approvals. The 4 chart line only; a hold of the meta chart below 4.132.0-rc.1 is refused."
         }
       }
     },

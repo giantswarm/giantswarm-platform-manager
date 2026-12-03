@@ -97,7 +97,11 @@ func (in *Input) platformTenantValues(m render.Map) render.Map {
 		tenants = append(tenants, e("platformTeam", subjectList(t.PlatformTeam)))
 	}
 	if len(tenants) > 0 {
-		m = append(m, render.Entry{Key: "tenants", Value: tenants, Comment: "The platform tenant's bindings in the kagent namespace: the inputs tenants.*,\nread back so a reconcile keeps them. An empty list binds nobody."})
+		where := "in the kagent namespace"
+		if in.changeOver() {
+			where = "in public-agents (the change-over)"
+		}
+		m = append(m, render.Entry{Key: "tenants", Value: tenants, Comment: "The platform tenant's bindings " + where + ": the inputs tenants.*,\nread back so a reconcile keeps them. An empty list binds nobody."})
 	}
 	if t.Viewers != nil {
 		m = append(m, render.Entry{Key: "musterMcpServerViewers", Value: subjectList(t.Viewers), Comment: "muster's MCP-server viewers: the input musterMcpServerViewers, read back so\na reconcile keeps it. An empty list binds nobody."})

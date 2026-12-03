@@ -1,8 +1,10 @@
 # The organizations-apply installation, which follows stable releases only, with the change-over
-# to the platform public namespace on (platformPublicNamespace.changeOver): the configmap patch
-# carries platformPublicNamespace.changeOver: true beside agentPlatformOrganizations, and nothing
-# else changes against organizations-apply. The meta chart hands the value to the connectivity
-# release itself. Invented names, placeholder values.
+# to the platform public namespace on (platformPublicNamespace.changeOver) and its own platform
+# users (tenants.platform.users): the configmap patch carries platformPublicNamespace.changeOver:
+# true beside agentPlatformOrganizations, and the tenants' comment names public-agents. The model
+# probe and the model action read public-agents, where the installation's models live after the
+# change-over. The meta chart hands the value to the connectivity release itself. Invented names,
+# placeholder values.
 input:
   installation:
     name: garnet
@@ -27,5 +29,11 @@ input:
   organizations:
     enabled: true
     apiHostnames: [internal-api.garnet.example.io]
+  tenants:
+    platform:
+      users:
+        - apiGroup: rbac.authorization.k8s.io
+          kind: Group
+          name: example:employees
   platformPublicNamespace:
     changeOver: true

@@ -120,8 +120,9 @@ func (in *Input) probes() []render.Probe {
 // A model is the installation's own: a ModelConfig with its key Secret,
 // added in the portal or as an object under extras, the one step the
 // platform leaves to the person (CustomerActions), held up live by the
-// model-key action until some ModelConfig in kagent's namespace reads its
-// model key resolved (modelConfigCondition). Where the meta chart still takes
+// model-key action until some ModelConfig in the platform's shared place
+// (sharedNamespace: kagent's namespace, public-agents after the change-over)
+// reads its model key resolved (modelConfigCondition). Where the meta chart still takes
 // kagent's model provider (declaresModels), the patch wires it to the Secret
 // modelKeySecret, which the definition renders no file for and nobody
 // supplies at commit.
@@ -130,8 +131,12 @@ const (
 	modelKeySecretKey = "ANTHROPIC_API_KEY"    // #nosec G101 -- a Secret key name, not a value
 	modelKeyActionID  = "model-key"
 	modelKeyDimension = "live-model-configs"
-	modelKeyWhy       = "the model and its key are the installation's own: the definition renders no model key and none is supplied at commit; until a ModelConfig in " + kagentNamespace + " resolves its key the verify reads the runtime feature as waiting for the customer"
 )
+
+// modelKeyWhy is why the model step is the person's.
+func (in *Input) modelKeyWhy() string {
+	return "the model and its key are the installation's own: the definition renders no model key and none is supplied at commit; until a ModelConfig in " + in.sharedNamespace() + " resolves its key the verify reads the runtime feature as waiting for the customer"
+}
 
 // The ModelConfig resource each meta chart line's kagent serves: the 4 line's
 // chart renders its catalog at api.kagent.dev/v1alpha3, the 3 line's kagent
@@ -174,11 +179,11 @@ func (in *Input) modelConfigCondition() string {
 // installation's line serves, and the Secret the patch wires kagent to where
 // the meta chart still takes kagent's model provider.
 func (in *Input) modelKeyNote() string {
-	add := "Add a ModelConfig with its key Secret in namespace " + kagentNamespace + ", in the portal or as an object under extras/agent-platform"
+	add := "Add a ModelConfig with its key Secret in namespace " + in.sharedNamespace() + ", in the portal or as an object under extras/agent-platform"
 	if in.declaresModels() {
 		add = "Create Secret " + modelKeySecret + " in namespace " + kagentNamespace + " with key " + modelKeySecretKey + ", or add a ModelConfig in the portal"
 	}
-	return add + "; until then no ModelConfig (" + in.modelConfigResource() + ") in " + kagentNamespace + " is " + in.modelConfigCondition() + "=True."
+	return add + "; until then no ModelConfig (" + in.modelConfigResource() + ") in " + in.sharedNamespace() + " is " + in.modelConfigCondition() + "=True."
 }
 
 // kagent's own ModelConfig, which the kagent chart renders from the meta
@@ -265,17 +270,17 @@ func (in *Input) helmReleases() []string {
 	return names
 }
 
-// modelConfigProbe is some ModelConfig in kagent's namespace with its model
-// key condition True, in the group and by the condition the installation's
+// modelConfigProbe is some ModelConfig in the platform's shared place
+// (sharedNamespace) with its model key condition True, in the group and by the condition the installation's
 // line serves (modelConfigResource, modelConfigCondition): any ModelConfig
 // there, so an installation that brings its own models never waits on a
 // Secret the platform names. The note says whose move a False is, and the
 // model-key action (actions) names this dimension: until the person acts it
 // reads waiting for the customer, not drifted.
 func (in *Input) modelConfigProbe() render.Probe {
-	p := render.Probe{ID: modelKeyDimension, Feature: featureRuntime, Kind: render.AnyCondition, Namespace: kagentNamespace, Resource: in.modelConfigResource()}
+	p := render.Probe{ID: modelKeyDimension, Feature: featureRuntime, Kind: render.AnyCondition, Namespace: in.sharedNamespace(), Resource: in.modelConfigResource()}
 	p.Expect = render.Expectation{Condition: in.modelConfigCondition(), ConditionStatus: conditionTrue,
-		Note: "waiting for the customer's model: a ModelConfig in " + kagentNamespace + " with its key Secret in place"}
+		Note: "waiting for the customer's model: a ModelConfig in " + in.sharedNamespace() + " with its key Secret in place"}
 	return p
 }
 

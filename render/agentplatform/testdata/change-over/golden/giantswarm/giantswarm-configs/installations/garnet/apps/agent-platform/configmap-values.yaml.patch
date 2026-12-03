@@ -151,6 +151,14 @@ agentPlatformOrganizations:
     - internal-api.garnet.example.io
 platformPublicNamespace:
   changeOver: true
+# The platform tenant's bindings in public-agents (the change-over): the inputs tenants.*,
+# read back so a reconcile keeps them. An empty list binds nobody.
+tenants:
+  platform:
+    users:
+      - apiGroup: rbac.authorization.k8s.io
+        kind: Group
+        name: example:employees
 # The platform's governance: Giant Swarm's role floors (roleFloors), rendered
 # always, and the input governance.mode, read back so a reconcile keeps it.
 # Changed only through an Action a second person approves.

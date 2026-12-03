@@ -79,7 +79,7 @@ features:
       - {id: patch-top-level-keys, kind: configmap, catchAll: true, key: the patch's top-level keys (every key no other dimension names)}
       - {id: chart-line-on-record, kind: record, key: config.yaml.patch agentPlatform.kagentApiV2 (the meta chart line the record selects; an enable or a reconcile writes the policy's line)}
       - {id: extras-kustomization-resources, kind: extras, key: agent-platform/kustomization.yaml (resources and the chart line's patch)}
-      - {id: live-model-configs, kind: live, key: ModelConfigs in the kagent namespace}
+      - {id: live-model-configs, kind: live, key: "ModelConfigs in the kagent namespace, in public-agents after the change-over"}
       - {id: live-agent-models, kind: live, key: "Agents in every namespace that name kagent's default-model-config, each with the HelmRelease that renders it (the 4 line)"}
       - {id: live-kagent-provider-values, kind: live, key: "kagent HelmRelease .spec.values.providers (where the meta chart the installation resolves still takes kagent.providers)"}
       - {id: live-konfiguration-source, kind: live, key: "Konfiguration agent-platform-konfiguration on its GitRepository's revision: behind within its reconciliation interval reads rolling, longer drifted"}

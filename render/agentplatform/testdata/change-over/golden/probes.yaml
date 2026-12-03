@@ -157,12 +157,12 @@
 - id: live-model-configs
   feature: runtime
   kind: AnyCondition
-  namespace: kagent
+  namespace: public-agents
   resource: ModelConfig.api.kagent.dev
   expect:
     condition: ResolvedRefs
     conditionStatus: "True"
-    note: 'waiting for the customer''s model: a ModelConfig in kagent with its key Secret in place'
+    note: 'waiting for the customer''s model: a ModelConfig in public-agents with its key Secret in place'
 - id: live-dex-auth-per-client
   feature: identity
   kind: HTTP

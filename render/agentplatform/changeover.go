@@ -23,9 +23,24 @@ const inputChangeOver = "platformPublicNamespace.changeOver"
 // a hold takes the input as well.
 const changeOverChart = "4.191.0"
 
+// publicAgentsNamespace is the platform public namespace, the platform's
+// shared place after the change-over.
+const publicAgentsNamespace = "public-agents"
+
 // changeOver says whether the change-over is on; checkChangeOver has refused
 // it where the installation cannot take it.
 func (in *Input) changeOver() bool { return in.PlatformPublicNamespace.ChangeOver }
+
+// sharedNamespace is the platform's shared place, which the meta chart names
+// agent-platform.platformNamespace: the kagent namespace, public-agents after
+// the change-over. The installation's models live there; the kagent
+// components stay in the kagent namespace.
+func (in *Input) sharedNamespace() string {
+	if in.changeOver() {
+		return publicAgentsNamespace
+	}
+	return kagentNamespace
+}
 
 // changeOverValues appends the change-over to the configmap patch, only
 // while it is on: off, the chart's default stands. The meta chart hands the

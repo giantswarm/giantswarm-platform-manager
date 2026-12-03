@@ -275,8 +275,9 @@ func TestGoldensCoverBothLines(t *testing.T) {
 	}
 }
 
-// Every ModelConfig in kagent's namespace is read, in the group the
-// installation's line serves, and the model-key action and the plan's
+// Every ModelConfig in kagent's namespace (in public-agents after the
+// change-over, where the installation's models live) is read, in the group
+// the installation's line serves, and the model-key action and the plan's
 // customer action name it:
 // the 4 line's kagent renders its catalog at api.kagent.dev, the 3 line's at
 // kagent.dev. The 4 line's probe reads ResolvedRefs, which is False while the
@@ -299,12 +300,16 @@ func TestModelConfigProbeFollowsTheLine(t *testing.T) {
 		}
 		resource := want[in.Installation.ChartLine]
 		condition := wantCondition[in.Installation.ChartLine]
+		models := kagentNamespace
+		if in.PlatformPublicNamespace.ChangeOver {
+			models = publicAgentsNamespace
+		}
 		var probed []string
 		for _, p := range result.Probes {
 			if p.ID == modelKeyDimension {
 				probed = append(probed, p.Resource)
-				if p.Kind != render.AnyCondition || p.Name != "" || p.Namespace != kagentNamespace {
-					t.Errorf("%s: the %s probe is %s of %q in %s, want any ModelConfig in %s", shape, modelKeyDimension, p.Kind, p.Name, p.Namespace, kagentNamespace)
+				if p.Kind != render.AnyCondition || p.Name != "" || p.Namespace != models {
+					t.Errorf("%s: the %s probe is %s of %q in %s, want any ModelConfig in %s", shape, modelKeyDimension, p.Kind, p.Name, p.Namespace, models)
 				}
 				if p.Expect.Condition != condition || p.Expect.ConditionStatus != conditionTrue {
 					t.Errorf("%s (line %s): the %s probe reads %s=%s, want %s=True", shape, in.Installation.ChartLine, modelKeyDimension, p.Expect.Condition, p.Expect.ConditionStatus, condition)
@@ -322,7 +327,7 @@ func TestModelConfigProbeFollowsTheLine(t *testing.T) {
 			t.Errorf("%s (line %s): the %s probe reads %v, want %s", shape, in.Installation.ChartLine, modelKeyDimension, probed, resource)
 		}
 		i := slices.IndexFunc(result.Actions, func(a render.Action) bool { return a.ID == modelKeyActionID })
-		if i < 0 || !strings.Contains(result.Actions[i].Note, "("+resource+") in "+kagentNamespace+" is "+condition+"=True") {
+		if i < 0 || !strings.Contains(result.Actions[i].Note, "("+resource+") in "+models+" is "+condition+"=True") {
 			t.Errorf("%s (line %s): the actions %+v do not name %s", shape, in.Installation.ChartLine, result.Actions, resource)
 			continue
 		}

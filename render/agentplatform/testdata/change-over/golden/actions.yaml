@@ -1,7 +1,7 @@
 - id: model-key
   feature: runtime
   state: WaitingForCustomer
-  note: Add a ModelConfig with its key Secret in namespace kagent, in the portal or as an object under extras/agent-platform; until then no ModelConfig (ModelConfig.api.kagent.dev) in kagent is ResolvedRefs=True.
+  note: Add a ModelConfig with its key Secret in namespace public-agents, in the portal or as an object under extras/agent-platform; until then no ModelConfig (ModelConfig.api.kagent.dev) in public-agents is ResolvedRefs=True.
   dimension: live-model-configs
 - id: agent-models
   feature: runtime
