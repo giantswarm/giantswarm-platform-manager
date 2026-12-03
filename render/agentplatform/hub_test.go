@@ -336,7 +336,8 @@ func TestTargetFederatesTheServersItRuns(t *testing.T) {
 // A target the policy keeps to browsing (federation.browseOnly) keeps the
 // broker's exchange and its credentials, and the hub federates none of its
 // servers, registers no identity provider for it and tunnels its Dex and its
-// API server alone.
+// API server alone. The test's own policy names the target, whatever the
+// fleet's policy.yaml lists.
 func TestBrowseOnlyTargetIsBrowsedAlone(t *testing.T) {
 	input, _ := loadInput(t, shapeHubPrivateTarget)
 	target := input["installation"].(map[string]any)["federation"].(map[string]any)["targets"].([]any)[0].(map[string]any)
@@ -346,6 +347,11 @@ func TestBrowseOnlyTargetIsBrowsedAlone(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	pol, err := parsePolicy([]byte("flux: {sourceInterval: 1m}\nfederation: {browseOnly: [elver]}\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	pol.browseOnly(in.Installation.Federation.Targets)
 	if !in.Installation.Federation.Targets[0].BrowseOnly {
 		t.Fatal("elver is not browse-only")
 	}
