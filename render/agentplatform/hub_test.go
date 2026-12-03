@@ -1,6 +1,7 @@
 package agentplatform
 
 import (
+	"slices"
 	"strings"
 	"testing"
 
@@ -336,7 +337,10 @@ func TestTargetFederatesTheServersItRuns(t *testing.T) {
 // A target the policy keeps to browsing (federation.browseOnly) keeps the
 // broker's exchange and its credentials, and the hub federates none of its
 // servers, registers no identity provider for it and tunnels its Dex and its
-// API server alone.
+// API server alone. The test's own policy names the target, whatever the
+// fleet's policy.yaml lists; marmot, which it does not name, stays federated.
+// The test applies that policy after Parse, so while policy.yaml names no
+// browse-only target no test holds Parse applying the fleet's list.
 func TestBrowseOnlyTargetIsBrowsedAlone(t *testing.T) {
 	input, _ := loadInput(t, shapeHubPrivateTarget)
 	target := input["installation"].(map[string]any)["federation"].(map[string]any)["targets"].([]any)[0].(map[string]any)
@@ -346,6 +350,11 @@ func TestBrowseOnlyTargetIsBrowsedAlone(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	pol, err := parsePolicy([]byte("flux: {sourceInterval: 1m}\nfederation: {browseOnly: [elver]}\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	pol.browseOnly(in.Installation.Federation.Targets)
 	if !in.Installation.Federation.Targets[0].BrowseOnly {
 		t.Fatal("elver is not browse-only")
 	}
@@ -366,6 +375,10 @@ func TestBrowseOnlyTargetIsBrowsedAlone(t *testing.T) {
 	}
 	if strings.Join(apps, ",") != "dex,kubernetes" {
 		t.Errorf("elver's tunnelled apps: %v", apps)
+	}
+	const marmot = "marmot"
+	if in.Installation.Federation.Targets[1].BrowseOnly || lookup(in.identityProviders(), marmot) == nil || !slices.ContainsFunc(in.targetServers(), func(s MCPServer) bool { return s.Cluster == marmot }) {
+		t.Error("marmot, which the policy does not name, is browsed alone")
 	}
 }
 
@@ -523,11 +536,10 @@ func TestTargetRegistersTheConnectorTheHubNames(t *testing.T) {
 
 // BrowseOnly answers the policy's federation.browseOnly by installation: the
 // watch reads the hub's muster registering none of the target's servers as
-// by design for those alone.
-func TestBrowseOnlyNamesThePolicysTargets(t *testing.T) {
-	if !BrowseOnly("elver") {
-		t.Error("elver is not browse-only")
-	}
+// by design for those alone, so an installation the policy does not name is
+// not browse-only. TestBrowseOnlyTargetIsBrowsedAlone holds a named one
+// through the policy's own list.
+func TestBrowseOnlyIsFalseForUnnamedInstallations(t *testing.T) {
 	for _, name := range []string{"gazelle", "finch", ""} {
 		if BrowseOnly(name) {
 			t.Errorf("%q is browse-only", name)
