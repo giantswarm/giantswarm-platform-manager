@@ -99,7 +99,7 @@ func requireLog(t *testing.T, st *stack, parts ...string) {
 
 // platformOnRecord is rowan's agent-platform values with Giant Swarm's own
 // governance parts on record, as an earlier commit wrote them.
-const platformOnRecord = "muster: {}\ngovernance:\n  roleFloors:\n    platformManager: [approve_action, merge_action]\ngovernedServers:\n  giantswarm-platform-manager/giantswarm-platform-manager:\n    role: platformManager\n    safe: [get_info, list_installations, list_actions, get_action, verify_capability]\n"
+const platformOnRecord = "muster: {}\ngovernance:\n  roleFloors:\n    platformManager: [approve_action, merge_action]\ngovernedServers:\n  giantswarm-platform-manager:\n    role: platformManager\n    safe: [get_info, list_installations, list_actions, get_action, verify_capability]\n"
 
 // seedRecord writes rowan's reviewed-governance record as the governance
 // values carries, as a reviewed merge through the manager would.

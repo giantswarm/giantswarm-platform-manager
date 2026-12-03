@@ -162,7 +162,7 @@ governance:
 # governance.governedServers, read back so a reconcile keeps it. Changed only
 # through an Action a second person approves; null drops a source.
 governedServers:
-  giantswarm-platform-manager/giantswarm-platform-manager:
+  giantswarm-platform-manager:
     role: platformManager
     safe:
       - get_info

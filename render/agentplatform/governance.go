@@ -108,12 +108,17 @@ func (in *Input) governanceRenders() bool {
 
 // withoutPlatformServers drops from the chosen governedServers the
 // platform's own entries as the definition renders them: read back from the
-// record they are no choice, and the render writes them again. An entry for
-// a platform source that differs stays, and is refused (checkGovernedSource).
+// record they are no choice, and the render writes them again. An entry
+// naming the platform's server under another key (an earlier render's
+// namespace/name) is dropped the same way. An entry for a platform source
+// that differs stays, and is refused (checkGovernedSource).
 func (g *Governance) withoutPlatformServers() {
-	for source, ours := range definitions.Governance().Platform.GovernedServers {
-		if s, ok := g.GovernedServers[source]; ok && s != nil && s.Role == ours.Role && s.Safe != nil && slices.Equal(*s.Safe, ours.Safe) {
-			delete(g.GovernedServers, source)
+	for key, ours := range definitions.Governance().Platform.GovernedServers {
+		name := key[strings.LastIndex(key, "/")+1:]
+		for source, s := range g.GovernedServers {
+			if source[strings.LastIndex(source, "/")+1:] == name && s != nil && s.Role == ours.Role && s.Safe != nil && slices.Equal(*s.Safe, ours.Safe) {
+				delete(g.GovernedServers, source)
+			}
 		}
 	}
 }
@@ -245,15 +250,15 @@ func checkGovernedSource(source string, s *GovernedServer) string {
 			return fmt.Sprintf("is no source or muster server key (<name> or <namespace>/<name>): %s", errs[0])
 		}
 	}
-	if alias := chartSourceAlias(source); alias != "" {
-		return fmt.Sprintf("names the meta chart's source %s under a server key; override it as %s, whose role the chart fixes", alias, alias)
-	}
 	g := definitions.Governance()
 	for key := range g.Platform.GovernedServers {
 		// Any key naming the platform's server, in its namespace or another.
 		if source == key || source[strings.LastIndex(source, "/")+1:] == key[strings.LastIndex(key, "/")+1:] {
 			return "is Giant Swarm's own governed server (" + key + "), which the definition renders on every installation and no input changes"
 		}
+	}
+	if alias := chartSourceAlias(source); alias != "" {
+		return fmt.Sprintf("names the meta chart's source %s under a server key; override it as %s, whose role the chart fixes", alias, alias)
 	}
 	if s == nil {
 		return ""

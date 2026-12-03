@@ -23,8 +23,9 @@ const (
 	keySafe               = "safe"
 	sourcePlatformManager = "giantswarm-platform-manager"
 	// platformManagerKey is the Platform Manager's muster server key: its
-	// MCPServer in its own namespace, outside muster's.
-	platformManagerKey   = "giantswarm-platform-manager/giantswarm-platform-manager"
+	// MCPServer in muster's namespace on the hub, keyed by its bare name.
+	platformManagerKey   = "giantswarm-platform-manager"
+	rolePlatformManager  = "platformManager"
 	toolGetInfo          = "get_info"
 	toolGetSkill         = "get_skill"
 	toolApproveAction    = "approve_action"
@@ -121,7 +122,7 @@ func TestGovernanceRendersAndSurvivesAReconcile(t *testing.T) {
 	patch := renderedPatch(t, input, secrets)
 	for _, want := range []string{
 		"\ngovernance:\n  mode: governed\n  roleFloors:\n    platformManager:\n      - approve_action\n      - merge_action\n",
-		"\ngovernedServers:\n  agent-platform/pro:\n    role: infrastructure\n    safe: []\n  giantswarm-platform-manager/giantswarm-platform-manager:\n    role: platformManager\n    safe:\n      - get_info\n      - list_installations\n      - list_actions\n      - get_action\n      - verify_capability\n  mcp-kubernetes: null\n  skill-manager:\n    safe:\n      - get_skill\n      - list_skills\n",
+		"\ngovernedServers:\n  agent-platform/pro:\n    role: infrastructure\n    safe: []\n  giantswarm-platform-manager:\n    role: platformManager\n    safe:\n      - get_info\n      - list_installations\n      - list_actions\n      - get_action\n      - verify_capability\n  mcp-kubernetes: null\n  skill-manager:\n    safe:\n      - get_skill\n      - list_skills\n",
 		"Changed only through an Action a second person approves",
 	} {
 		if !strings.Contains(patch, want) {
@@ -170,9 +171,16 @@ func TestPlatformGovernanceIsNoInput(t *testing.T) {
 		t.Fatalf("the platform's server dropped: %v", err)
 	}
 	ours := []any{toolGetInfo, "list_installations", toolListActions, "get_action", "verify_capability"}
-	input, secrets = governanceInput(t, map[string]any{keyGovernedServers: map[string]any{platformManagerKey: map[string]any{keyRole: "platformManager", keySafe: ours}}})
+	input, secrets = governanceInput(t, map[string]any{keyGovernedServers: map[string]any{platformManagerKey: map[string]any{keyRole: rolePlatformManager, keySafe: ours}}})
 	if _, err := Render(input, secrets, render.ModeCommit); err != nil {
 		t.Fatalf("the platform's entry read back: %v", err)
+	}
+	// An earlier render keyed the platform's server namespace/name: read back,
+	// it is dropped and the entry rendered under the key of today.
+	input, secrets = governanceInput(t, map[string]any{keyGovernedServers: map[string]any{"giantswarm-platform-manager/giantswarm-platform-manager": map[string]any{keyRole: rolePlatformManager, keySafe: ours}}})
+	_, servers := governanceOf(t, renderedPatch(t, input, secrets))
+	if s := servers.(map[string]any); s[platformManagerKey] == nil || s["giantswarm-platform-manager/giantswarm-platform-manager"] != nil {
+		t.Fatalf("the earlier key is rendered again: %v", servers)
 	}
 }
 
@@ -211,7 +219,7 @@ func TestGovernanceRefusals(t *testing.T) {
 		names      string
 	}{
 		{"an unknown role", server("agent-manager", map[string]any{keyRole: "admin"}), nil, "/governance/governedServers/agent-manager/role"},
-		{"a typed role's floor on the safe list", server("agent-platform/pm", map[string]any{keyRole: "platformManager", keySafe: []any{toolListActions, toolApproveAction}}), nil, "safe entry 1, approve_action, is a floor of role platformManager"},
+		{"a typed role's floor on the safe list", server("agent-platform/pm", map[string]any{keyRole: rolePlatformManager, keySafe: []any{toolListActions, toolApproveAction}}), nil, "safe entry 1, approve_action, is a floor of role platformManager"},
 		{"the chart's role's floor on the safe list", server("agent-manager", map[string]any{keySafe: []any{toolSetAgentApproval}}), nil, "safe entry 0, set_agent_approval, is a floor of role agentManager"},
 		{"an empty safe entry", server(componentSkillManager, map[string]any{keySafe: []any{" "}}), nil, pathSkillSafe0},
 		// S9-02: a role override drops the floors muster applies by a
