@@ -143,7 +143,7 @@ federation:
   # private, and no hub federates their MCP servers, registers an identity provider at their Dex or
   # tunnels to their MCP servers or agentgateway. A hub's own tokens of the tunnels it no
   # longer renders leave teleport-fleet's values, and a tunnel with them once no token is left.
-  browseOnly: [elver]
+  browseOnly: []
 
 # The Agent Platform organizations' commit mode (the input organizations.commit.enabled): where an
 # installation's organizations live in git, the same on every installation. agent-manager opens its
