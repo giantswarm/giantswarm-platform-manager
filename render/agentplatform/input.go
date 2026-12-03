@@ -190,6 +190,11 @@ type Input struct {
 	// them in git (policy.yaml's organizations).
 	Organizations       Organizations
 	organizationsPolicy OrganizationsPolicy
+	// PlatformPublicNamespace is the person's choice of the change-over to
+	// the platform public namespace (platformPublicNamespace.changeOver),
+	// read back from the configmap patch on record so a reconcile keeps it
+	// (changeover.go).
+	PlatformPublicNamespace PlatformPublicNamespace
 	// CredentialAPI is the person's choice of credential-api
 	// (credentialApi.*), read back from the configmap patch on record so a
 	// reconcile keeps it (credentialapi.go).
@@ -746,10 +751,11 @@ type document struct {
 			SlashCommandComment    string       `json:"slashCommandComment"`
 		} `json:"slack"`
 	} `json:"klausGateway"`
-	Organizations          Organizations `json:"organizations"`
-	CredentialAPI          CredentialAPI `json:"credentialApi"`
-	MusterMcpServerViewers *[]Subject    `json:"musterMcpServerViewers"`
-	Tenants                struct {
+	Organizations           Organizations           `json:"organizations"`
+	PlatformPublicNamespace PlatformPublicNamespace `json:"platformPublicNamespace"`
+	CredentialAPI           CredentialAPI           `json:"credentialApi"`
+	MusterMcpServerViewers  *[]Subject              `json:"musterMcpServerViewers"`
+	Tenants                 struct {
 		Platform struct {
 			Users   *[]Subject `json:"users"`
 			Editors *[]Subject `json:"editors"`
@@ -920,7 +926,7 @@ type managerGitHubChoice struct {
 // the cluster does not serve PodCertificateRequest, the chat or skill
 // repositories on an installation whose organisation hosts no portal for
 // them, the chat without a model, or on Vertex without its Google project or
-// location, the Hive where the installation cannot serve it, the MCP backends' network policy or the LLM listener's rate limits on the 3 line, the rate limits or the session idle TTL where no kagent runs, the session idle TTL on the 3 line, the default agent turned off or its model override on the 3 line, where kagent and the agent-manager do not both run or with a chart hold below the release that ships it, the skill-manager's sources or GitHub App on the 3 line, where no agent-manager runs or with a chart hold below the release with the skill-manager, a source naming the platform's own skill repository, the agent-manager's skill repositories where it may take its skills from the skill-manager or beside the skill-manager's sources, the cluster-manager's commit mode where no cluster-manager runs, context bots where no chat gateway runs, the governance where it cannot be enforced as chosen: checkGovernance)
+// location, the Hive where the installation cannot serve it, the MCP backends' network policy or the LLM listener's rate limits on the 3 line, the rate limits or the session idle TTL where no kagent runs, the session idle TTL on the 3 line, the default agent turned off or its model override on the 3 line, where kagent and the agent-manager do not both run or with a chart hold below the release that ships it, the skill-manager's sources or GitHub App on the 3 line, where no agent-manager runs or with a chart hold below the release with the skill-manager, a source naming the platform's own skill repository, the agent-manager's skill repositories where it may take its skills from the skill-manager or beside the skill-manager's sources, the cluster-manager's commit mode where no cluster-manager runs, context bots where no chat gateway runs, the governance where it cannot be enforced as chosen: checkGovernance, the change-over to the platform public namespace off the 4 chart line or below the meta chart that carries it out: checkChangeOver)
 // is ErrInput too.
 func Parse(raw any) (*Input, error) {
 	schema, err := render.DefinitionSchema("agent-platform/schema.json")
@@ -975,6 +981,7 @@ func Parse(raw any) (*Input, error) {
 	}
 	pol.browseOnly(in.Installation.Federation.Targets)
 	in.Organizations, in.organizationsPolicy = d.Organizations, pol.Organizations
+	in.PlatformPublicNamespace = d.PlatformPublicNamespace
 	in.PlatformTenant = PlatformTenant{Users: d.Tenants.Platform.Users, Editors: d.Tenants.Platform.Editors, PlatformTeam: d.Tenants.PlatformTeam, Viewers: d.MusterMcpServerViewers}
 	in.Governance = d.Governance
 	in.Governance.withoutPlatformServers()
@@ -1191,6 +1198,9 @@ func (in *Input) checkRecord() error {
 		return err
 	}
 	if err := in.checkCredentialAPI(); err != nil {
+		return err
+	}
+	if err := in.checkChangeOver(); err != nil {
 		return err
 	}
 	if in.Installation.Private && in.klausGateway() && !holdAdmits(in.Versions.Components[componentMuster], "5.64.0") {
