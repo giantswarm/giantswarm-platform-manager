@@ -13,7 +13,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/giantswarm/gitops-commit/commit"
+	"github.com/giantswarm/gitops-commit/forge"
 	"github.com/mark3labs/mcp-go/client"
 
 	"github.com/giantswarm/giantswarm-platform-manager/internal/actions"
@@ -154,12 +154,12 @@ func TestApproveAsMemberThenMergeAsActor(t *testing.T) {
 	if isErr || !strings.Contains(d.Message, carol) || !strings.Contains(d.Message, tools.ToolMergeAction) || d.Action == nil {
 		t.Fatalf("carol's approve: %v %s", isErr, text)
 	}
-	want := []string{carol + " " + commit.OpApprove + " " + acmeMCs + "#1", carol + " " + commit.OpApprove + " " + acmeConfigs + "#2"}
+	want := []string{carol + " " + forge.OpApprove + " " + acmeMCs + "#1", carol + " " + forge.OpApprove + " " + acmeConfigs + "#2"}
 	if calls := st.calls(); !slices.Equal(calls, want) {
 		t.Fatalf("remote calls %v, want %v", calls, want)
 	}
 	for _, pr := range st.remote.PullRequests() {
-		if pr.Review != commit.ReviewApproved || len(pr.Approvals) != 1 || !strings.Contains(pr.Approvals[0], carol) || !strings.Contains(pr.Approvals[0], name) {
+		if pr.Review != forge.ReviewApproved || len(pr.Approvals) != 1 || !strings.Contains(pr.Approvals[0], carol) || !strings.Contains(pr.Approvals[0], name) {
 			t.Fatalf("remote review of %s#%d: %+v", pr.Repository, pr.Number, pr)
 		}
 	}
@@ -173,18 +173,18 @@ func TestApproveAsMemberThenMergeAsActor(t *testing.T) {
 
 	// The checks: green on the first, pending on the second, then green.
 	remotePRs := st.remote.PullRequests()
-	st.remote.SetChecks(remotePRs[0].PullRequest, commit.ChecksSuccess)
-	st.remote.SetChecks(remotePRs[1].PullRequest, commit.ChecksPending)
+	st.remote.SetChecks(remotePRs[0].PullRequest, forge.ChecksSuccess)
+	st.remote.SetChecks(remotePRs[1].PullRequest, forge.ChecksPending)
 	m, text, isErr := mergeCall(t, aliceC, name)
 	if isErr || len(m.Merged) != 1 || m.Merged[0].Repository != acmeMCs || !strings.Contains(m.Waiting, acmeConfigs+"#2") || m.Action.Status.State != actions.StatePendingApproval {
 		t.Fatalf("merge with a pending check: %v %s", isErr, text)
 	}
-	st.remote.SetChecks(remotePRs[1].PullRequest, commit.ChecksSuccess)
+	st.remote.SetChecks(remotePRs[1].PullRequest, forge.ChecksSuccess)
 	m, text, isErr = mergeCall(t, aliceC, name)
 	if isErr || len(m.Merged) != 1 || m.Merged[0].Repository != acmeConfigs || m.Waiting != "" || m.Action.Status.State != actions.StateRollingOut || m.Action.Status.Rollout == nil || m.Action.Status.Rollout.StartedAt == nil {
 		t.Fatalf("merge once green: %v %s", isErr, text)
 	}
-	if calls := st.calls(); len(calls) != 4 || !strings.HasPrefix(calls[2], alice+" "+commit.OpMerge+" "+acmeMCs) || !strings.HasPrefix(calls[3], alice+" "+commit.OpMerge+" "+acmeConfigs) {
+	if calls := st.calls(); len(calls) != 4 || !strings.HasPrefix(calls[2], alice+" "+forge.OpMerge+" "+acmeMCs) || !strings.HasPrefix(calls[3], alice+" "+forge.OpMerge+" "+acmeConfigs) {
 		t.Fatalf("remote calls %v", calls)
 	}
 	for _, pr := range st.remote.PullRequests() {
@@ -227,7 +227,7 @@ func TestDenyClosesThePullRequestsWithTheReason(t *testing.T) {
 	if isErr || !strings.Contains(d.Message, "wrong base domain") || d.Action.Status.State != actions.StateDenied {
 		t.Fatalf("deny: %v %s", isErr, text)
 	}
-	want := []string{alice + " " + commit.OpClose + " " + acmeMCs + "#1", alice + " " + commit.OpClose + " " + acmeConfigs + "#2"}
+	want := []string{alice + " " + forge.OpClose + " " + acmeMCs + "#1", alice + " " + forge.OpClose + " " + acmeConfigs + "#2"}
 	if calls := st.calls(); !slices.Equal(calls, want) {
 		t.Fatalf("remote calls %v, want %v", calls, want)
 	}

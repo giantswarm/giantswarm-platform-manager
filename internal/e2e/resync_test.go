@@ -13,7 +13,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/giantswarm/gitops-commit/commit"
+	"github.com/giantswarm/gitops-commit/forge"
 
 	"github.com/giantswarm/giantswarm-platform-manager/internal/actions"
 	"github.com/giantswarm/giantswarm-platform-manager/internal/installations"
@@ -136,7 +136,7 @@ func TestPullRequestClosedUnmergedFailsTheAction(t *testing.T) {
 	if isErr || d.Action.Status.State != actions.StateFailed || d.Action.Status.PullRequests[0].State != actions.PullRequestClosed || !strings.Contains(d.Action.Status.Result.Message, "denied by "+alice) {
 		t.Fatalf("deny: %v %s", isErr, text)
 	}
-	if calls := st.calls(); len(calls) != 1 || calls[0] != alice+" "+commit.OpClose+" "+acmeMCs+"#1" {
+	if calls := st.calls(); len(calls) != 1 || calls[0] != alice+" "+forge.OpClose+" "+acmeMCs+"#1" {
 		t.Fatalf("remote calls: %v", calls)
 	}
 	if _, text, isErr := watchCall(t, adminLive(t, st), name); !isErr || !strings.Contains(text, actions.StateFailed) {
