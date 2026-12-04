@@ -87,13 +87,10 @@
     conditionStatus: "True"
 - id: live-platform-workloads
   feature: runtime
-  kind: Condition
+  kind: PodsRunning
   namespace: agent-platform
-  resource: Deployment
-  name: muster-valkey
-  expect:
-    condition: Available
-    conditionStatus: "True"
+  resource: Pod
+  name: app.kubernetes.io/name=valkey,app.kubernetes.io/instance=valkey
 - id: live-platform-workloads
   feature: runtime
   kind: Condition

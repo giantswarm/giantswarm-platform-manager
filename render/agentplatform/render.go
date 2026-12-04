@@ -717,13 +717,20 @@ func (in *Input) musterRevision() bool { return in.Installation.ChartLine != lin
 // pods run under in the platform's namespace, the chart values its
 // HelmRelease reads the credentials revision into, and whether it runs on the
 // installation. A rotation restarts every consumer that runs, and the runtime
-// feature reads each one's Deployment Available.
+// feature reads each one's Deployment Available, or, for a consumer with pods,
+// that every pod the label selector matches runs.
 type musterConsumer struct {
 	component  string
 	deployment string
+	pods       string
 	revision   []string
 	runs       func(*Input) bool
 }
+
+// valkeyPods selects the platform Valkey's pods by the labels its chart gives
+// them, which stay when the meta chart renames its Deployment from
+// muster-valkey to valkey (giantswarm/giantswarm#39636).
+const valkeyPods = "app.kubernetes.io/name=valkey,app.kubernetes.io/instance=valkey"
 
 // musterConsumers are the workloads that read muster's credentials: muster
 // (the OAuth Secret and the Valkey password), its Valkey (the password its
@@ -739,7 +746,7 @@ type musterConsumer struct {
 // revision changes its pod template.
 var musterConsumers = []musterConsumer{
 	{component: componentMuster, deployment: componentMuster, revision: musterChecksumValues, runs: always},
-	{component: componentValkey, deployment: "muster-valkey", revision: []string{valkeyChecksumValue}, runs: always},
+	{component: componentValkey, deployment: "muster-valkey", pods: valkeyPods, revision: []string{valkeyChecksumValue}, runs: always},
 	{component: componentKlausGateway, deployment: componentKlausGateway, revision: []string{podRevisionAnnotation}, runs: (*Input).klausGateway},
 	{component: componentAgentManager, deployment: componentAgentManager, revision: []string{podRevisionAnnotation}, runs: (*Input).agentManager},
 	{component: componentClusterManager, deployment: componentClusterManager, revision: []string{podRevisionAnnotation}, runs: (*Input).clusterManager},
