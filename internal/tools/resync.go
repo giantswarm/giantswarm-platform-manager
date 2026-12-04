@@ -15,6 +15,7 @@ import (
 	"github.com/giantswarm/giantswarm-platform-manager/internal/identity"
 	"github.com/giantswarm/giantswarm-platform-manager/internal/installations"
 	"github.com/giantswarm/giantswarm-platform-manager/internal/plan"
+	"github.com/giantswarm/giantswarm-platform-manager/internal/verify"
 	"github.com/giantswarm/giantswarm-platform-manager/render"
 )
 
@@ -273,12 +274,17 @@ const resyncTool = "the resync of the action's record"
 // as the person whose identity the call forwards (releaseHistories): the
 // manager learns of such a merge at this read, and Flux drops the release
 // that ran at it from the history once a later release succeeds after the
-// next one, which may be before the first watch. A read that is not possible
-// or fails records nothing and moves nothing: the first watch reads the
-// history again.
+// next one, which may be before the first watch. The read is held to one
+// read's bound (verify.ReadTimeout), the session's opening included: the
+// resync runs inside every read of the record, the portal's page among them,
+// and its write must not wait on an installation that does not answer. A
+// read that is not possible, fails or passes the bound records nothing and
+// moves nothing: the first watch reads the history again.
 func (t *Tools) recordOutsideBaselines(ctx context.Context, a *actions.Action, status *actions.Status, i int) {
 	st := &status.Rollout.Installations[i]
-	read, _, err := t.releaseHistories(ctx, a, st.Name, resyncTool)
+	readContext, cancel := context.WithTimeout(ctx, verify.ReadTimeout)
+	defer cancel()
+	read, _, err := t.releaseHistories(readContext, a, st.Name, resyncTool)
 	if err != nil {
 		t.d.Log.Info("action_resync_baseline_skipped", identity.LogAttr(ctx), "action", a.Name, "installation", st.Name, "error", err)
 		return

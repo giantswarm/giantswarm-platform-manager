@@ -1685,17 +1685,17 @@ func TestMergeRecordsNothingForAnUnreadHelmRelease(t *testing.T) {
 }
 
 // mergedOutsideAsAdmin commits the enablement of rowan as alice; then fills
-// the installation as the inputs on record render it, before any merge, lets
-// prepare change it, has dave merge every pull request outside the manager,
-// and has the live admin read the action first: the resync that starts the
-// stage reads the release histories as the person whose identity the call
-// forwards.
-func mergedOutsideAsAdmin(t *testing.T, st *stack, prepare func()) (actions.Action, *client.Client) {
+// the installation as the inputs on record render it, before any merge, has
+// dave merge every pull request outside the manager, lets afterMerge change
+// the installation, and has the live admin read the action first: the
+// resync that starts the stage reads the release histories as the person
+// whose identity the call forwards.
+func mergedOutsideAsAdmin(t *testing.T, st *stack, afterMerge func()) (actions.Action, *client.Client) {
 	t.Helper()
 	out, _ := commitRowan(t, st)
 	populateBeforeFlux(t, st.inst, *out.Action, rowan)
-	prepare()
 	mergeAllOutside(t, st)
+	afterMerge()
 	admin := adminLive(t, st)
 	a := getAction(t, admin, out.Action.Name)
 	if a.Status.State != actions.StateRollingOut || stageOf(&a, rowan).State != actions.StateRollingOut {
@@ -1705,13 +1705,17 @@ func mergedOutsideAsAdmin(t *testing.T, st *stack, prepare func()) (actions.Acti
 }
 
 // A stage merged outside the manager has the release that ran at the merge
-// recorded by the resync that starts it (giantswarm-platform-manager#1107):
-// two releases after the resync, before any watch — a chart-only upgrade,
-// then the merged values — leave Flux's history without it, and the record
-// still proves the merge.
+// recorded by the resync that starts it (giantswarm-platform-manager#1107),
+// also when Flux ran a release between the merge and the resync: the history
+// still keeps the release from before the merge, v10, and that one is the
+// baseline, not v11 that runs. Two releases after the resync, before any
+// watch — a chart-only upgrade, then the merged values — leave Flux's history
+// without v10, and the record still proves the merge.
 func TestResyncRecordsTheReleaseThatRanAtAnOutsideMerge(t *testing.T) {
 	st := newStack(t)
-	a, admin := mergedOutsideAsAdmin(t, st, func() {})
+	a, admin := mergedOutsideAsAdmin(t, st, func() {
+		st.inst.release(fluxNamespace, platformRelease, valuesBefore)
+	})
 	bases := stageOf(&a, rowan).Baselines
 	if len(bases) != len(a.StagePullRequests(rowan)) {
 		t.Fatalf("one baseline per merged pull request: %+v", bases)
