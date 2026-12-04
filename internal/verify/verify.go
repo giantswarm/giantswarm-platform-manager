@@ -117,9 +117,16 @@ type Difference struct {
 	Current     string `json:"current,omitempty"`
 	Line        int    `json:"line,omitempty"`
 	CurrentLine int    `json:"currentLine,omitempty"`
+	// Committed is, on the live path, the value an action's commit left at a
+	// leaf the render no longer carries: what the live value is held against
+	// there (unrendered).
+	Committed string `json:"committed,omitempty"`
 	// absent says the record has no leaf at the path (the file is created,
 	// or the leaf is new): what a migration adds.
 	absent bool
+	// outOfDate says the live value is what the action's commit left, the
+	// render having changed since (committedAs).
+	outOfDate bool
 	// dropped says the record holds the leaf encrypted and the render has
 	// none: the commit drops a value the manager cannot carry over.
 	dropped bool

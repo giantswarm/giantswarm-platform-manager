@@ -172,7 +172,7 @@ func (t *Tools) verifyLive(ctx context.Context, args map[string]any) (any, error
 		// that the render no longer carries reads out of date, not drift.
 		// Without the read the render alone is the measure.
 		if record != nil && !actions.Settled(record.Status.State) {
-			if err := t.readCommitted(ctx, ToolVerifyInstallation, &opts, record, record.Status, name); err != nil {
+			if err := t.readCommitted(ctx, ToolVerifyInstallation, &opts, record, record.Status, name, given == nil); err != nil {
 				t.d.Log.Info("live_verify_committed_skipped", identity.LogAttr(ctx), "action", record.Name, "installation", name, "error", err)
 			}
 		}

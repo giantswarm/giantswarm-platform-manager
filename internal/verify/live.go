@@ -11,6 +11,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"maps"
 	"net/http"
 	"slices"
 	"sort"
@@ -367,13 +368,18 @@ type LiveOptions struct {
 	// objects against render and kept entries.
 	Kept []plan.Kept
 	// Committed are the leaves of the values file an action's merge left on
-	// record (ValuesLeaves), CommittedBy that action: a live value off the
-	// render that is what the commit left at its leaf (WrittenAs), at a leaf
-	// no input drives, is the render's change since the commit, not drift —
-	// planned, out of date (outOfDate). nil where no commit was read: the
-	// render alone is the measure.
+	// record (ValuesLeaves), CommittedBy that action, and OwnInputs whether
+	// Inputs are that action's own on record. A live value off the render
+	// that is what the commit left at its leaf (committedAs) is the render's
+	// change since the commit, not drift: planned, out of date (outOfDate) —
+	// at a leaf an input drives only with the action's own inputs, since one
+	// handed over differs by input. Once a check reads a difference so, the
+	// leaves the commit left that the render no longer carries are held
+	// against the live values as well (unrendered). nil where no commit was
+	// read: the render alone is the measure.
 	Committed   map[string]string
 	CommittedBy string
+	OwnInputs   bool
 	// Cluster reads the installation as the person; nil when there are no
 	// inputs on record (nothing is read then).
 	Cluster Cluster
@@ -536,6 +542,10 @@ type liveRender struct {
 	// renders none. driven names the input behind each of its leaves.
 	values map[string]string
 	driven map[string]string
+	// committed are LiveOptions.Committed with the kept entries laid over
+	// as values is (withKept): the leaves the live values are held against
+	// where the commit, not the render, is the measure. nil without them.
+	committed map[string]string
 	// dexClients are the clients the rendered dex patch declares: what the
 	// anonymous per-client probes run for.
 	dexClients []plan.DexClient
@@ -572,6 +582,10 @@ func renderLive(opts LiveOptions) (*liveRender, error) {
 	}
 	withKept(flat[valuesKey], opts.Kept, ValuesSuffix(opts.Definition.Name))
 	lv := &liveRender{probes: res.Probes, actions: res.Actions, values: flat[valuesKey]}
+	if opts.Committed != nil {
+		lv.committed = maps.Clone(opts.Committed)
+		withKept(lv.committed, opts.Kept, ValuesSuffix(opts.Definition.Name))
+	}
 	for _, files := range res.Files {
 		for path, f := range files {
 			if strings.HasSuffix(path, dexPatchSuffix) {
@@ -1525,6 +1539,7 @@ func (x *executor) drift(ctx context.Context, c *Check, p render.Probe) ([]Diffe
 			return nil, err
 		}
 		diffs = x.differences(object, "", x.lv.values, live)
+		diffs = append(diffs, x.unrendered(object, "", live, diffs)...)
 	}
 	var absent []string
 	for _, cmp := range p.Expect.Compare {
@@ -1554,14 +1569,16 @@ func (x *executor) drift(ctx context.Context, c *Check, p render.Probe) ([]Diffe
 				flatLive = map[string]string{"": digest}
 			}
 		}
-		diffs = append(diffs, x.differences(object, cmp.Rendered, rendered, flatLive)...)
+		found := x.differences(object, cmp.Rendered, rendered, flatLive)
 		if cmp.Exact {
 			for path, value := range flatLive {
 				if _, present := rendered[path]; !present {
-					diffs = append(diffs, x.difference(object, join(cmp.Rendered, path), "", value, false))
+					found = append(found, x.difference(object, join(cmp.Rendered, path), "", value, false))
 				}
 			}
 		}
+		diffs = append(diffs, found...)
+		diffs = append(diffs, x.unrendered(object, cmp.Rendered, flatLive, found)...)
 	}
 	switch {
 	case len(absent) == len(p.Expect.Compare) && len(absent) > 0:
@@ -1597,27 +1614,58 @@ func (x *executor) differences(object, prefix string, rendered, live map[string]
 // difference is one place of the live object off the render at path: the
 // input that drives the leaf, and the planned change it is — for a leaf the
 // live object lacks (absent) under a key the capability's migrations name,
-// as it is on the record; for one no input drives whose live value is what
-// the action's commit left there (committedAs), out of date.
+// as it is on the record; for one whose live value is what the action's
+// commit left there (committedAs), out of date, where no input drives it or
+// the inputs are the action's own (LiveOptions.OwnInputs).
 func (x *executor) difference(object, path, rendered, current string, absent bool) Difference {
 	d := Difference{Object: object, Path: path, Rendered: rendered, Current: current, Input: x.lv.driven[valuesKey+"#"+path], absent: absent}
 	d.Planned = x.lv.plannedChange(&d)
-	if d.Planned == "" && d.Input == "" && x.committedAs(d) {
-		d.Planned = outOfDate(x.opts.CommittedBy)
+	if d.Planned == "" && (d.Input == "" || x.opts.OwnInputs) && x.committedAs(d) {
+		d.Planned, d.outOfDate = outOfDate(x.opts.CommittedBy), true
 	}
 	return d
 }
 
 // committedAs says whether the live value of difference d is what the
-// action's commit left at its leaf (LiveOptions.Committed): the same value
-// (WrittenAs), or, for a leaf the live object lacks, nothing at it or
-// beneath it. False where no commit was read.
+// action's commit left at its leaf (liveRender.committed): for a leaf the
+// live object lacks, nothing at it or beneath it; else the same value
+// (WrittenAs). False where no commit was read.
 func (x *executor) committedAs(d Difference) bool {
-	committed := x.opts.Committed
-	if committed == nil || d.absent && under(committed, d.Path) {
+	committed := x.lv.committed
+	switch {
+	case committed == nil:
 		return false
+	case d.absent:
+		_, wrote := committed[d.Path]
+		return !wrote && !under(committed, d.Path)
 	}
 	return WrittenAs(x.opts.Definition.Name, committed, d)
+}
+
+// unrendered are the leaves the action's commit left under prefix that the
+// render no longer carries — the old leaf of a key the render renamed, one
+// it dropped — where live (the live leaves under prefix, by their path below
+// it) does not hold them as the commit left them: drift, the commit being
+// the measure. Asked only once one of found reads out of date: the render
+// alone is the measure otherwise.
+func (x *executor) unrendered(object, prefix string, live map[string]string, found []Difference) []Difference {
+	if !slices.ContainsFunc(found, func(d Difference) bool { return d.outOfDate }) {
+		return nil
+	}
+	committed, rendered := x.lv.committed, x.lv.values
+	if prefix != "" {
+		committed, rendered = subtree(committed, prefix), subtree(rendered, prefix)
+	}
+	var out []Difference
+	for p, want := range committed {
+		if _, ok := rendered[p]; ok {
+			continue
+		}
+		if got, ok := live[p]; !ok || got != want {
+			out = append(out, Difference{Object: object, Path: join(prefix, p), Committed: want, Current: got, absent: !ok})
+		}
+	}
+	return out
 }
 
 // outOfDate is the reason of a live value that is what action's commit left

@@ -22,9 +22,10 @@ import (
 // readCommitted gives opts the values file stage installation of a's merges
 // left on record (committedValues), read as the person on the call with
 // their GitHub token: the live drift checks read a value the commit wrote,
-// where the render differs, as out of date. Nothing is given where the stage
-// has no merge on record or none holds the file.
-func (t *Tools) readCommitted(ctx context.Context, tool string, opts *verify.LiveOptions, a *actions.Action, status actions.Status, installation string) error {
+// where the render differs, as out of date. own says opts renders a's own
+// inputs on record, so a leaf an input drives reads so too. Nothing is given
+// where the stage has no merge on record or none holds the file.
+func (t *Tools) readCommitted(ctx context.Context, tool string, opts *verify.LiveOptions, a *actions.Action, status actions.Status, installation string, own bool) error {
 	c, err := t.gitHubAs(ctx, tool)
 	if err != nil {
 		return err
@@ -33,7 +34,7 @@ func (t *Tools) readCommitted(ctx context.Context, tool string, opts *verify.Liv
 	if err != nil || content == "" {
 		return err
 	}
-	opts.Committed, opts.CommittedBy = verify.ValuesLeaves(content), a.Name
+	opts.Committed, opts.CommittedBy, opts.OwnInputs = verify.ValuesLeaves(content), a.Name, own
 	return nil
 }
 
