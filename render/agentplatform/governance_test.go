@@ -200,6 +200,36 @@ func TestPlatformGovernanceWaitsForItsRelease(t *testing.T) {
 	}
 }
 
+// Under a muster hold before the release that reads the governance, the
+// meta chart renders no governance and fails the render of
+// governance.roleFloors, so the role floors are not written there; the
+// governed servers, which it does not read there, still are, so a choice on
+// record stays. At that release the floors are written again.
+func TestPlatformRoleFloorsWaitForMustersRelease(t *testing.T) {
+	withGovernanceReleases(t)
+	for _, c := range []struct {
+		hold   string
+		floors bool
+	}{
+		{"5.69.0", false},
+		{">=5.66.0 <6.0.0", false},
+		{testGovernanceMuster, true},
+	} {
+		t.Run(c.hold, func(t *testing.T) {
+			input, secrets := governanceInput(t, map[string]any{keyGovernedServers: map[string]any{componentSkillManager: map[string]any{keySafe: []any{toolGetSkill}}}})
+			input[keyVersions] = map[string]any{keyComponents: map[string]any{componentMuster: c.hold}}
+			governance, servers := governanceOf(t, renderedPatch(t, input, secrets))
+			g, _ := governance.(map[string]any)
+			if floors := g["roleFloors"] != nil; floors != c.floors {
+				t.Fatalf("governance.roleFloors written %t, want %t: %v", floors, c.floors, governance)
+			}
+			if s, _ := servers.(map[string]any); s[platformManagerKey] == nil || s[componentSkillManager] == nil {
+				t.Fatalf("governedServers %v, want the platform's server and the override", servers)
+			}
+		})
+	}
+}
+
 // What the meta chart or muster would refuse is refused first, naming the
 // input and the source: an unknown role (muster does not start), a floor of
 // the source's role on its safe list (muster does not start), whether the

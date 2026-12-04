@@ -29,7 +29,9 @@ installation as fixed platform parts, not inputs (`definitions/agent-platform/go
 
 The floors and the governed server are written where the meta chart takes governance (`GovernanceChart`, its
 first release candidate `GovernanceChartCandidate` where the installation follows release candidates, 4 line,
-no chart hold below it); the connector admins on every 4-line installation, with the same groups as workflow
+no chart hold below it), the floors only where no `versions.components.muster` hold is below `GovernanceMuster`
+(below it the meta chart renders no governance and fails the render of `roleFloors`; the governed servers stay
+written, unread there); the connector admins on every 4-line installation, with the same groups as workflow
 editors (`muster.rbac.workflowEditor.subjects`). A `governance.governedServers` input naming this manager's server
 is refused; an installation's own server key may take the role `platformManager`, which only adds floors. Removing
 `roleFloors` or the manager's entry out of band is a loosening change; recording them the first time is a

@@ -139,7 +139,11 @@ func (g *Governance) withoutPlatformServers() {
 // the platform's role floors (governance.roleFloors, Giant Swarm's own,
 // decision #92) and the chosen mode (governance.mode, written only as
 // governed), and governedServers with the platform's own servers and the
-// chosen overrides by source, a dropped one as null.
+// chosen overrides by source, a dropped one as null. Under a muster hold
+// before GovernanceMuster the meta chart renders no governance and fails the
+// render of roleFloors, so the floors are left out there (governed is
+// refused there, checkGovernance); it does not read governedServers there,
+// so they are written and a choice on record stays.
 func (in *Input) governanceValues(m render.Map) render.Map {
 	if !in.governanceRenders() {
 		return m
@@ -150,12 +154,16 @@ func (in *Input) governanceValues(m render.Map) render.Map {
 	if g.Mode == GovernanceGoverned {
 		governance = append(governance, e("mode", GovernanceGoverned))
 	}
-	floors := render.Map{}
-	for _, role := range slices.Sorted(maps.Keys(data.Platform.RoleFloors)) {
-		floors = append(floors, e(role, slices.Clone(data.Platform.RoleFloors[role])))
+	if !MusterHoldBelowGovernance(in.Versions.Components[componentMuster]) {
+		floors := render.Map{}
+		for _, role := range slices.Sorted(maps.Keys(data.Platform.RoleFloors)) {
+			floors = append(floors, e(role, slices.Clone(data.Platform.RoleFloors[role])))
+		}
+		governance = append(governance, e("roleFloors", floors))
 	}
-	governance = append(governance, e("roleFloors", floors))
-	m = append(m, render.Entry{Key: "governance", Value: governance, Comment: "The platform's governance: Giant Swarm's role floors (roleFloors), rendered\nalways, and the input governance.mode, read back so a reconcile keeps it.\nChanged only through an Action a second person approves."})
+	if len(governance) > 0 {
+		m = append(m, render.Entry{Key: "governance", Value: governance, Comment: "The platform's governance: Giant Swarm's role floors (roleFloors), rendered\nalways, and the input governance.mode, read back so a reconcile keeps it.\nChanged only through an Action a second person approves."})
+	}
 	servers := render.Map{}
 	sources := slices.Collect(maps.Keys(g.GovernedServers))
 	for source := range data.Platform.GovernedServers {
