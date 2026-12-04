@@ -137,7 +137,10 @@ func (in *Input) portalOrganizations() bool {
 // portal's pages where no portal carries a section for the installation.
 // The API hostnames and commit mode render with the switch only: with it
 // off they are not written, so a person who turns the switch off types
-// that alone, and the next reconcile reads back none of them.
+// that alone, and the next reconcile reads back none of them. The
+// change-over to the platform public namespace is the exception: it needs
+// the switch (checkChangeOver), so with the change-over on record the person
+// turns both off.
 func (in *Input) checkOrganizations() error {
 	o := in.Organizations
 	if o.Enabled && in.Installation.ChartLine != lineFour {
