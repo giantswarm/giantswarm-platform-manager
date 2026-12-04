@@ -55,6 +55,25 @@ func TestOAuthSecretCarriesNoValkeyPassword(t *testing.T) {
 	}
 }
 
+// Each server's own Valkey ACL user reads its password from the valkey-auth
+// key named after the server: a value of its own, apart from the default
+// user's, that rolls with the server's credentials revision.
+func TestValkeyAuthSecretHoldsServerUserPassword(t *testing.T) {
+	const inst = "x"
+	for _, s := range Servers {
+		var result render.Result
+		s.Extras(&result, "repo", "extras/"+s.Name, Options{Installation: inst})
+		valkey := result.Files["repo"]["extras/"+s.Name+"/valkey-credentials.enc.yaml"]
+		password := inst + "-" + s.Name + "-valkey-user-password"
+		if !strings.Contains(string(valkey.Content), "\n  "+s.Name+": "+render.Placeholder(password)+"\n") {
+			t.Errorf("%s: the valkey-auth Secret has no key %s holding %s:\n%s", s.Name, s.Name, password, valkey.Content)
+		}
+		if got := result.Revisions[password]; got != inst+"-"+s.Name+"-credentials-revision" {
+			t.Errorf("%s: %s rolls with revision %q", s.Name, password, got)
+		}
+	}
+}
+
 // The revision reaches each server's pod template through the chart values
 // its chart takes: the OAuth Secret's mark, and the valkey-auth Secret's
 // where the chart has one. mcp-prometheus's chart has none, so a rotation
