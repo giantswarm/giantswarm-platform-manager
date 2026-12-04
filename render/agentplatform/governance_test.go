@@ -36,14 +36,15 @@ const (
 	pathSkillSafe0       = "/governance/governedServers/skill-manager/safe/0"
 )
 
-// withGovernanceReleases takes the governance releases as cut for the test.
+// withGovernanceReleases takes the governance releases as cut for the test,
+// the meta chart's release the floor of every installation (no candidate).
 // The tests that call it are not parallel: they run before every parallel
 // test of the package and restore the unset floors.
 func withGovernanceReleases(t *testing.T) {
 	t.Helper()
-	chart, muster := GovernanceChart, GovernanceMuster
-	GovernanceChart, GovernanceMuster = testGovernanceChart, testGovernanceMuster
-	t.Cleanup(func() { GovernanceChart, GovernanceMuster = chart, muster })
+	chart, candidate, muster := GovernanceChart, GovernanceChartCandidate, GovernanceMuster
+	GovernanceChart, GovernanceChartCandidate, GovernanceMuster = testGovernanceChart, "", testGovernanceMuster
+	t.Cleanup(func() { GovernanceChart, GovernanceChartCandidate, GovernanceMuster = chart, candidate, muster })
 }
 
 // governanceInput is the retired platform tenant's input with governance.
@@ -74,9 +75,9 @@ func governanceOf(t *testing.T, patch string) (any, any) {
 // released.
 func withoutGovernanceRelease(t *testing.T) {
 	t.Helper()
-	chart, muster := GovernanceChart, GovernanceMuster
-	GovernanceChart, GovernanceMuster = "", ""
-	t.Cleanup(func() { GovernanceChart, GovernanceMuster = chart, muster })
+	chart, candidate, muster := GovernanceChart, GovernanceChartCandidate, GovernanceMuster
+	GovernanceChart, GovernanceChartCandidate, GovernanceMuster = "", "", ""
+	t.Cleanup(func() { GovernanceChart, GovernanceChartCandidate, GovernanceMuster = chart, candidate, muster })
 }
 
 func TestGovernanceIsRefusedUntilItsReleaseExists(t *testing.T) {

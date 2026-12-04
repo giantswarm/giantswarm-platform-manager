@@ -27,7 +27,8 @@ installation as fixed platform parts, not inputs (`definitions/agent-platform/go
 | Platform Manager as governed server | `governedServers.giantswarm-platform-manager: {role: platformManager, safe: [...]}` | on `governed` every tool but the safe list asks agents |
 | Connector admins | `muster.rbac.mcpServerEditor.subjects`: groups `giantswarm-ad:giantswarm-admins`, `giantswarm-github:giantswarm:giantswarm-admins` | whoever holds muster's `mcpserver-editor` Role edits every connector and its tool approval; the meta chart appends `tenants.platformTeam` |
 
-The floors and the governed server are written where the meta chart takes governance (`GovernanceChart`, 4 line,
+The floors and the governed server are written where the meta chart takes governance (`GovernanceChart`, its
+first release candidate `GovernanceChartCandidate` where the installation follows release candidates, 4 line,
 no chart hold below it); the connector admins on every 4-line installation, with the same groups as workflow
 editors (`muster.rbac.workflowEditor.subjects`). A `governance.governedServers` input naming this manager's server
 is refused; an installation's own server key may take the role `platformManager`, which only adds floors. Removing
@@ -94,7 +95,8 @@ list replaces it; `null` drops the source.
 Refused, typed or read back:
 
 - any governance choice while `GovernanceChart` (`render/agentplatform/governance.go`) is unset, an installation
-  off the 4 chart line, or a `versions.chart` hold below it;
+  off the 4 chart line, or a `versions.chart` hold below it (below `GovernanceChartCandidate` where the
+  installation follows release candidates);
 - `governed` under a `versions.components.muster` hold below `GovernanceMuster`;
 - what muster refuses to start on or what would drop floors: an unknown role; a role other than the chart's for
   one of its sources; a server key without a role or naming a chart source under another key; a floor of any role

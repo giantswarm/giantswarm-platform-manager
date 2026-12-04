@@ -39,10 +39,15 @@ import (
 // while only installations that follow release candidates should take the
 // input (a stable-only installation is then refused); tests set them.
 var (
-	// InlineApprovalChart is the first meta chart that sets
+	// InlineApprovalChart is the first stable meta chart that sets
 	// agent-platform.muster.trustedClientsFloor: below it, or with the floor
 	// unset, the meta chart fails the render of an own trustedClients list.
 	InlineApprovalChart = "4.188.0"
+	// InlineApprovalChartCandidate is the first meta chart release candidate
+	// that sets it (giantswarm/agent-platform#1495, v4.188.0-rc.2), the floor
+	// of an installation that follows release candidates; empty, the release
+	// is that floor too.
+	InlineApprovalChartCandidate = "4.188.0-rc.2"
 	// InlineApprovalMuster is that floor, the first muster that reviews the
 	// portal's workload token and ships muster-approval-decider; an earlier
 	// muster chart's schema refuses the binding.
@@ -111,28 +116,38 @@ func (in *Input) musterApproval() render.Map {
 }
 
 // resolvable says whether a version source the installation resolves
-// through takes a release at or above release: a release candidate only
-// where the installation follows release candidates (followsCandidates),
-// and the hold, where there is one, admitting it.
-func resolvable(release, hold string, followsCandidates bool) bool {
-	v := semver.MustParse(release)
-	if v.Prerelease() != "" && !followsCandidates {
-		return false
+// through takes a feature, and names the floor it was held to: the first
+// release candidate that carries the feature (firstCandidate) where the
+// installation follows release candidates (followsCandidates), the stable
+// release that carries it (release) where it does not or where no candidate
+// is named. It takes a floor that is a release candidate only where the
+// installation follows release candidates, and only where the hold, if there
+// is one, admits the floor.
+func resolvable(firstCandidate, release, hold string, followsCandidates bool) (string, bool) {
+	floor := release
+	if followsCandidates && firstCandidate != "" {
+		floor = firstCandidate
 	}
-	return holdAdmits(hold, release)
+	if semver.MustParse(floor).Prerelease() != "" && !followsCandidates {
+		return floor, false
+	}
+	return floor, holdAdmits(hold, floor)
 }
 
-// candidate names a release a stable-only source cannot resolve.
-func candidate(release string) string {
-	if strings.Contains(release, "-") {
+// candidate names a floor a source that follows stable releases only
+// (followsCandidates false) cannot resolve: a release candidate.
+func candidate(floor string, followsCandidates bool) string {
+	if strings.Contains(floor, "-") && !followsCandidates {
 		return ", a release candidate this installation, which follows stable releases only, does not resolve"
 	}
 	return ""
 }
 
 // checkInlineApproval refuses the input unless the installation resolves
-// what it needs: the releases set, the 4 chart line, a meta chart and a
-// muster this installation resolves to at or above them (a release
+// what it needs: the releases set, the 4 chart line, a meta chart at or
+// above InlineApprovalChartCandidate where the installation follows release
+// candidates and InlineApprovalChart where it does not, a muster this
+// installation resolves to at or above InlineApprovalMuster (a release
 // candidate only where it follows them, with or without a hold), a portal
 // running on the installation whose client is the definition's portal
 // client, and a portal chart line that resolves to the chart projecting the
@@ -147,12 +162,12 @@ func (in *Input) checkInlineApproval() error {
 	if in.Installation.ChartLine != lineFour {
 		return in.refuseOffLineFour(inputInlineApproval)
 	}
-	if !resolvable(InlineApprovalChart, in.Versions.Chart, in.ReleaseCandidates) {
-		return refuse(fmt.Sprintf("%s needs the meta chart %s or later%s, and this installation resolves the meta chart from %s; move or lift the hold, or wait for the stable release", describe(inputInlineApproval), InlineApprovalChart, candidate(InlineApprovalChart), orRange(in.Versions.Chart, in.chartSemver())))
+	if floor, ok := resolvable(InlineApprovalChartCandidate, InlineApprovalChart, in.Versions.Chart, in.ReleaseCandidates); !ok {
+		return refuse(fmt.Sprintf("%s needs the meta chart %s or later%s, and this installation resolves the meta chart from %s; move or lift the hold, or wait for the stable release", describe(inputInlineApproval), floor, candidate(floor, in.ReleaseCandidates), orRange(in.Versions.Chart, in.chartSemver())))
 	}
 	hold := in.Versions.Components[componentMuster]
-	if !resolvable(InlineApprovalMuster, hold, in.ReleaseCandidates) || (hold != "" && !floorAtLeast(hold, InlineApprovalMuster)) {
-		return refuse(fmt.Sprintf("%s needs muster %s or later%s, below which the meta chart fails the render of the trusted client and muster's chart refuses the binding, and this installation resolves muster from %s; move or lift the hold, or wait for the stable release", describe(inputInlineApproval), InlineApprovalMuster, candidate(InlineApprovalMuster), orRange(hold, "the meta chart's range")))
+	if _, ok := resolvable("", InlineApprovalMuster, hold, in.ReleaseCandidates); !ok || (hold != "" && !floorAtLeast(hold, InlineApprovalMuster)) {
+		return refuse(fmt.Sprintf("%s needs muster %s or later%s, below which the meta chart fails the render of the trusted client and muster's chart refuses the binding, and this installation resolves muster from %s; move or lift the hold, or wait for the stable release", describe(inputInlineApproval), InlineApprovalMuster, candidate(InlineApprovalMuster, in.ReleaseCandidates), orRange(hold, "the meta chart's range")))
 	}
 	p := in.ownPortal()
 	if p == nil {
@@ -162,7 +177,7 @@ func (in *Input) checkInlineApproval() error {
 		return refuse(fmt.Sprintf("%s trusts the portal's Dex client with approvals, and the portal %s signs in through %q, not the definition's portal client %s, whose one use is the portals' sign-in; register the portal on %s first", describe(inputInlineApproval), p.Domain, p.ClientID, render.PortalDexClientID, render.PortalDexClientID))
 	}
 	line := p.ChartLine
-	if !portalChartAdmits(line, semver.MustParse(PortalWorkloadTokenChart)) || (candidate(PortalWorkloadTokenChart) != "" && !render.ReleaseCandidates(line)) {
+	if !portalChartAdmits(line, semver.MustParse(PortalWorkloadTokenChart)) || candidate(PortalWorkloadTokenChart, render.ReleaseCandidates(line)) != "" {
 		return refuse(fmt.Sprintf("%s needs the portal chart %s or later, and the portal %s follows the chart line %q, which does not resolve it; move the portal's chart line first", describe(inputInlineApproval), PortalWorkloadTokenChart, p.Domain, line))
 	}
 	return nil

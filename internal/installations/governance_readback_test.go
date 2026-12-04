@@ -45,9 +45,11 @@ func withoutTopLevel(patch string, keys ...string) string {
 // With the meta chart release that renders it cut, the patch read back and
 // rendered again carries it byte for byte.
 func TestGovernanceSurvivesAReconcile(t *testing.T) {
-	chart, muster := agentplatform.GovernanceChart, agentplatform.GovernanceMuster
-	agentplatform.GovernanceChart, agentplatform.GovernanceMuster = "4.190.0", "5.70.0"
-	t.Cleanup(func() { agentplatform.GovernanceChart, agentplatform.GovernanceMuster = chart, muster })
+	chart, candidate, muster := agentplatform.GovernanceChart, agentplatform.GovernanceChartCandidate, agentplatform.GovernanceMuster
+	agentplatform.GovernanceChart, agentplatform.GovernanceChartCandidate, agentplatform.GovernanceMuster = "4.190.0", "", "5.70.0"
+	t.Cleanup(func() {
+		agentplatform.GovernanceChart, agentplatform.GovernanceChartCandidate, agentplatform.GovernanceMuster = chart, candidate, muster
+	})
 	definition, found := FindCapability(AgentPlatform)
 	require.True(t, found)
 
@@ -71,9 +73,11 @@ func TestGovernanceSurvivesAReconcile(t *testing.T) {
 // when it is typed: the definition never carries a governance the
 // installation's chart cannot enforce (fail closed).
 func TestGovernanceOnRecordIsRefusedUntilItsReleaseExists(t *testing.T) {
-	chart, muster := agentplatform.GovernanceChart, agentplatform.GovernanceMuster
-	agentplatform.GovernanceChart, agentplatform.GovernanceMuster = "", ""
-	t.Cleanup(func() { agentplatform.GovernanceChart, agentplatform.GovernanceMuster = chart, muster })
+	chart, candidate, muster := agentplatform.GovernanceChart, agentplatform.GovernanceChartCandidate, agentplatform.GovernanceMuster
+	agentplatform.GovernanceChart, agentplatform.GovernanceChartCandidate, agentplatform.GovernanceMuster = "", "", ""
+	t.Cleanup(func() {
+		agentplatform.GovernanceChart, agentplatform.GovernanceChartCandidate, agentplatform.GovernanceMuster = chart, candidate, muster
+	})
 	definition, found := FindCapability(AgentPlatform)
 	require.True(t, found)
 	_, read, doc, _ := inputFromTheRecord(t, "platform-tenant-retired", governanceOnRecord)

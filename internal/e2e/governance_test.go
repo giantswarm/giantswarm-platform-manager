@@ -38,9 +38,11 @@ const (
 // render and read the governance as cut, for the test. Not parallel.
 func withGovernanceReleases(t *testing.T) {
 	t.Helper()
-	chart, muster := agentplatform.GovernanceChart, agentplatform.GovernanceMuster
-	agentplatform.GovernanceChart, agentplatform.GovernanceMuster = "4.0.0", "5.0.0"
-	t.Cleanup(func() { agentplatform.GovernanceChart, agentplatform.GovernanceMuster = chart, muster })
+	chart, candidate, muster := agentplatform.GovernanceChart, agentplatform.GovernanceChartCandidate, agentplatform.GovernanceMuster
+	agentplatform.GovernanceChart, agentplatform.GovernanceChartCandidate, agentplatform.GovernanceMuster = "4.0.0", "", "5.0.0"
+	t.Cleanup(func() {
+		agentplatform.GovernanceChart, agentplatform.GovernanceChartCandidate, agentplatform.GovernanceMuster = chart, candidate, muster
+	})
 }
 
 // rowanOnLineFour puts rowan's record on the 4 chart line, the line that

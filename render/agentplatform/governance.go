@@ -56,6 +56,12 @@ const (
 // never resolvable there).
 var GovernanceChart = "4.188.0"
 
+// GovernanceChartCandidate is the first meta chart release candidate that
+// takes the governance (giantswarm/agent-platform#1495, v4.188.0-rc.2), the
+// floor of an installation that follows release candidates; empty,
+// GovernanceChart is that floor too.
+var GovernanceChartCandidate = "4.188.0-rc.2"
+
 // GovernanceMuster is the first muster release that reads the governance
 // configuration (the meta chart's agent-platform.muster.governanceFloor).
 // UNSET for the same reason: governed with a muster hold is refused while it
@@ -99,11 +105,16 @@ func (g Governance) governs() bool {
 
 // governanceRenders says whether the installation's meta chart takes the
 // governance: the release is cut (GovernanceChart), the 4 line, and the
-// installation resolves it (a release candidate only where it follows
-// release candidates; no chart hold below it). Only then are the platform's
-// parts and any choice written: an earlier chart's schema refuses them.
+// installation resolves it (GovernanceChartCandidate where it follows
+// release candidates, GovernanceChart where it does not; no chart hold below
+// it). Only then are the platform's parts and any choice written: an earlier
+// chart's schema refuses them.
 func (in *Input) governanceRenders() bool {
-	return GovernanceChart != "" && in.Installation.ChartLine == lineFour && resolvable(GovernanceChart, in.Versions.Chart, in.ReleaseCandidates)
+	if GovernanceChart == "" || in.Installation.ChartLine != lineFour {
+		return false
+	}
+	_, ok := resolvable(GovernanceChartCandidate, GovernanceChart, in.Versions.Chart, in.ReleaseCandidates)
+	return ok
 }
 
 // withoutPlatformServers drops from the chosen governedServers the
@@ -199,7 +210,9 @@ func (in *Input) connectorAdmins() render.Map {
 // checkGovernance refuses the governance the installation cannot run as
 // chosen: any choice while no meta chart release takes it (GovernanceChart
 // unset), off the 4 chart line, where the installation does not resolve that
-// release (a candidate it does not follow, a hold of the meta chart before it), governed under a muster hold before the release that reads the
+// release or, where it follows release candidates, GovernanceChartCandidate
+// (a candidate it does not follow, a hold of the meta chart before it),
+// governed under a muster hold before the release that reads the
 // configuration, and what muster refuses to start on or the meta chart
 // refuses to render, and what would drop floors (checkGovernedSource). The
 // schema refuses a role muster does not know (muster's api.GovernanceRoles).
@@ -218,8 +231,8 @@ func (in *Input) checkGovernance() error {
 	if in.Installation.ChartLine != lineFour {
 		return in.refuseOffLineFour(input)
 	}
-	if !resolvable(GovernanceChart, in.Versions.Chart, in.ReleaseCandidates) {
-		return refuse(fmt.Sprintf("%s needs the meta chart %s or later%s, which renders muster's governance configuration, and this installation resolves the meta chart from %s; move or lift the hold, or wait for the stable release", describe(input), GovernanceChart, candidate(GovernanceChart), orRange(in.Versions.Chart, in.chartSemver())))
+	if floor, ok := resolvable(GovernanceChartCandidate, GovernanceChart, in.Versions.Chart, in.ReleaseCandidates); !ok {
+		return refuse(fmt.Sprintf("%s needs the meta chart %s or later%s, which renders muster's governance configuration, and this installation resolves the meta chart from %s; move or lift the hold, or wait for the stable release", describe(input), floor, candidate(floor, in.ReleaseCandidates), orRange(in.Versions.Chart, in.chartSemver())))
 	}
 	if hold := in.Versions.Components[componentMuster]; g.Mode == GovernanceGoverned && hold != "" && (GovernanceMuster == "" || !floorAtLeast(hold, GovernanceMuster)) {
 		floor := GovernanceMuster
