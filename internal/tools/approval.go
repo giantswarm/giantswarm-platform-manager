@@ -8,7 +8,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/giantswarm/gitops-commit/commit"
+	"github.com/giantswarm/gitops-commit/forge"
 	"github.com/giantswarm/gitops-commit/provenance"
 	tooldescmcpgo "github.com/giantswarm/mcp-toolkit/tooldesc/mcpgo"
 	urlelicitationmcpgo "github.com/giantswarm/mcp-toolkit/urlelicitation/mcpgo"
@@ -338,7 +338,7 @@ func (t *Tools) merge(ctx context.Context, args map[string]any) (any, error) {
 			if err != nil {
 				return nil, fmt.Errorf("%s: %w", ToolMergeAction, err)
 			}
-			err = commit.Merge(ctx, remote, cpr, true)
+			err = forge.Merge(ctx, remote, cpr, true)
 			switch {
 			case err == nil:
 				// The merge commit is not answered here; the next read of
@@ -349,11 +349,11 @@ func (t *Tools) merge(ctx context.Context, args map[string]any) (any, error) {
 				recordRunning(st, pr, running)
 				res.Merged = append(res.Merged, status.PullRequests[k])
 				continue
-			case errors.Is(err, commit.ErrChecksPending):
+			case errors.Is(err, forge.ErrChecksPending):
 				res.Waiting = fmt.Sprintf("%s#%d: checks pending", pr.Repository, pr.Number)
-			case errors.Is(err, commit.ErrChecksFailed):
+			case errors.Is(err, forge.ErrChecksFailed):
 				res.Waiting = fmt.Sprintf("%s#%d: a check failed", pr.Repository, pr.Number)
-			case errors.Is(err, commit.ErrHeadMoved):
+			case errors.Is(err, forge.ErrHeadMoved):
 				return nil, t.fail(ctx, ToolMergeAction, a, nil, status.PullRequests, fmt.Errorf("%s#%d: %w — the approval covered the head the pull request was opened with; open a new action", pr.Repository, pr.Number, err))
 			default:
 				if _, err2 := t.d.Actions.UpdateStatus(ctx, a, status); err2 != nil {
@@ -898,12 +898,12 @@ func approvalOf(s *actions.Status) *actions.Approval {
 }
 
 // commitPR is the pull request as gitops-commit addresses it, from the record.
-func commitPR(pr actions.PullRequest) (commit.PullRequest, error) {
+func commitPR(pr actions.PullRequest) (forge.PullRequest, error) {
 	owner, repo, err := gh.SplitRepo(pr.Repository)
 	if err != nil {
-		return commit.PullRequest{}, err
+		return forge.PullRequest{}, err
 	}
-	return commit.PullRequest{Repository: provenance.Repository{Owner: owner, Name: repo}, Number: pr.Number, URL: pr.URL, Head: pr.Head, HeadSHA: pr.HeadSHA}, nil
+	return forge.PullRequest{Repository: provenance.Repository{Owner: owner, Name: repo}, Number: pr.Number, URL: pr.URL, Head: pr.Head, HeadSHA: pr.HeadSHA}, nil
 }
 
 func prLinks(prs []actions.PullRequest) string {

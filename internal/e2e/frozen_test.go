@@ -11,7 +11,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/giantswarm/gitops-commit/commit"
+	"github.com/giantswarm/gitops-commit/forge"
 
 	"github.com/giantswarm/giantswarm-platform-manager/internal/actions"
 	"github.com/giantswarm/giantswarm-platform-manager/internal/plan"
@@ -151,7 +151,7 @@ func TestCommitFailureClosesItsPullRequests(t *testing.T) {
 	if !isErr || !strings.Contains(text, acmeConfigs) || !strings.Contains(text, "has no branch") || !strings.Contains(text, "its 1 pull request(s) closed ("+acmeMCs+"#1)") {
 		t.Fatalf("the failure: %v %s", isErr, text)
 	}
-	if calls := st.calls(); !slices.Equal(calls, []string{alice + " " + commit.OpClose + " " + acmeMCs + "#1"}) {
+	if calls := st.calls(); !slices.Equal(calls, []string{alice + " " + forge.OpClose + " " + acmeMCs + "#1"}) {
 		t.Fatalf("remote calls %v", calls)
 	}
 	prs := st.remote.PullRequests()
@@ -178,7 +178,7 @@ func TestDenyClosesAFailedActionsOpenPullRequests(t *testing.T) {
 	fixtures(st.ghs)
 	sopsFixtures(t, st.ghs)
 	seedRemoteExcept(t, st, acmeConfigs)
-	st.remote.Fail[commit.OpClose] = errors.New("the close was refused")
+	st.remote.Fail[forge.OpClose] = errors.New("the close was refused")
 	c := st.mcpClient(t, aliceToken)
 	_, text, isErr := commitCall(t, c, tools.ToolEnableCapability, map[string]any{tools.ArgInstallation: rowan, tools.ArgInputs: minimalInputs(nil)})
 	if !isErr || !strings.Contains(text, "1 could not be closed and stay open") || !strings.Contains(text, "the close was refused") || !strings.Contains(text, tools.ToolDenyAction) {
@@ -197,7 +197,7 @@ func TestDenyClosesAFailedActionsOpenPullRequests(t *testing.T) {
 		}
 	}
 
-	delete(st.remote.Fail, commit.OpClose)
+	delete(st.remote.Fail, forge.OpClose)
 	d, text, isErr := decide(t, c, tools.ToolDenyAction, map[string]any{tools.ArgAction: failed.Name, tools.ArgReason: "retry once the repository is reachable"})
 	if isErr || d.Action.Status.State != actions.StateFailed || d.Action.Status.PullRequests[0].State != actions.PullRequestClosed || !strings.Contains(d.Message, "1 pull request(s) closed") {
 		t.Fatalf("deny: %v %s", isErr, text)

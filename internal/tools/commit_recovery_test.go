@@ -7,7 +7,7 @@ import (
 	"testing/synctest"
 	"time"
 
-	"github.com/giantswarm/gitops-commit/commit"
+	"github.com/giantswarm/gitops-commit/forge"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
@@ -75,9 +75,9 @@ func (s commitStatusStore) UpdateStatus(ctx context.Context, action *actions.Act
 	return s.update(ctx, action.Name, status)
 }
 
-type stalledCleanupRemote struct{ commit.Remote }
+type stalledCleanupRemote struct{ forge.Remote }
 
-func (stalledCleanupRemote) Close(ctx context.Context, _ commit.PullRequest, _ bool) error {
+func (stalledCleanupRemote) Close(ctx context.Context, _ forge.PullRequest, _ bool) error {
 	<-ctx.Done()
 	return ctx.Err()
 }

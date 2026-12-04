@@ -8,7 +8,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/giantswarm/gitops-commit/commit"
+	"github.com/giantswarm/gitops-commit/forge"
 
 	"github.com/giantswarm/giantswarm-platform-manager/internal/actions"
 	"github.com/giantswarm/giantswarm-platform-manager/internal/gh"
@@ -101,7 +101,7 @@ func (t *Tools) resyncCaller(ctx context.Context, a *actions.Action) (*actions.A
 					return nil, err
 				}
 				lookupContext, cancel := context.WithTimeout(ctx, commitRecoveryTimeout)
-				pr, found, err := remote.FindPullRequest(lookupContext, commit.Repository{Owner: owner, Name: repository}, intent.Head)
+				pr, found, err := remote.FindPullRequest(lookupContext, forge.Repository{Owner: owner, Name: repository}, intent.Head)
 				cancel()
 				if err != nil {
 					return nil, err

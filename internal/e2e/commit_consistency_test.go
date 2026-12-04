@@ -7,23 +7,23 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/giantswarm/gitops-commit/commit"
+	"github.com/giantswarm/gitops-commit/forge"
 
 	"github.com/giantswarm/giantswarm-platform-manager/internal/actions"
 	"github.com/giantswarm/giantswarm-platform-manager/internal/tools"
 )
 
 type interruptedCommitRemote struct {
-	commit.Remote
-	open func(context.Context, commit.Repository, string, string, string, string) (commit.PullRequest, error)
-	find func(context.Context, commit.Repository, string) (commit.PullRequest, bool, error)
+	forge.Remote
+	open func(context.Context, forge.Repository, string, string, string, string) (forge.PullRequest, error)
+	find func(context.Context, forge.Repository, string) (forge.PullRequest, bool, error)
 }
 
-func (r interruptedCommitRemote) OpenPullRequest(ctx context.Context, repository commit.Repository, head, base, title, body string) (commit.PullRequest, error) {
+func (r interruptedCommitRemote) OpenPullRequest(ctx context.Context, repository forge.Repository, head, base, title, body string) (forge.PullRequest, error) {
 	return r.open(ctx, repository, head, base, title, body)
 }
 
-func (r interruptedCommitRemote) FindPullRequest(ctx context.Context, repository commit.Repository, head string) (commit.PullRequest, bool, error) {
+func (r interruptedCommitRemote) FindPullRequest(ctx context.Context, repository forge.Repository, head string) (forge.PullRequest, bool, error) {
 	if r.find != nil {
 		return r.find(ctx, repository, head)
 	}
@@ -38,23 +38,23 @@ func TestCommitRecoversLostCreateResponse(t *testing.T) {
 			visible := scenario != lookupRefused && scenario != delayedVisibility
 			st := newStack(t, func(dependencies *tools.Deps) {
 				factory := dependencies.Remote
-				dependencies.Remote = func(token string) (commit.Remote, error) {
+				dependencies.Remote = func(token string) (forge.Remote, error) {
 					remote, err := factory(token)
-					return interruptedCommitRemote{Remote: remote, open: func(ctx context.Context, repository commit.Repository, head, base, title, body string) (commit.PullRequest, error) {
+					return interruptedCommitRemote{Remote: remote, open: func(ctx context.Context, repository forge.Repository, head, base, title, body string) (forge.PullRequest, error) {
 						_, err := remote.OpenPullRequest(ctx, repository, head, base, title, body)
 						if err != nil {
-							return commit.PullRequest{}, err
+							return forge.PullRequest{}, err
 						}
-						return commit.PullRequest{}, context.DeadlineExceeded
-					}, find: func(ctx context.Context, repository commit.Repository, head string) (commit.PullRequest, bool, error) {
+						return forge.PullRequest{}, context.DeadlineExceeded
+					}, find: func(ctx context.Context, repository forge.Repository, head string) (forge.PullRequest, bool, error) {
 						if err := ctx.Err(); err != nil {
-							return commit.PullRequest{}, false, err
+							return forge.PullRequest{}, false, err
 						}
 						if !visible {
 							if scenario == lookupRefused {
-								return commit.PullRequest{}, false, errors.New("lookup refused")
+								return forge.PullRequest{}, false, errors.New("lookup refused")
 							}
-							return commit.PullRequest{}, false, nil
+							return forge.PullRequest{}, false, nil
 						}
 						return remote.FindPullRequest(ctx, repository, head)
 					}}, err
@@ -64,7 +64,7 @@ func TestCommitRecoversLostCreateResponse(t *testing.T) {
 			sopsFixtures(t, st.ghs)
 			seedRemote(t, st)
 			if scenario == "cleanup refused" {
-				st.remote.Fail[commit.OpClose] = errors.New("cleanup refused")
+				st.remote.Fail[forge.OpClose] = errors.New("cleanup refused")
 			}
 			caller := st.mcpClient(t, aliceToken)
 			_, text, isError := commitCall(t, caller, tools.ToolEnableCapability, map[string]any{tools.ArgInstallation: rowan, tools.ArgInputs: minimalInputs(nil)})
@@ -92,7 +92,7 @@ func TestCommitRecoversLostCreateResponse(t *testing.T) {
 				}
 			}
 			visible = true
-			delete(st.remote.Fail, commit.OpClose)
+			delete(st.remote.Fail, forge.OpClose)
 			if scenario != "immediate lookup" {
 				if _, text, isError := decide(t, caller, tools.ToolDenyAction, map[string]any{tools.ArgAction: name, tools.ArgReason: "recover uncertain commit"}); isError {
 					t.Fatal(text)
@@ -115,27 +115,27 @@ func TestCommitPreservesDenialDuringCreation(t *testing.T) {
 	st = newStack(t, func(dependencies *tools.Deps) {
 		store := dependencies.Actions
 		factory := dependencies.Remote
-		dependencies.Remote = func(token string) (commit.Remote, error) {
+		dependencies.Remote = func(token string) (forge.Remote, error) {
 			remote, err := factory(token)
-			return interruptedCommitRemote{Remote: remote, open: func(ctx context.Context, repository commit.Repository, head, base, title, body string) (commit.PullRequest, error) {
+			return interruptedCommitRemote{Remote: remote, open: func(ctx context.Context, repository forge.Repository, head, base, title, body string) (forge.PullRequest, error) {
 				attempts++
 				name := strings.Split(head, "/")[1]
 				action, err := store.Get(ctx, name)
 				if err != nil {
-					return commit.PullRequest{}, err
+					return forge.PullRequest{}, err
 				}
 				if action.Status.Commit == nil || len(action.Status.Commit.Pending) != 1 || action.Status.Commit.Pending[0].Repository != repository.String() {
-					return commit.PullRequest{}, fmt.Errorf("missing durable intent: %+v", action.Status.Commit)
+					return forge.PullRequest{}, fmt.Errorf("missing durable intent: %+v", action.Status.Commit)
 				}
 				if attempts == 2 {
 					caller := st.mcpClient(t, aliceToken)
 					for _, tool := range []string{tools.ToolApproveAction, tools.ToolMergeAction} {
 						if text, isError := call(t, caller, tool, map[string]any{tools.ArgAction: name}); !isError || !strings.Contains(text, "still creating") {
-							return commit.PullRequest{}, fmt.Errorf("%s accepted incomplete commit: %s", tool, text)
+							return forge.PullRequest{}, fmt.Errorf("%s accepted incomplete commit: %s", tool, text)
 						}
 					}
 					if _, text, isError := decide(t, caller, tools.ToolDenyAction, map[string]any{tools.ArgAction: name, tools.ArgReason: "stop creation"}); isError {
-						return commit.PullRequest{}, fmt.Errorf("deny failed: %s", text)
+						return forge.PullRequest{}, fmt.Errorf("deny failed: %s", text)
 					}
 				}
 				return remote.OpenPullRequest(ctx, repository, head, base, title, body)

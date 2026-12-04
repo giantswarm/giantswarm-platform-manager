@@ -94,8 +94,9 @@ type Deps struct {
 	// the review).
 	Records actions.RecordStore
 	// Remote opens the git remote a commit lands on, with the caller's
-	// token: GitHub in production (GitHubRemote), gitops-commit's Fake in
-	// tests. nil refuses mode commit naming the configuration.
+	// token: GitHub in production (GitHubRemote), gitops-commit's
+	// forgetest.Remote in tests. nil refuses mode commit naming the
+	// configuration.
 	Remote RemoteFactory
 	// Probes sends verify_capability's anonymous HTTP probes; nil is a
 	// client with a timeout that does not follow redirects.
