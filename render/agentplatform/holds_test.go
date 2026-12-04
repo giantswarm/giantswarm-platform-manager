@@ -99,9 +99,9 @@ func TestVersionHoldReasons(t *testing.T) {
 // input where the installation follows release candidates and is refused
 // where it does not; a hold on the candidate before it is refused, naming
 // the candidate, and not as a candidate the installation does not follow.
-// The governance's patch is written under the candidate too. credential-api
-// names no stable floor yet: a stable-only installation is refused on the
-// candidate.
+// credential-api names no stable floor yet: a stable-only installation is
+// refused on the candidate. The governance keeps its stable floor
+// (TestGovernanceKeepsItsStableFloor).
 func TestMetaChartGatesTakeTheFirstCandidate(t *testing.T) {
 	const stableOnly = "which follows stable releases only"
 	for _, g := range []struct {
@@ -116,9 +116,6 @@ func TestMetaChartGatesTakeTheFirstCandidate(t *testing.T) {
 	}{
 		{"the change-over", inputChangeOver, func(t *testing.T) (map[string]any, map[string]string) { return loadInput(t, shapeChangeOver) },
 			"4.191.0-rc.1", "4.190.0-rc.11", "needs the meta chart 4.191.0 or later,", "platformPublicNamespace.changeOver"},
-		{"the governance", inputGovernanceMode, func(t *testing.T) (map[string]any, map[string]string) {
-			return governanceInput(t, map[string]any{keyMode: GovernanceGoverned})
-		}, "4.188.0-rc.2", "4.188.0-rc.1", "needs the meta chart 4.188.0 or later,", "governance.mode"},
 		{"the inline approval", inputInlineApproval, func(t *testing.T) (map[string]any, map[string]string) { return inlineApprovalInput(t, portalLine3) },
 			"4.188.0-rc.2", "4.188.0-rc.1", "needs the meta chart 4.188.0 or later,", "muster.muster.approval.trustedClients"},
 		{"credential-api", inputCredentialAPI, func(t *testing.T) (map[string]any, map[string]string) { return loadInput(t, shapeCredentialAPI) },
@@ -158,6 +155,34 @@ func TestMetaChartGatesTakeTheFirstCandidate(t *testing.T) {
 			input, secrets := held(t, g.first, false)
 			if got := refusal(t, input, secrets); !strings.Contains(got, g.stable) {
 				t.Fatalf("%q does not name %q", got, g.stable)
+			}
+		})
+	}
+}
+
+// The governance keeps its stable floor on an installation that follows
+// release candidates too, although 4.188.0-rc.2
+// (giantswarm/agent-platform#1495) already takes it: the platform's parts are
+// written with no input, and the meta chart renders them only from its muster
+// governance floor as well, so a candidate floor needs that muster check too
+// (giantswarm/giantswarm-platform-manager#1125). Held on a 4.188.0
+// candidate, nothing of the governance is written, and governed is refused
+// naming the stable release, not as a candidate the installation does not
+// follow.
+func TestGovernanceKeepsItsStableFloor(t *testing.T) {
+	for _, hold := range []string{"4.188.0-rc.2", "4.188.0-rc.9"} {
+		t.Run(hold, func(t *testing.T) {
+			input, secrets := governanceInput(t, map[string]any{keyMode: GovernanceGoverned})
+			input["installation"].(map[string]any)["collectionsStage"] = stageTesting
+			input[keyVersions] = map[string]any{keyChart: hold}
+			_, err := Render(input, secrets, render.ModeCommit)
+			if !errors.Is(err, ErrInput) || !strings.Contains(err.Error(), "needs the meta chart 4.188.0 or later,") || strings.Contains(err.Error(), "which follows stable releases only") {
+				t.Fatalf("governed: got %v, want ErrInput naming the stable release 4.188.0 alone", err)
+			}
+			delete(input, keyGovernance)
+			patch := decodeYAML(t, renderedPatch(t, input, secrets))
+			if at(patch, "governance") != nil || at(patch, "governedServers") != nil {
+				t.Fatalf("the governance is written under the candidate hold: %v %v", at(patch, "governance"), at(patch, "governedServers"))
 			}
 		})
 	}

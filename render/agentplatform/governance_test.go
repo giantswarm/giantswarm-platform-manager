@@ -36,15 +36,14 @@ const (
 	pathSkillSafe0       = "/governance/governedServers/skill-manager/safe/0"
 )
 
-// withGovernanceReleases takes the governance releases as cut for the test,
-// the meta chart's release the floor of every installation (no candidate).
+// withGovernanceReleases takes the governance releases as cut for the test.
 // The tests that call it are not parallel: they run before every parallel
 // test of the package and restore the unset floors.
 func withGovernanceReleases(t *testing.T) {
 	t.Helper()
-	chart, candidate, muster := GovernanceChart, GovernanceChartCandidate, GovernanceMuster
-	GovernanceChart, GovernanceChartCandidate, GovernanceMuster = testGovernanceChart, "", testGovernanceMuster
-	t.Cleanup(func() { GovernanceChart, GovernanceChartCandidate, GovernanceMuster = chart, candidate, muster })
+	chart, muster := GovernanceChart, GovernanceMuster
+	GovernanceChart, GovernanceMuster = testGovernanceChart, testGovernanceMuster
+	t.Cleanup(func() { GovernanceChart, GovernanceMuster = chart, muster })
 }
 
 // governanceInput is the retired platform tenant's input with governance.
@@ -75,9 +74,9 @@ func governanceOf(t *testing.T, patch string) (any, any) {
 // released.
 func withoutGovernanceRelease(t *testing.T) {
 	t.Helper()
-	chart, candidate, muster := GovernanceChart, GovernanceChartCandidate, GovernanceMuster
-	GovernanceChart, GovernanceChartCandidate, GovernanceMuster = "", "", ""
-	t.Cleanup(func() { GovernanceChart, GovernanceChartCandidate, GovernanceMuster = chart, candidate, muster })
+	chart, muster := GovernanceChart, GovernanceMuster
+	GovernanceChart, GovernanceMuster = "", ""
+	t.Cleanup(func() { GovernanceChart, GovernanceMuster = chart, muster })
 }
 
 func TestGovernanceIsRefusedUntilItsReleaseExists(t *testing.T) {
@@ -197,41 +196,6 @@ func TestPlatformGovernanceWaitsForItsRelease(t *testing.T) {
 	}
 	if !strings.Contains(got, "mcpServerEditor") {
 		t.Fatalf("no connector admins:\n%s", got)
-	}
-}
-
-// Under a muster hold before the release that reads the governance, the
-// meta chart renders no governance and fails the render of
-// governance.roleFloors, so the role floors are not written there; the
-// governed servers, which it does not read there, still are, so a choice on
-// record stays. At that release the floors are written again, the hold read
-// as the meta chart reads it, in any form it reads.
-func TestPlatformRoleFloorsWaitForMustersRelease(t *testing.T) {
-	withGovernanceReleases(t)
-	for _, c := range []struct {
-		hold   string
-		floors bool
-	}{
-		{"5.69.0", false},
-		{">=5.66.0 <6.0.0", false},
-		{testGovernanceMuster, true},
-		{"~" + testGovernanceMuster, true},
-		{"<6.0.0, >=" + testGovernanceMuster, true},
-		{"=" + testGovernanceMuster, true},
-		{">=" + testGovernanceMuster + "-0 <6.0.0", true},
-	} {
-		t.Run(c.hold, func(t *testing.T) {
-			input, secrets := governanceInput(t, map[string]any{keyGovernedServers: map[string]any{componentSkillManager: map[string]any{keySafe: []any{toolGetSkill}}}})
-			input[keyVersions] = map[string]any{keyComponents: map[string]any{componentMuster: c.hold}}
-			governance, servers := governanceOf(t, renderedPatch(t, input, secrets))
-			g, _ := governance.(map[string]any)
-			if floors := g["roleFloors"] != nil; floors != c.floors {
-				t.Fatalf("governance.roleFloors written %t, want %t: %v", floors, c.floors, governance)
-			}
-			if s, _ := servers.(map[string]any); s[platformManagerKey] == nil || s[componentSkillManager] == nil {
-				t.Fatalf("governedServers %v, want the platform's server and the override", servers)
-			}
-		})
 	}
 }
 

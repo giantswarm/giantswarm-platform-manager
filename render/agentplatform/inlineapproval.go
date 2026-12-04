@@ -46,7 +46,11 @@ var (
 	// InlineApprovalChartCandidate is the first meta chart release candidate
 	// that sets it (giantswarm/agent-platform#1495, v4.188.0-rc.2), the floor
 	// of an installation that follows release candidates; empty, the release
-	// is that floor too.
+	// is that floor too. The meta chart renders the trusted client only from
+	// its muster floor (agent-platform.muster.trustedClientsFloor) as well;
+	// that needs no check of its own here: checkInlineApproval refuses a
+	// muster hold it cannot read at or above InlineApprovalMuster, and the
+	// meta chart's own muster range starts at that floor from 4.188.0-rc.2.
 	InlineApprovalChartCandidate = "4.188.0-rc.2"
 	// InlineApprovalMuster is that floor, the first muster that reviews the
 	// portal's workload token and ships muster-approval-decider; an earlier
