@@ -75,10 +75,13 @@ func (in *Input) checkA2AEntry() error {
 			return refuse("klausGateway.a2aServer.enabled requires installation.federation.connectors to name every hub in installation.federation.hubs: each hub's token-exchange client is limited to the connector its broker exchanges through")
 		}
 	}
-	for name, subjects := range map[string]*[]Subject{
-		inputPlatformUsers: in.PlatformTenant.Users,
-		inputMusterViewers: in.PlatformTenant.Viewers,
-	} {
+	// An unset musterMcpServerViewers takes tenants.platform.users in the
+	// connectivity chart, so the explicit users list covers both.
+	lists := map[string]*[]Subject{inputPlatformUsers: in.PlatformTenant.Users}
+	if in.PlatformTenant.Viewers != nil {
+		lists[inputMusterViewers] = in.PlatformTenant.Viewers
+	}
+	for name, subjects := range lists {
 		if subjects == nil {
 			return refuse("klausGateway.a2aServer.enabled requires an explicit RBAC subject list at " + name)
 		}
