@@ -12,7 +12,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/giantswarm/gitops-commit/commit"
+	"github.com/giantswarm/gitops-commit/forge"
 
 	"github.com/giantswarm/giantswarm-platform-manager/internal/actions"
 	"github.com/giantswarm/giantswarm-platform-manager/internal/installations"
@@ -74,7 +74,7 @@ func TestTestInstallationNeedsNoReviewAndTellsTheStandupChannel(t *testing.T) {
 	// Green: alice merges without anyone's approval; one sentence reaches
 	// the standup channel with both pull requests, and no review.
 	for _, pr := range st.remote.PullRequests() {
-		st.remote.SetChecks(pr.PullRequest, commit.ChecksSuccess)
+		st.remote.SetChecks(pr.PullRequest, forge.ChecksSuccess)
 	}
 	m, text, isErr := mergeCall(t, aliceC, a.Name)
 	if isErr || m.Stage != rowan || len(m.Merged) != 2 || m.Action.Status.State != actions.StateRollingOut {
@@ -98,7 +98,7 @@ func TestCustomerInstallationKeepsTheReview(t *testing.T) {
 		t.Fatalf("the action on a customer installation: %+v", out.Action.Status.Approval)
 	}
 	for _, pr := range st.remote.PullRequests() {
-		st.remote.SetChecks(pr.PullRequest, commit.ChecksSuccess)
+		st.remote.SetChecks(pr.PullRequest, forge.ChecksSuccess)
 	}
 	if m, text, isErr := mergeCall(t, aliceC, out.Action.Name); isErr || !strings.Contains(m.Message, "waits for the team's approval") || len(m.Merged) != 0 {
 		t.Fatalf("merge before the approval: %v %s", isErr, text)
@@ -152,7 +152,7 @@ func TestWaveOverTestInstallationsIsReadyToMerge(t *testing.T) {
 		t.Fatalf("the wave: %s %+v", a.Status.State, a.Status.Rollout)
 	}
 	for _, pr := range st.remote.PullRequests() {
-		st.remote.SetChecks(pr.PullRequest, commit.ChecksSuccess)
+		st.remote.SetChecks(pr.PullRequest, forge.ChecksSuccess)
 	}
 	if m, text, isErr := mergeCall(t, aliceC, a.Name); isErr || m.Stage != rowan || m.Action.Status.State != actions.StateRollingOut {
 		t.Fatalf("merge: %v %s", isErr, text)

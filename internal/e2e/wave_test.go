@@ -16,7 +16,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/giantswarm/gitops-commit/commit"
+	"github.com/giantswarm/gitops-commit/forge"
 	"github.com/mark3labs/mcp-go/client"
 
 	"github.com/giantswarm/giantswarm-platform-manager/internal/actions"
@@ -105,7 +105,7 @@ func waveStage1(t *testing.T, st *stack) (actions.Action, *client.Client, *fakeI
 		t.Fatalf("approve: %s", text)
 	}
 	for _, pr := range st.remote.PullRequests() {
-		st.remote.SetChecks(pr.PullRequest, commit.ChecksSuccess)
+		st.remote.SetChecks(pr.PullRequest, forge.ChecksSuccess)
 	}
 	m, text, isErr := mergeCall(t, aliceC, a.Name)
 	if isErr || m.Stage != birch || len(m.Merged) == 0 || m.Action.Status.State != actions.StateRollingOut || !strings.Contains(m.Message, rowan) || !strings.Contains(m.Message, tools.ToolWatchAction) {

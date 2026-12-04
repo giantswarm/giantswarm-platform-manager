@@ -21,7 +21,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/giantswarm/gitops-commit/commit"
+	"github.com/giantswarm/gitops-commit/forge"
 	"github.com/mark3labs/mcp-go/client"
 	"gopkg.in/yaml.v3"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -77,7 +77,7 @@ func mergedRowan(t *testing.T, st *stack) (actions.Action, *client.Client) {
 		t.Fatalf("approve: %s", text)
 	}
 	for _, pr := range st.remote.PullRequests() {
-		st.remote.SetChecks(pr.PullRequest, commit.ChecksSuccess)
+		st.remote.SetChecks(pr.PullRequest, forge.ChecksSuccess)
 	}
 	m, text, isErr := mergeCall(t, aliceC, name)
 	if isErr || m.Action == nil || m.Action.Status.State != actions.StateRollingOut {
@@ -1597,7 +1597,7 @@ func mergedRowanAsAdmin(t *testing.T, st *stack, prepare func()) (actions.Action
 		t.Fatalf("approve: %s", text)
 	}
 	for _, pr := range st.remote.PullRequests() {
-		st.remote.SetChecks(pr.PullRequest, commit.ChecksSuccess)
+		st.remote.SetChecks(pr.PullRequest, forge.ChecksSuccess)
 	}
 	admin := adminLive(t, st)
 	populateBeforeFlux(t, st.inst, *out.Action, rowan)
