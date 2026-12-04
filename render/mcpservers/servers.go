@@ -105,6 +105,8 @@ var Servers = []Server{
 
 // valkeyAuthKey is the key of a server's valkey-auth Secret: the fleet base's
 // Valkey reads the default user's password from it (aclUsers.default.passwordKey).
+// The server's own ACL user, named after the server, reads its password from
+// the key of that name.
 const valkeyAuthKey = "default"
 
 // The server's credentials revision: a generated value drawn anew with every
@@ -265,6 +267,7 @@ func (s Server) Extras(result *render.Result, repo render.Repository, dir string
 	generatedName := func(base string) string { return o.Installation + "-" + s.Name + "-" + base }
 	valueName := generatedName("dex-client-secret")
 	valkeyValue := generatedName("valkey-password")
+	valkeyUserValue := generatedName("valkey-user-password")
 	revision := generatedName("credentials-revision")
 	resources := []string{basesRepository + s.Name + "?ref=main", "oauth-credentials.enc.yaml", "valkey-credentials.enc.yaml", RevisionFile}
 	if s.DexSecretRef {
@@ -292,6 +295,7 @@ func (s Server) Extras(result *render.Result, repo render.Repository, dir string
 	oauth = append(oauth, render.GeneratedKey(s.oauthKeys.revision, revision, render.Alphanumeric, RevisionLength))
 	valkey := []render.SecretKey{
 		render.GeneratedKey(valkeyAuthKey, valkeyValue, render.Alphanumeric, 32),
+		render.GeneratedKey(s.Name, valkeyUserValue, render.Alphanumeric, 32),
 		render.GeneratedKey(RevisionKey, revision, render.Alphanumeric, RevisionLength),
 	}
 	oauthFile := render.Secret(s.Name+"-oauth-credentials", s.Name, nil, oauth...)
