@@ -105,12 +105,12 @@ func changedFiles(t *testing.T, st *stack, repository, branch string) []string {
 // server are one MCP server's files on record, as "<repository>:<path>":
 // its credentials file holding three names, the Dex client Secret sharing
 // the client secret with it, the Valkey Secret sharing the credentials
-// revision and holding the password alone, the revision Secret sharing the
-// revision.
+// revision and holding the passwords of its ACL users alone, the revision
+// Secret sharing the revision.
 type mcpServer struct {
 	credentials, dexClient, valkey, revision string
 	names                                    []string // held by the credentials file
-	password                                 string   // held by the Valkey Secret alone
+	passwords                                []string // held by the Valkey Secret alone
 }
 
 func serverOf(t *testing.T, p plan.Installation) mcpServer {
@@ -144,11 +144,11 @@ func serverOf(t *testing.T, p plan.Installation) mcpServer {
 			}
 		}
 		for _, other := range p.GeneratedSecrets {
-			if strings.HasSuffix(other.Name, "-valkey-password") && slices.Equal(other.Files, []string{s.valkey}) {
-				s.password = other.Name
+			if slices.Equal(other.Files, []string{s.valkey}) {
+				s.passwords = append(s.passwords, other.Name)
 			}
 		}
-		if len(s.names) == 3 && s.valkey != "" && s.revision != "" && s.password != "" {
+		if len(s.names) == 3 && s.valkey != "" && s.revision != "" && len(s.passwords) == 2 {
 			return s
 		}
 	}
@@ -413,7 +413,10 @@ func TestReconcileRotatesTheNamesOfAFileWhoseSkeletonChanges(t *testing.T) {
 	}
 	st.ghs.addFile(repository, path, strings.Replace(current, "\ntype: Opaque\n", "\ntype: kubernetes.io/basic-auth\n", 1))
 
-	forcedBy := map[string]string{s.password: s.valkey}
+	forcedBy := map[string]string{}
+	for _, n := range s.passwords {
+		forcedBy[n] = s.valkey
+	}
 	for _, n := range s.names {
 		forcedBy[n] = s.credentials
 	}
@@ -486,7 +489,10 @@ func TestReconcileRotatesANameANewFileShares(t *testing.T) {
 		t.Fatalf("a refused commit opened %d pull request(s)", opened)
 	}
 
-	forcedBy := map[string]string{s.password: s.valkey}
+	forcedBy := map[string]string{}
+	for _, n := range s.passwords {
+		forcedBy[n] = s.valkey
+	}
 	for _, n := range s.names {
 		forcedBy[n] = s.credentials
 	}
