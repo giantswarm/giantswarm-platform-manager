@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"maps"
-	"slices"
 	"strings"
 
 	"github.com/giantswarm/giantswarm-platform-manager/internal/actions"
@@ -33,14 +32,7 @@ func (t *Tools) snapshotIssuers(ctx context.Context, action *actions.Action, sta
 	}
 	current := *action
 	current.Status = *status
-	merged := mergedPRs(&current, installation)
-	slices.SortStableFunc(merged, func(left, right int) int {
-		a, b := status.PullRequests[left].MergedAt, status.PullRequests[right].MergedAt
-		if a == nil || b == nil {
-			return 0
-		}
-		return b.Compare(*a)
-	})
+	merged := newestMergeFirst(status.PullRequests, mergedPRs(&current, installation))
 	var content string
 	for _, index := range merged {
 		_, content, err = changesValues(ctx, client, definition, installation, status.PullRequests[index])

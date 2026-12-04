@@ -305,6 +305,23 @@ a reverted action. The merge's change is read once per commit and kept (the comm
 modified or removed its parent's tree); each watch costs the repositories' trees at HEAD, validated as the
 person, and a revert found two requests more to name it.
 
+**A render change after the merge reads *out of date*, never *failed*.** The record keeps an action's
+inputs, not the files its commit wrote, and a later manager may render the same inputs otherwise (a key
+renamed, a value changed). So `watch_action` and `verify_installation` read, as the person with their GitHub
+token, the values file the stage's merges left on record: the file a merged pull request wrote, else the
+file at the merge commit. A live value that is what that file holds, where the render differs, is the
+render's change since the commit, not the action's: the live drift check reads it *planned*, out of date,
+naming the action and that a reconcile applies the current render, and the stage keeps its state. With
+inputs handed over (`verify_installation`'s `inputs`) a leaf an input drives still *differs by input*. Once
+a check reads a leaf out of date, with the action's own inputs (the watch, `verify_installation` without
+`inputs`), the leaves the merge wrote that the render no longer carries — the old key of a renamed one —
+are held against the live values too (`committed` on the difference); an empty mapping the merge wrote is
+held by the entries another values source merges under it. A live value
+off what the merge wrote stays drift. The watch decides nothing when the file cannot be read;
+`verify_installation` then compares with the render alone, as it does for a call without a GitHub token.
+The leaves of the values file are what this covers: a probe or an object that a later render adds reads as
+before, and `verify_capability` holds the files on record against the current render alone.
+
 **The actor withdraws a merged action** with `deny_action` and the reason: one *failed* after its approval
 (a stage failed and rolled back, a wave stopped on a red probe), one *reverted*, and one that still reads
 *rolling out*, *waiting for the customer*, *enabled* or *drifted* once the revert is read at the call (none
