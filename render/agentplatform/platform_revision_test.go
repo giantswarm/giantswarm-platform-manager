@@ -38,17 +38,24 @@ func TestMusterCredentialsRevision(t *testing.T) {
 		for _, p := range result.Probes {
 			if p.ID == platformWorkloadsDimension && p.Kind == render.Condition && p.Namespace == platformNamespace && p.Resource == "Deployment" &&
 				p.Expect.Condition == "Available" && p.Expect.ConditionStatus == conditionTrue {
-				probed[p.Name] = true
+				probed["Deployment "+p.Name] = true
+			}
+			if p.ID == platformWorkloadsDimension && p.Kind == render.PodsRunning && p.Namespace == platformNamespace && p.Resource == "Pod" {
+				probed["Pods "+p.Name] = true
 			}
 		}
 		for _, c := range running {
-			if !probed[c.deployment] {
-				t.Errorf("%s: %s runs, but no %s probe reads Deployment %s/%s Available", shape, c.component, platformWorkloadsDimension, platformNamespace, c.deployment)
+			want := "Deployment " + c.deployment
+			if c.pods != "" {
+				want = "Pods " + c.pods
 			}
-			delete(probed, c.deployment)
+			if !probed[want] {
+				t.Errorf("%s: %s runs, but no %s probe reads %s in %s", shape, c.component, platformWorkloadsDimension, want, platformNamespace)
+			}
+			delete(probed, want)
 		}
 		if len(probed) > 0 {
-			t.Errorf("%s: %s probes Deployments no running consumer has: %v", shape, platformWorkloadsDimension, probed)
+			t.Errorf("%s: %s probes workloads no running consumer has: %v", shape, platformWorkloadsDimension, probed)
 		}
 		installation, _ := input["installation"].(map[string]any)["name"].(string)
 		name := installation + "-muster-credentials-revision"
