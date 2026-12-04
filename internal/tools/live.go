@@ -167,6 +167,15 @@ func (t *Tools) verifyLive(ctx context.Context, args map[string]any) (any, error
 		if opts.Cluster, err = t.d.Live.Cluster(ctx, token, id, name); err != nil {
 			return nil, err
 		}
+		// What the action's merges left on record, read as the person with
+		// their GitHub token where the call carries one: a value it wrote
+		// that the render no longer carries reads out of date, not drift.
+		// Without the read the render alone is the measure.
+		if record != nil && !actions.Settled(record.Status.State) {
+			if err := t.readCommitted(ctx, ToolVerifyInstallation, &opts, record, record.Status, name); err != nil {
+				t.d.Log.Info("live_verify_committed_skipped", identity.LogAttr(ctx), "action", record.Name, "installation", name, "error", err)
+			}
+		}
 	}
 	out := verify.CompareLive(ctx, opts)
 	if err := urlelicitationmcpgo.PendingInput(ctx); err != nil {

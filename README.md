@@ -305,6 +305,18 @@ a reverted action. The merge's change is read once per commit and kept (the comm
 modified or removed its parent's tree); each watch costs the repositories' trees at HEAD, validated as the
 person, and a revert found two requests more to name it.
 
+**A render change after the merge reads *out of date*, never *failed*.** The record keeps an action's
+inputs, not the files its commit wrote, and a later manager may render the same inputs otherwise (a key
+renamed, a value changed). So `watch_action` and `verify_installation` read, as the person with their GitHub
+token, the values file the stage's merges left on record: the file a merged pull request wrote, else the
+file at the merge commit. A live value that is what that file holds, at a leaf no input drives, where the
+render differs, is the render's change since the commit, not the action's: the live drift check reads it
+*planned*, out of date, naming the action and that a reconcile applies the current render, and the stage
+keeps its state. A live value off what the merge wrote stays drift. The watch decides nothing when the file
+cannot be read; `verify_installation` then compares with the render alone, as it does for a call without
+a GitHub token. The leaves of the values file are what this covers: a probe or an object that a later
+render adds reads as before.
+
 **The actor withdraws a merged action** with `deny_action` and the reason: one *failed* after its approval
 (a stage failed and rolled back, a wave stopped on a red probe), one *reverted*, and one that still reads
 *rolling out*, *waiting for the customer*, *enabled* or *drifted* once the revert is read at the call (none

@@ -366,6 +366,14 @@ type LiveOptions struct {
 	// inputs', which the files on record keep. The drift probes hold the live
 	// objects against render and kept entries.
 	Kept []plan.Kept
+	// Committed are the leaves of the values file an action's merge left on
+	// record (ValuesLeaves), CommittedBy that action: a live value off the
+	// render that is what the commit left at its leaf (WrittenAs), at a leaf
+	// no input drives, is the render's change since the commit, not drift —
+	// planned, out of date (outOfDate). nil where no commit was read: the
+	// render alone is the measure.
+	Committed   map[string]string
+	CommittedBy string
 	// Cluster reads the installation as the person; nil when there are no
 	// inputs on record (nothing is read then).
 	Cluster Cluster
@@ -1587,13 +1595,59 @@ func (x *executor) differences(object, prefix string, rendered, live map[string]
 }
 
 // difference is one place of the live object off the render at path: the
-// input that drives the leaf, and — for a leaf the live object lacks
-// (absent) under a key the capability's migrations name — the planned
-// change it is, as it is on the record.
+// input that drives the leaf, and the planned change it is — for a leaf the
+// live object lacks (absent) under a key the capability's migrations name,
+// as it is on the record; for one no input drives whose live value is what
+// the action's commit left there (committedAs), out of date.
 func (x *executor) difference(object, path, rendered, current string, absent bool) Difference {
 	d := Difference{Object: object, Path: path, Rendered: rendered, Current: current, Input: x.lv.driven[valuesKey+"#"+path], absent: absent}
 	d.Planned = x.lv.plannedChange(&d)
+	if d.Planned == "" && d.Input == "" && x.committedAs(d) {
+		d.Planned = outOfDate(x.opts.CommittedBy)
+	}
 	return d
+}
+
+// committedAs says whether the live value of difference d is what the
+// action's commit left at its leaf (LiveOptions.Committed): the same value
+// (WrittenAs), or, for a leaf the live object lacks, nothing at it or
+// beneath it. False where no commit was read.
+func (x *executor) committedAs(d Difference) bool {
+	committed := x.opts.Committed
+	if committed == nil || d.absent && under(committed, d.Path) {
+		return false
+	}
+	return WrittenAs(x.opts.Definition.Name, committed, d)
+}
+
+// outOfDate is the reason of a live value that is what action's commit left
+// on record while this manager renders the leaf otherwise: the installation
+// runs the commit, and the render changed after it. A planned change, never
+// drift — the action's commit did not cause it; a reconcile with this
+// manager applies the current render.
+func outOfDate(action string) string {
+	return "Out of date: the installation runs what action " + action + " committed, and this manager renders it otherwise since; reconcile again to apply the current render"
+}
+
+// WrittenAs says whether the live value of difference d is the one a commit
+// wrote at its path (written, the leaves of the capability's values file the
+// commit left, ValuesLeaves): none for a leaf the commit did not write, the
+// same value otherwise — the same set of entries for a list the plan merges
+// as a comma-joined set.
+func WrittenAs(capability string, written map[string]string, d Difference) bool {
+	value, ok := written[d.Path]
+	switch {
+	case !ok:
+		return d.Current == ""
+	case value == d.Current:
+		return true
+	case plan.JoinedList(ValuesSuffix(capability), d.Path):
+		want, got := plan.SplitJoined(value), plan.SplitJoined(d.Current)
+		slices.Sort(want)
+		slices.Sort(got)
+		return slices.Equal(want, got)
+	}
+	return false
 }
 
 // helmReleaseValues are the user values a HelmRelease reads: its valuesFrom
