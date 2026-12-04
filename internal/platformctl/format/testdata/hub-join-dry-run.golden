@@ -28,7 +28,7 @@ heron: enabled
     live-dex-client-secrets-loaded: identity Dex started after every referenced client Secret last changed its data, for every client of the dex patch with a secret reference
     live-kagent-flux-sa: secrets ServiceAccount kagent-flux
     live-credential-api-page: secrets https://credentials.<domain>/credentials/app.js answered 200 with credential-api's page script, where credentialApi.enabled is on
-    live-model-configs: runtime ModelConfigs in the kagent namespace
+    live-model-configs: runtime ModelConfigs in the kagent namespace, in public-agents after the change-over
     live-agent-models: runtime Agents in every namespace that name kagent's default-model-config, each with the HelmRelease that renders it (the 4 line)
     live-kagent-provider-values: runtime kagent HelmRelease .spec.values.providers (where the meta chart the installation resolves still takes kagent.providers)
     live-konfiguration-source: runtime Konfiguration agent-platform-konfiguration on its GitRepository's revision: behind within its reconciliation interval reads rolling, longer drifted
@@ -76,7 +76,7 @@ kestrel: enabled
     live-dex-client-secrets-loaded: identity Dex started after every referenced client Secret last changed its data, for every client of the dex patch with a secret reference
     live-kagent-flux-sa: secrets ServiceAccount kagent-flux
     live-credential-api-page: secrets https://credentials.<domain>/credentials/app.js answered 200 with credential-api's page script, where credentialApi.enabled is on
-    live-model-configs: runtime ModelConfigs in the kagent namespace
+    live-model-configs: runtime ModelConfigs in the kagent namespace, in public-agents after the change-over
     live-agent-models: runtime Agents in every namespace that name kagent's default-model-config, each with the HelmRelease that renders it (the 4 line)
     live-kagent-provider-values: runtime kagent HelmRelease .spec.values.providers (where the meta chart the installation resolves still takes kagent.providers)
     live-konfiguration-source: runtime Konfiguration agent-platform-konfiguration on its GitRepository's revision: behind within its reconciliation interval reads rolling, longer drifted

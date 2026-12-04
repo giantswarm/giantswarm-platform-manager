@@ -37,7 +37,7 @@ func (in *Input) CustomerActions() []render.CustomerAction {
 	if !in.kagent() {
 		return nil
 	}
-	actions := []render.CustomerAction{{Action: in.modelKeyNote(), Why: modelKeyWhy, Dimension: modelKeyDimension}}
+	actions := []render.CustomerAction{{Action: in.modelKeyNote(), Why: in.modelKeyWhy(), Dimension: modelKeyDimension}}
 	if in.Installation.ChartLine == lineFour {
 		actions = append(actions, render.CustomerAction{Action: agentModelsNote(), Why: agentModelsWhy, Dimension: agentModelsDimension})
 	}
