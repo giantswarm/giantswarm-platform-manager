@@ -45,8 +45,9 @@ secret values.
 
 Resource discovery and invocation use existing RBAC. Explicitly shared resources
 remain accessible across organizations; an organization name is not an extra
-permission boundary. The platform user and MCP-server viewer subject lists must
-be explicit and cannot contain broad system groups. Existing interactive clients
+permission boundary. The platform user list must be explicit and cannot contain
+broad system groups; so must the MCP-server viewer list when it is set, and when
+it is unset the viewers are the platform users. Existing interactive clients
 use `staffConnectors`; exchange-only connectors must have different IDs. Each
 hub's token-exchange client keeps only the connector its broker exchanges through,
 so `installation.federation.connectors` must name every hub in

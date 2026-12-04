@@ -252,3 +252,21 @@ func TestA2AEntryRefusesHubWithoutConnector(t *testing.T) {
 	_, err := Parse(input)
 	require.ErrorContains(t, err, "installation.federation.connectors to name every hub")
 }
+
+func TestA2AEntryViewersInheritUsers(t *testing.T) {
+	input, _ := a2aEntryInput(t)
+	input["tenants"].(map[string]any)["platform"].(map[string]any)["users"] = []any{map[string]any{fieldKind: "Group", fieldName: "staff:agents"}}
+	delete(input, "musterMcpServerViewers")
+	parsed, err := Parse(input)
+	require.NoError(t, err)
+	require.Nil(t, parsed.PlatformTenant.Viewers)
+	require.Nil(t, mapValue(parsed.configmapPatch(), "musterMcpServerViewers"))
+}
+
+func TestA2AEntryRefusesBroadUsersWithoutViewers(t *testing.T) {
+	input, _ := a2aEntryInput(t)
+	delete(input, "musterMcpServerViewers")
+	input["tenants"].(map[string]any)["platform"].(map[string]any)["users"] = []any{map[string]any{fieldKind: "Group", fieldName: "system:authenticated"}}
+	_, err := Parse(input)
+	require.ErrorContains(t, err, "broad system groups at tenants.platform.users")
+}
