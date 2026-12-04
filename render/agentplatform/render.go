@@ -749,15 +749,35 @@ var musterConsumers = []musterConsumer{
 
 func always(*Input) bool { return true }
 
-// runningMusterConsumers are the consumers that run on the installation.
+// runningMusterConsumers are the consumers that run on the installation, the
+// platform Valkey's Deployment named as the meta chart it resolves names it.
 func (in *Input) runningMusterConsumers() []musterConsumer {
 	var out []musterConsumer
 	for _, c := range musterConsumers {
 		if c.runs(in) {
+			if c.component == componentValkey {
+				c.deployment = in.valkeyDeployment()
+			}
 			out = append(out, c)
 		}
 	}
 	return out
+}
+
+// valkeyRenameChart is the meta chart release that names the platform Valkey
+// valkey instead of muster-valkey (giantswarm/giantswarm#39636). An
+// installation that follows stable releases resolves it once it is promoted
+// and this constant names the stable release.
+const valkeyRenameChart = "4.194.0-rc.3"
+
+// valkeyDeployment is the platform Valkey's Deployment on the installation:
+// valkey where the 4 line resolves valkeyRenameChart or later, muster-valkey
+// otherwise.
+func (in *Input) valkeyDeployment() string {
+	if in.Installation.ChartLine == lineFour && resolvable(valkeyRenameChart, in.Versions.Chart, in.ReleaseCandidates) {
+		return "valkey"
+	}
+	return "muster-valkey"
 }
 
 // musterChecksumValues are the muster chart's values the muster HelmRelease

@@ -90,7 +90,7 @@
   kind: Condition
   namespace: agent-platform
   resource: Deployment
-  name: muster-valkey
+  name: valkey
   expect:
     condition: Available
     conditionStatus: "True"
