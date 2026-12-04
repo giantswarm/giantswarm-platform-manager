@@ -33,10 +33,18 @@ const componentCredentialAPI = "credential-api" // #nosec G101 -- a component's 
 // and where it reads its Secret.
 const credentialAPINamespace = "agent-platform-credential-api"
 
-// credentialAPIChart is the first meta chart that installs credential-api
-// 0.2, whose chart takes podAnnotations; 0.1's closed schema refuses the
-// credentials revision's annotation.
-const credentialAPIChart = "4.188.0-rc.7" // #nosec G101 -- a chart version, not a value
+// credentialAPICandidate is the first meta chart release candidate that
+// installs credential-api 0.2 (giantswarm/agent-platform#1547,
+// v4.188.0-rc.7), whose chart takes podAnnotations; 0.1's closed schema
+// refuses the credentials revision's annotation. credentialAPIChart, the
+// floor of an installation that follows stable releases only, is the same
+// candidate, so such an installation is refused: the stable 4.188.0 carries
+// credential-api 0.2 too, and moving this floor to it is a decision of its
+// own.
+const (
+	credentialAPICandidate = "4.188.0-rc.7" // #nosec G101 -- a chart version, not a value
+	credentialAPIChart     = "4.188.0-rc.7" // #nosec G101 -- a chart version, not a value
+)
 
 // credentialAPIRevisionSecret carries credential-api's credentials revision
 // in the Flux namespace for the credential-api HelmRelease (valuesFrom),
@@ -143,7 +151,8 @@ func (in *Input) credentialAPISecrets(r *render.Result, add func(file string, f 
 // checkCredentialAPI refuses credential-api where the installation cannot
 // run it, and a managers list credential-api would refuse at start: the
 // managers without the switch, off the 4 chart line, a meta chart this
-// installation does not resolve at or above credentialAPIChart, a manager
+// installation does not resolve at or above credentialAPICandidate (it
+// follows release candidates) or credentialAPIChart (it does not), a manager
 // that is no ServiceAccount username or has no prefix, a prefix that is not
 // tenant-credential-<kind>- with kind a DNS label, and two managers whose
 // prefixes overlap.
@@ -158,8 +167,8 @@ func (in *Input) checkCredentialAPI() error {
 	if in.Installation.ChartLine != lineFour {
 		return in.refuseOffLineFour(inputCredentialAPI)
 	}
-	if !resolvable(credentialAPIChart, in.Versions.Chart, in.ReleaseCandidates) {
-		return refuse(fmt.Sprintf("%s needs the meta chart %s or later%s, and this installation resolves the meta chart from %s; move or lift the hold, or wait for the stable release", describe(inputCredentialAPI), credentialAPIChart, candidate(credentialAPIChart), orRange(in.Versions.Chart, in.chartSemver())))
+	if floor, ok := resolvable(credentialAPICandidate, credentialAPIChart, in.Versions.Chart, in.ReleaseCandidates); !ok {
+		return refuse(fmt.Sprintf("%s needs the meta chart %s or later%s, and this installation resolves the meta chart from %s; move or lift the hold, or wait for the stable release", describe(inputCredentialAPI), floor, candidate(floor, in.ReleaseCandidates), orRange(in.Versions.Chart, in.chartSemver())))
 	}
 	owners := map[string]string{}
 	for _, manager := range slices.Sorted(maps.Keys(c.Managers)) {

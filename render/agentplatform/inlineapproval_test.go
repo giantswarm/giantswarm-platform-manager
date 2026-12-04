@@ -25,13 +25,16 @@ const (
 	keyBackstage                 = "backstage"
 )
 
-// withInlineApprovalReleases takes the three releases as cut for the test.
+// withInlineApprovalReleases takes the three releases as cut for the test,
+// the meta chart's release the floor of every installation (no candidate).
 // Not parallel, like withGovernanceReleases.
 func withInlineApprovalReleases(t *testing.T, chart, muster, portal string) {
 	t.Helper()
-	c, m, p := InlineApprovalChart, InlineApprovalMuster, PortalWorkloadTokenChart
-	InlineApprovalChart, InlineApprovalMuster, PortalWorkloadTokenChart = chart, muster, portal
-	t.Cleanup(func() { InlineApprovalChart, InlineApprovalMuster, PortalWorkloadTokenChart = c, m, p })
+	c, cc, m, p := InlineApprovalChart, InlineApprovalChartCandidate, InlineApprovalMuster, PortalWorkloadTokenChart
+	InlineApprovalChart, InlineApprovalChartCandidate, InlineApprovalMuster, PortalWorkloadTokenChart = chart, "", muster, portal
+	t.Cleanup(func() {
+		InlineApprovalChart, InlineApprovalChartCandidate, InlineApprovalMuster, PortalWorkloadTokenChart = c, cc, m, p
+	})
 }
 
 // withStableReleases takes the three releases as cut as stable releases.

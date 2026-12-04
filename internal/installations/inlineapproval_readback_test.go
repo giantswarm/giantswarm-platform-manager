@@ -48,10 +48,10 @@ func TestInlineApprovalReadBack(t *testing.T) {
 // What the render writes reads back as the input on, and renders the same
 // patch again: a reconcile keeps the inline approval as it is.
 func TestInlineApprovalSurvivesAReconcile(t *testing.T) {
-	c, m, p := agentplatform.InlineApprovalChart, agentplatform.InlineApprovalMuster, agentplatform.PortalWorkloadTokenChart
-	agentplatform.InlineApprovalChart, agentplatform.InlineApprovalMuster, agentplatform.PortalWorkloadTokenChart = "4.190.0", "5.74.0", "3.53.0"
+	c, cc, m, p := agentplatform.InlineApprovalChart, agentplatform.InlineApprovalChartCandidate, agentplatform.InlineApprovalMuster, agentplatform.PortalWorkloadTokenChart
+	agentplatform.InlineApprovalChart, agentplatform.InlineApprovalChartCandidate, agentplatform.InlineApprovalMuster, agentplatform.PortalWorkloadTokenChart = "4.190.0", "", "5.74.0", "3.53.0"
 	t.Cleanup(func() {
-		agentplatform.InlineApprovalChart, agentplatform.InlineApprovalMuster, agentplatform.PortalWorkloadTokenChart = c, m, p
+		agentplatform.InlineApprovalChart, agentplatform.InlineApprovalChartCandidate, agentplatform.InlineApprovalMuster, agentplatform.PortalWorkloadTokenChart = c, cc, m, p
 	})
 	definition, found := FindCapability(AgentPlatform)
 	require.True(t, found)
