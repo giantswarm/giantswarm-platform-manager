@@ -338,6 +338,7 @@ func TestDefaults(t *testing.T) {
 	want["organizations"] = map[string]any{keyEnabled: false, "apiHostnames": []any{}, "commit": map[string]any{keyEnabled: false}, "portal": map[string]any{keyEnabled: false}}
 	want["governance"] = map[string]any{"mode": "trusted", "governedServers": map[string]any{}}
 	want["credentialApi"] = map[string]any{keyEnabled: false, "managers": map[string]any{}}
+	want["platformPublicNamespace"] = map[string]any{"changeOver": false}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("defaults %v, want %v", got, want)
 	}
@@ -518,6 +519,7 @@ func TestAgentPlatformReadsBackManagerChoices(t *testing.T) {
 		{"commit mode not on record", "cluster-manager:\n  installation:\n    name: rowan\n", map[string]any{}},
 		{"the former model-manager and agent-manager pins", "agent-manager:\n  github:\n    enabled: true\nmodel-manager:\n  github:\n    enabled: true\n", map[string]any{}},
 		{"the default agent on, written by hand", "components:\n  default-agent:\n    enabled: true\n", map[string]any{"defaultAgent.enabled": true}},
+		{"the change-over to the platform public namespace", "platformPublicNamespace:\n  changeOver: true\n", map[string]any{"platformPublicNamespace.changeOver": true}},
 		{"the default agent off with a model override", "components:\n  default-agent:\n    enabled: false\ndefaultAgent:\n  modelConfig: claude-sonnet\n", map[string]any{"defaultAgent.enabled": false, "defaultAgent.modelConfig": "claude-sonnet"}},
 		{"skill-manager sources with ref, path and readOnly", "skillManager:\n  sources:\n    - https://github.com/acme/skills\n    - url: https://github.com/acme/platform\n      ref: v4.200.0\n      path: skills\n      readOnly: false\n", map[string]any{"skillManager.sources": []any{"https://github.com/acme/skills", map[string]any{"url": "https://github.com/acme/platform", "ref": "v4.200.0", "path": "skills", "readOnly": false}}}},
 		{"skill-manager GitHub App", "skill-manager:\n  github:\n    app:\n      secretName: " + skillsApp + "\n", map[string]any{"skillManager.github.app.secretName": skillsApp}},                                                                                                                                                                                                                                                                                                            //nolint:gosec // a Secret's name in a fixture, no credential

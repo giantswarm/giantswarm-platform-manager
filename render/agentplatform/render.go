@@ -351,6 +351,7 @@ func (in *Input) configmapPatch() render.Map {
 		m = append(m, e(componentSkillManager, render.Map{e("github", github)}))
 	}
 	m = in.organizationsValues(m)
+	m = in.changeOverValues(m)
 	m = in.credentialAPIValues(m)
 	m = in.platformTenantValues(m)
 	m = in.governanceValues(m)
