@@ -31,7 +31,7 @@ func a2aEntryInput(t *testing.T) (map[string]any, map[string]string) {
 		}},
 	}}
 	input["tenants"] = map[string]any{"platform": map[string]any{"users": []any{}}}
-	input["musterMcpServerViewers"] = []any{map[string]any{fieldKind: "Group", fieldName: "staff:agents"}}
+	input["musterMcpServerViewers"] = []any{map[string]any{fieldKind: subjectGroup, fieldName: "staff:agents"}}
 	return input, secrets
 }
 
@@ -179,7 +179,7 @@ func TestA2AEntryRefusals(t *testing.T) {
 			a2aChoice(input)["staffConnectors"] = []any{a2aFixtureConnector}
 		}, "distinct from staffConnectors"},
 		{"broad RBAC", func(input map[string]any) {
-			input["musterMcpServerViewers"] = []any{map[string]any{fieldKind: "Group", fieldName: "system:authenticated"}}
+			input["musterMcpServerViewers"] = []any{map[string]any{fieldKind: subjectGroup, fieldName: groupAuthenticated}}
 		}, "broad system groups"},
 		{"staff connector", func(input map[string]any) { a2aChoice(input)["staffConnectors"] = []any{a2aFixtureConnector} }, "distinct from staffConnectors"},
 		{"duplicate issuer", func(input map[string]any) {
@@ -255,7 +255,7 @@ func TestA2AEntryRefusesHubWithoutConnector(t *testing.T) {
 
 func TestA2AEntryViewersInheritUsers(t *testing.T) {
 	input, _ := a2aEntryInput(t)
-	input["tenants"].(map[string]any)["platform"].(map[string]any)["users"] = []any{map[string]any{fieldKind: "Group", fieldName: "staff:agents"}}
+	input["tenants"].(map[string]any)["platform"].(map[string]any)["users"] = []any{map[string]any{fieldKind: subjectGroup, fieldName: "staff:agents"}}
 	delete(input, "musterMcpServerViewers")
 	parsed, err := Parse(input)
 	require.NoError(t, err)
@@ -266,7 +266,7 @@ func TestA2AEntryViewersInheritUsers(t *testing.T) {
 func TestA2AEntryRefusesBroadUsersWithoutViewers(t *testing.T) {
 	input, _ := a2aEntryInput(t)
 	delete(input, "musterMcpServerViewers")
-	input["tenants"].(map[string]any)["platform"].(map[string]any)["users"] = []any{map[string]any{fieldKind: "Group", fieldName: "system:authenticated"}}
+	input["tenants"].(map[string]any)["platform"].(map[string]any)["users"] = []any{map[string]any{fieldKind: subjectGroup, fieldName: groupAuthenticated}}
 	_, err := Parse(input)
 	require.ErrorContains(t, err, "broad system groups at tenants.platform.users")
 }
