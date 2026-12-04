@@ -184,7 +184,7 @@ func (t *Tools) watch(ctx context.Context, args map[string]any) (any, error) {
 	// later release succeeds after the next one.
 	recorded := len(st.Baselines)
 	if prev == actions.StateRollingOut || prev == actions.StateFailed {
-		recordBaselines(a, status, st, res)
+		recordBaselines(a, status, st, liveChecks(res))
 	}
 	// A refused render reads no Flux object and no probe: nothing moves the
 	// stage, and its message says why.

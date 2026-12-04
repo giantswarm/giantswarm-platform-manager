@@ -132,7 +132,9 @@ func (t *Tools) resyncAll(ctx context.Context, list []actions.Action) {
 // every stage whose pull requests are merged; it records what GitHub says
 // and moves the action: every pull request of the stage in flight merged →
 // rolling out (the approval recorded as merged without approval, by whom,
-// when no one decided), one closed unmerged → failed naming it, every merged
+// when no one decided; the releases that ran at the merges recorded, read
+// from the installation as the person — recordOutsideBaselines), one closed
+// unmerged → failed naming it, every merged
 // stage's marker gone from the default branch → removed, with the objects
 // the definition rendered on the installations when its Kustomization does
 // not prune. One write of the record; the review's thread is told of a move.
@@ -211,6 +213,7 @@ func (t *Tools) resync(ctx context.Context, c *gh.Client, id *identity.Identity,
 			if idx := a.StagePullRequests(st.Name); len(idx) > 0 && allMerged(&fresh, st.Name) {
 				status.Rollout = stages
 				startStage(&status, i)
+				t.recordOutsideBaselines(ctx, a, &status, i)
 				by := mergedBy(status.PullRequests, idx)
 				if status.Approval == nil || status.Approval.Decision == "" {
 					approval := *approvalOf(&status)
@@ -258,6 +261,29 @@ func (t *Tools) resync(ctx context.Context, c *gh.Client, id *identity.Identity,
 		t.tellStandup(ctx, out, *told)
 	}
 	return out, nil
+}
+
+// resyncTool names the resync in what a read it makes refuses: it runs
+// under every tool that reads a record.
+const resyncTool = "the resync of the action's record"
+
+// recordOutsideBaselines records on stage i of status, which the resync
+// starts for pull requests merged outside merge_action, the releases that
+// ran at their merges (recordBaselines), from the release histories read
+// as the person whose identity the call forwards (releaseHistories): the
+// manager learns of such a merge at this read, and Flux drops the release
+// that ran at it from the history once a later release succeeds after the
+// next one, which may be before the first watch. A read that is not possible
+// or fails records nothing and moves nothing: the first watch reads the
+// history again.
+func (t *Tools) recordOutsideBaselines(ctx context.Context, a *actions.Action, status *actions.Status, i int) {
+	st := &status.Rollout.Installations[i]
+	read, _, err := t.releaseHistories(ctx, a, st.Name, resyncTool)
+	if err != nil {
+		t.d.Log.Info("action_resync_baseline_skipped", identity.LogAttr(ctx), "action", a.Name, "installation", st.Name, "error", err)
+		return
+	}
+	recordBaselines(a, *status, st, read)
 }
 
 // revertedStage is one stage whose marker left the default branch again.
