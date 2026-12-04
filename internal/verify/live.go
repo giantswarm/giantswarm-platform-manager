@@ -373,10 +373,10 @@ type LiveOptions struct {
 	// that is what the commit left at its leaf (committedAs) is the render's
 	// change since the commit, not drift: planned, out of date (outOfDate) —
 	// at a leaf an input drives only with the action's own inputs, since one
-	// handed over differs by input. Once a check reads a difference so, the
-	// leaves the commit left that the render no longer carries are held
-	// against the live values as well (unrendered). nil where no commit was
-	// read: the render alone is the measure.
+	// handed over differs by input. Once a check reads a difference so, with
+	// the action's own inputs, the leaves the commit left that the render no
+	// longer carries are held against the live values as well (unrendered).
+	// nil where no commit was read: the render alone is the measure.
 	Committed   map[string]string
 	CommittedBy string
 	OwnInputs   bool
@@ -1646,10 +1646,13 @@ func (x *executor) committedAs(d Difference) bool {
 // render no longer carries — the old leaf of a key the render renamed, one
 // it dropped — where live (the live leaves under prefix, by their path below
 // it) does not hold them as the commit left them: drift, the commit being
-// the measure. Asked only once one of found reads out of date: the render
-// alone is the measure otherwise.
+// the measure. An empty mapping the commit left is held by the entries
+// another values source merges under it, as Helm merges mappings. Asked
+// only with the action's own inputs (LiveOptions.OwnInputs), once one of
+// found reads out of date: handed over, the inputs may leave a leaf out by
+// a choice of their own, and the render alone is the measure otherwise.
 func (x *executor) unrendered(object, prefix string, live map[string]string, found []Difference) []Difference {
-	if !slices.ContainsFunc(found, func(d Difference) bool { return d.outOfDate }) {
+	if !x.opts.OwnInputs || !slices.ContainsFunc(found, func(d Difference) bool { return d.outOfDate }) {
 		return nil
 	}
 	committed, rendered := x.lv.committed, x.lv.values
@@ -1658,7 +1661,7 @@ func (x *executor) unrendered(object, prefix string, live map[string]string, fou
 	}
 	var out []Difference
 	for p, want := range committed {
-		if _, ok := rendered[p]; ok {
+		if _, ok := rendered[p]; ok || want == "{}" && under(live, p) {
 			continue
 		}
 		if got, ok := live[p]; !ok || got != want {

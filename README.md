@@ -313,8 +313,10 @@ file at the merge commit. A live value that is what that file holds, where the r
 render's change since the commit, not the action's: the live drift check reads it *planned*, out of date,
 naming the action and that a reconcile applies the current render, and the stage keeps its state. With
 inputs handed over (`verify_installation`'s `inputs`) a leaf an input drives still *differs by input*. Once
-a check reads a leaf out of date, the leaves the merge wrote that the render no longer carries — the old
-key of a renamed one — are held against the live values too (`committed` on the difference). A live value
+a check reads a leaf out of date, with the action's own inputs (the watch, `verify_installation` without
+`inputs`), the leaves the merge wrote that the render no longer carries — the old key of a renamed one —
+are held against the live values too (`committed` on the difference); an empty mapping the merge wrote is
+held by the entries another values source merges under it. A live value
 off what the merge wrote stays drift. The watch decides nothing when the file cannot be read;
 `verify_installation` then compares with the render alone, as it does for a call without a GitHub token.
 The leaves of the values file are what this covers: a probe or an object that a later render adds reads as

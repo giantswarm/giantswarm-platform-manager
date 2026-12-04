@@ -833,21 +833,23 @@ func TestLiveDriftUnderAMigrationKeyIsPlanned(t *testing.T) {
 // and a leaf the live values lack that the commit wrote — empty, or with
 // entries beneath it — stay drift; so does a leaf of the commit the render
 // no longer carries, the old leaf of a renamed key, that the live values do
-// not hold as the commit left it. A leaf an input drives reads out of date
-// with the action's own inputs alone: handed over, it differs by input.
+// not hold as the commit left it — an empty mapping it wrote is held by the
+// entries another values source merges under it. A leaf an input drives
+// reads out of date with the action's own inputs alone: handed over, it
+// differs by input, and the commit's leaves the render lacks are not held.
 func TestLiveDriftHeldAgainstTheCommit(t *testing.T) {
 	const action, input = "reconcile-x-abc123", "some.input"
 	// The leaves, and the values the render, the commit and the live values
 	// hold at them.
 	const (
 		changed, off, empty, beneath, driven = "value-changed", "value-off", "written-empty", "written-beneath", "input-driven"
-		renamed, before, after               = "renamed", "before", "after"
+		renamed, before, after, merged       = "renamed", "before", "after", "merged-mapping"
 		valueNew, valueOld, valueOff         = "new", "old", "off-commit"
 	)
 	rendered := map[string]string{changed: valueNew, off: valueNew, renamed + "." + after: "v", empty: "x", beneath: "x", driven: valueNew}
-	committed := map[string]string{changed: valueOld, off: valueOld, renamed + "." + before: "v", empty: "", beneath + ".a": "1", driven: valueOld}
+	committed := map[string]string{changed: valueOld, off: valueOld, renamed + "." + before: "v", empty: "", beneath + ".a": "1", driven: valueOld, merged: "{}"}
 	withOldKey := func(old any) *recordingCluster {
-		values := map[string]any{changed: valueOld, off: valueOff, driven: valueOld}
+		values := map[string]any{changed: valueOld, off: valueOff, driven: valueOld, merged: map[string]any{"memory": "256Mi"}}
 		if old != nil {
 			values[renamed] = map[string]any{before: old}
 		}
@@ -883,10 +885,14 @@ func TestLiveDriftHeldAgainstTheCommit(t *testing.T) {
 		t.Errorf("the leaf the commit wrote beneath one the render changed: %+v", d)
 	}
 	if _, ok := got[renamed+"."+before]; ok || len(got) != 7 {
-		t.Errorf("the renamed key's old leaf held as the commit left it is no difference: %+v", got)
+		t.Errorf("the renamed key's old leaf held as the commit left it, and the empty mapping merged over, are no difference: %+v", got)
 	}
-	if d := run(withOldKey("v"), false)[driven]; d.Planned != "" || d.Input != input {
+	handed := run(withOldKey(nil), false)
+	if d := handed[driven]; d.Planned != "" || d.Input != input {
 		t.Errorf("an input's leaf with inputs handed over: %+v", d)
+	}
+	if _, ok := handed[renamed+"."+before]; ok || len(handed) != 6 {
+		t.Errorf("with inputs handed over the commit's leaves the render lacks are not held: %+v", handed)
 	}
 	for current, old := range map[string]any{valueOff: valueOff, "": nil} {
 		if d, ok := run(withOldKey(old), true)[renamed+"."+before]; !ok || d.Planned != "" || d.Committed != "v" || d.Current != current {
