@@ -204,7 +204,8 @@ func TestPlatformGovernanceWaitsForItsRelease(t *testing.T) {
 // meta chart renders no governance and fails the render of
 // governance.roleFloors, so the role floors are not written there; the
 // governed servers, which it does not read there, still are, so a choice on
-// record stays. At that release the floors are written again.
+// record stays. At that release the floors are written again, the hold read
+// as the meta chart reads it, in any form it reads.
 func TestPlatformRoleFloorsWaitForMustersRelease(t *testing.T) {
 	withGovernanceReleases(t)
 	for _, c := range []struct {
@@ -214,6 +215,10 @@ func TestPlatformRoleFloorsWaitForMustersRelease(t *testing.T) {
 		{"5.69.0", false},
 		{">=5.66.0 <6.0.0", false},
 		{testGovernanceMuster, true},
+		{"~" + testGovernanceMuster, true},
+		{"<6.0.0, >=" + testGovernanceMuster, true},
+		{"=" + testGovernanceMuster, true},
+		{">=" + testGovernanceMuster + "-0 <6.0.0", true},
 	} {
 		t.Run(c.hold, func(t *testing.T) {
 			input, secrets := governanceInput(t, map[string]any{keyGovernedServers: map[string]any{componentSkillManager: map[string]any{keySafe: []any{toolGetSkill}}}})

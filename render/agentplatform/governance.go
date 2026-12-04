@@ -117,6 +117,18 @@ func (in *Input) governanceRenders() bool {
 	return ok
 }
 
+// musterReadsGovernance says whether the meta chart renders muster's
+// governance for the muster this installation resolves, as the chart judges
+// it (agent-platform.componentFloorAtLeast, componentFloorAtLeast here): no
+// muster hold, or one whose floor, in any form the chart reads, is at or
+// above GovernanceMuster; also while GovernanceMuster is unset. The governed
+// refusal stays on the stricter MusterHoldBelowGovernance, which fails
+// closed on a hold it cannot read.
+func (in *Input) musterReadsGovernance() bool {
+	hold := in.Versions.Components[componentMuster]
+	return GovernanceMuster == "" || hold == "" || componentFloorAtLeast(hold, GovernanceMuster)
+}
+
 // withoutPlatformServers drops from the chosen governedServers the
 // platform's own entries as the definition renders them: read back from the
 // record they are no choice, and the render writes them again. An entry
@@ -140,10 +152,10 @@ func (g *Governance) withoutPlatformServers() {
 // decision #92) and the chosen mode (governance.mode, written only as
 // governed), and governedServers with the platform's own servers and the
 // chosen overrides by source, a dropped one as null. Under a muster hold
-// before GovernanceMuster the meta chart renders no governance and fails the
-// render of roleFloors, so the floors are left out there (governed is
-// refused there, checkGovernance); it does not read governedServers there,
-// so they are written and a choice on record stays.
+// before GovernanceMuster (musterReadsGovernance) the meta chart renders no
+// governance and fails the render of roleFloors, so the floors are left out
+// there (governed is refused there, checkGovernance); it does not read
+// governedServers there, so they are written and a choice on record stays.
 func (in *Input) governanceValues(m render.Map) render.Map {
 	if !in.governanceRenders() {
 		return m
@@ -154,7 +166,7 @@ func (in *Input) governanceValues(m render.Map) render.Map {
 	if g.Mode == GovernanceGoverned {
 		governance = append(governance, e("mode", GovernanceGoverned))
 	}
-	if !MusterHoldBelowGovernance(in.Versions.Components[componentMuster]) {
+	if in.musterReadsGovernance() {
 		floors := render.Map{}
 		for _, role := range slices.Sorted(maps.Keys(data.Platform.RoleFloors)) {
 			floors = append(floors, e(role, slices.Clone(data.Platform.RoleFloors[role])))
