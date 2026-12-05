@@ -233,6 +233,53 @@ func TestKeepAudiencesLeavesTheRenderWithNothingOnRecord(t *testing.T) {
 	}
 }
 
+func TestKeepSubtreesMusterNetworkPolicy(t *testing.T) {
+	const rendered = `muster:
+  muster:
+    oauth:
+      server:
+        existingSecret: muster-oauth
+`
+	const record = rendered + `  # muster reaches Dex through its public issuer.
+  networkPolicy:
+    principalDex:
+      enabled: false
+    principalAudienceServers:
+      - namespace: agents-example
+        podLabels:
+          app: example
+        port: 8080 # The example organization's tool server.
+`
+	for _, tc := range []struct {
+		name     string
+		paths    []string
+		want     string
+		wantKept []Kept
+	}{
+		{
+			name:     "with the definition's kept entries",
+			paths:    keptPlatformKeys,
+			want:     record,
+			wantKept: []Kept{{List: musterKey, Entry: "networkPolicy"}},
+		},
+		{name: "without kept entries", want: rendered},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			doc, ren, err := mapping([]byte(rendered))
+			require.NoError(t, err)
+			_, cur, err := mapping([]byte(record))
+			require.NoError(t, err)
+
+			var kept []Kept
+			keepSubtrees(ren, cur, tc.paths, &kept)
+			out, err := encode(doc)
+			require.NoError(t, err)
+			require.Equal(t, tc.want, string(out))
+			require.ElementsMatch(t, tc.wantKept, kept)
+		})
+	}
+}
+
 func TestKeepSubtreesLeavesTheRendersOwnKeyAndAPathThroughAScalar(t *testing.T) {
 	_, ren, err := mapping([]byte("kagent:\n  providers:\n    anthropic:\n      apiKeySecretRef: kagent-anthropic-key\nmuster:\n  resources: none\n"))
 	if err != nil {

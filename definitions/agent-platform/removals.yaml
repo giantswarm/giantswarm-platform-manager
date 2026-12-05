@@ -186,6 +186,11 @@ removals:
     reason: >-
       Kept: the tool server URLs muster may send an organization principal's token to are listed by hand here, per audience; they stay
       with the organization principals until the definition renders both
+  - key: configmap:muster.networkPolicy
+    kind: kept
+    reason: >-
+      Kept: muster's network policy lets it reach Dex and the tool servers of an organization principal's audiences here, so it
+      stays with the organization principals until the definition renders the network policy with them
   # The installation's own three servers by identity, the entry's url — the server's in-cluster Service as the
   # shared defaults register it, or the server on the installation's own base domain (<domain>: the fact, never a
   # wildcard). Any other entry is nobody's planned change: a registered server's home is its MCPServer object under
