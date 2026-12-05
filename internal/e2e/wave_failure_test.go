@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/giantswarm/gitops-commit/commit"
+	"github.com/giantswarm/gitops-commit/forge"
 	"github.com/mark3labs/mcp-go/client"
 	"github.com/stretchr/testify/require"
 
@@ -130,7 +130,7 @@ func threeStageWave(t *testing.T, st *stack) (actions.Action, *client.Client, *f
 	_, message, isError = decide(t, st.mcpClient(t, carolToken), tools.ToolApproveAction, map[string]any{tools.ArgAction: wave.Action.Name})
 	require.False(t, isError, message)
 	for _, pullRequest := range st.remote.PullRequests() {
-		st.remote.SetChecks(pullRequest.PullRequest, commit.ChecksSuccess)
+		st.remote.SetChecks(pullRequest.PullRequest, forge.ChecksSuccess)
 	}
 	merged, message, isError := mergeCall(t, actor, wave.Action.Name)
 	require.False(t, isError, message)

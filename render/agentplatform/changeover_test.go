@@ -9,10 +9,12 @@ import (
 )
 
 // The change-over is refused where the installation cannot take it, naming
-// the input: on the 3 chart line, whose meta chart has no such value, and
-// under a hold of the meta chart on 4.190.0, which takes the key and does
-// nothing with it. A hold on the release takes it.
-func TestChangeOverChartGate(t *testing.T) {
+// the input: on the 3 chart line, whose meta chart has no such value; under
+// a hold of the meta chart on 4.190.0, which takes the key and does nothing
+// with it; and with the organizations off, without which the meta chart
+// refuses the render, naming the organizations' switch and both ways out. A
+// hold on the release, with the organizations on, takes it.
+func TestChangeOverRefusals(t *testing.T) {
 	changeOver := map[string]any{"changeOver": true}
 	for _, c := range []struct {
 		name  string
@@ -29,6 +31,11 @@ func TestChangeOverChartGate(t *testing.T) {
 			input["versions"] = map[string]any{keyChart: "~4.190.0"}
 			return input, secrets
 		}, "needs the meta chart " + changeOverChart + " or later"},
+		{"the organizations off", func() (map[string]any, map[string]string) {
+			input, secrets := loadInput(t, shapeChangeOver)
+			delete(input, keyOrganizations)
+			return input, secrets
+		}, "turn the organizations on first (" + keyOrganizations + "." + keyEnabled + ": true), or turn the change-over off (" + inputChangeOver + ": false)"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			input, secrets := c.input()

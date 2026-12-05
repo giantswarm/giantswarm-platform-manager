@@ -12,11 +12,15 @@ import (
 const a2aFixtureConnector = "a2a-outside"
 const a2aFixtureApplication = "application"
 const a2aEmailUsernames = "email"
+const a2aFieldBaseDomain = "baseDomain"
 
 func a2aEntryInput(t *testing.T) (map[string]any, map[string]string) {
 	t.Helper()
 	input, secrets := loadInput(t, shapeOrganizationsApply)
 	input["installation"].(map[string]any)["kubernetesUsernameClaim"] = "sub"
+	input["installation"].(map[string]any)["federation"].(map[string]any)["connectors"] = []any{
+		map[string]any{"hub": portalCaseOwn, "customer": portalTenant, a2aFieldBaseDomain: "gopher.example.com", "first": true},
+	}
 	input["klausGateway"] = map[string]any{"a2aServer": map[string]any{
 		"enabled":           true,
 		"staffConnectors":   []any{"staff"},
@@ -27,7 +31,7 @@ func a2aEntryInput(t *testing.T) (map[string]any, map[string]string) {
 		}},
 	}}
 	input["tenants"] = map[string]any{"platform": map[string]any{"users": []any{}}}
-	input["musterMcpServerViewers"] = []any{map[string]any{fieldKind: "Group", fieldName: "staff:agents"}}
+	input["musterMcpServerViewers"] = []any{map[string]any{fieldKind: subjectGroup, fieldName: "staff:agents"}}
 	return input, secrets
 }
 
@@ -93,7 +97,7 @@ func TestA2AApplicationIdentity(t *testing.T) {
 	input, _ := a2aEntryInput(t)
 	installation := input["installation"].(map[string]any)
 	choice := a2aChoice(input)
-	choice["issuers"].([]any)[0].(map[string]any)["issuer"] = "https://dex." + installation["baseDomain"].(string)
+	choice["issuers"].([]any)[0].(map[string]any)["issuer"] = "https://dex." + installation[a2aFieldBaseDomain].(string)
 	choice["issuers"].([]any)[0].(map[string]any)["audience"] = "klaus-gateway-app"
 	choice["applications"] = []any{map[string]any{"id": a2aFixtureApplication, fieldName: "Application", "secretRef": map[string]any{fieldName: "application-client", fieldKey: "secret"}}}
 	parsed, err := Parse(input)
@@ -139,13 +143,14 @@ func TestA2AApplicationNameRefusals(t *testing.T) {
 		{"blank name", []any{application(a2aFixtureApplication, " ")}},
 		{"email name", []any{application(a2aFixtureApplication, "admin@example.com")}},
 		{"duplicate name", []any{application(a2aFixtureApplication, "Application"), application("second", "Application")}},
+		{"reserved name", []any{application(a2aFixtureApplication, "system:masters")}},
 	} {
 		t.Run(testCase.name, func(t *testing.T) {
 			input, _ := a2aEntryInput(t)
 			installation := input["installation"].(map[string]any)
 			choice := a2aChoice(input)
 			issuer := choice["issuers"].([]any)[0].(map[string]any)
-			issuer["issuer"] = "https://dex." + installation["baseDomain"].(string)
+			issuer["issuer"] = "https://dex." + installation[a2aFieldBaseDomain].(string)
 			issuer["audience"] = "klaus-gateway-app"
 			issuer["allowedClients"] = []any{a2aFixtureApplication, "second"}
 			choice["applications"] = testCase.applications
@@ -174,7 +179,7 @@ func TestA2AEntryRefusals(t *testing.T) {
 			a2aChoice(input)["staffConnectors"] = []any{a2aFixtureConnector}
 		}, "distinct from staffConnectors"},
 		{"broad RBAC", func(input map[string]any) {
-			input["musterMcpServerViewers"] = []any{map[string]any{fieldKind: "Group", fieldName: "system:authenticated"}}
+			input["musterMcpServerViewers"] = []any{map[string]any{fieldKind: subjectGroup, fieldName: groupAuthenticated}}
 		}, "broad system groups"},
 		{"staff connector", func(input map[string]any) { a2aChoice(input)["staffConnectors"] = []any{a2aFixtureConnector} }, "distinct from staffConnectors"},
 		{"duplicate issuer", func(input map[string]any) {
@@ -227,4 +232,41 @@ func TestA2AEntryRouteOmitsUntrustedEmail(t *testing.T) {
 	require.NoError(t, err)
 	issuers := mapValue(parsed.a2aRoute(), "issuers").([]render.Map)
 	require.Nil(t, mapValue(issuers[0], "trustAssertedEmail"))
+}
+
+func TestA2AEntryKeepsHubExchangeConnector(t *testing.T) {
+	input, _ := a2aEntryInput(t)
+	parsed, err := Parse(input)
+	require.NoError(t, err)
+	connector := parsed.HubExchangeConnectors[portalCaseOwn]
+	require.NotEmpty(t, connector)
+	require.NotContains(t, a2aChoice(input)["staffConnectors"], connector)
+	clients := mapValue(mapValue(parsed.dexPatch(), "oidc").(render.Map), "extraStaticClients").(render.Map)
+	hubClient := mapValue(clients, parsed.targetClient(portalCaseOwn)).(render.Map)
+	require.Equal(t, []string{connector}, mapValue(hubClient, "allowedConnectors"))
+}
+
+func TestA2AEntryRefusesHubWithoutConnector(t *testing.T) {
+	input, _ := a2aEntryInput(t)
+	delete(input["installation"].(map[string]any)["federation"].(map[string]any), "connectors")
+	_, err := Parse(input)
+	require.ErrorContains(t, err, "installation.federation.connectors to name every hub")
+}
+
+func TestA2AEntryViewersInheritUsers(t *testing.T) {
+	input, _ := a2aEntryInput(t)
+	input["tenants"].(map[string]any)["platform"].(map[string]any)["users"] = []any{map[string]any{fieldKind: subjectGroup, fieldName: "staff:agents"}}
+	delete(input, "musterMcpServerViewers")
+	parsed, err := Parse(input)
+	require.NoError(t, err)
+	require.Nil(t, parsed.PlatformTenant.Viewers)
+	require.Nil(t, mapValue(parsed.configmapPatch(), "musterMcpServerViewers"))
+}
+
+func TestA2AEntryRefusesBroadUsersWithoutViewers(t *testing.T) {
+	input, _ := a2aEntryInput(t)
+	delete(input, "musterMcpServerViewers")
+	input["tenants"].(map[string]any)["platform"].(map[string]any)["users"] = []any{map[string]any{fieldKind: subjectGroup, fieldName: groupAuthenticated}}
+	_, err := Parse(input)
+	require.ErrorContains(t, err, "broad system groups at tenants.platform.users")
 }

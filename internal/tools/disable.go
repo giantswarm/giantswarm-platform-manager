@@ -7,7 +7,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/giantswarm/gitops-commit/commit"
+	"github.com/giantswarm/gitops-commit/forge"
 	"github.com/giantswarm/gitops-commit/provenance"
 	"github.com/mark3labs/mcp-go/mcp"
 
@@ -469,8 +469,8 @@ func (t *Tools) disableCommit(ctx context.Context, args map[string]any) (any, er
 // deleted file is removed from the tree, an edited one written as the plan
 // has it. An edited file is never one the repository's .sops.yaml encrypts:
 // the manager decrypts nothing, so it edits no encrypted file.
-func (t *Tools) openRemovals(ctx context.Context, c *gh.Client, a *actions.Action, d plan.Disablement, remote commit.Remote, title, body string) ([]actions.PullRequest, error) {
-	req := commit.Request{Branch: branchPrefix + a.Name + "/" + d.Name, Title: title, Body: body}
+func (t *Tools) openRemovals(ctx context.Context, c *gh.Client, a *actions.Action, d plan.Disablement, remote forge.Remote, title, body string) ([]actions.PullRequest, error) {
+	req := forge.Request{Branch: branchPrefix + a.Name + "/" + d.Name, Title: title, Body: body}
 	var prs []actions.PullRequest
 	for _, pl := range d.PullRequests {
 		if err := ctx.Err(); err != nil {
@@ -513,7 +513,7 @@ func (t *Tools) openRemovals(ctx context.Context, c *gh.Client, a *actions.Actio
 		if err != nil {
 			return prs, err
 		}
-		opened, err := t.openCommitPullRequest(ctx, a, remote, req, commit.Change{Location: loc, Files: files}, d.Name)
+		opened, err := t.openCommitPullRequest(ctx, a, remote, req, forge.Change{Location: loc, Files: files}, d.Name)
 		prs = append(prs, opened...)
 		if err != nil {
 			return prs, remoteError(pl.Repository, err)

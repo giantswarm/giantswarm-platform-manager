@@ -12,7 +12,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/giantswarm/gitops-commit/commit"
+	"github.com/giantswarm/gitops-commit/forge"
 	"github.com/mark3labs/mcp-go/client"
 
 	"github.com/giantswarm/giantswarm-platform-manager/internal/actions"
@@ -148,7 +148,7 @@ func TestDisableCommitsTheRemovalAndReadsNotEnabled(t *testing.T) {
 		t.Fatalf("approve: %s", text)
 	}
 	for _, pr := range st.remote.PullRequests()[prsBefore:] {
-		st.remote.SetChecks(pr.PullRequest, commit.ChecksSuccess)
+		st.remote.SetChecks(pr.PullRequest, forge.ChecksSuccess)
 	}
 	if m, text, isErr := mergeCall(t, aliceC, name); isErr || m.Action == nil || len(m.Merged) != 2 {
 		t.Fatalf("merge: %v %s", isErr, text)
