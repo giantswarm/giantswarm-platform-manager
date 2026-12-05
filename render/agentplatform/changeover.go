@@ -13,8 +13,12 @@ type PlatformPublicNamespace struct {
 	ChangeOver bool `json:"changeOver"`
 }
 
-// inputChangeOver is the input, by its schema path.
-const inputChangeOver = "platformPublicNamespace.changeOver"
+// The inputs, by their schema paths: the change-over, and the organizations'
+// switch it needs.
+const (
+	inputChangeOver           = "platformPublicNamespace.changeOver"
+	inputOrganizationsEnabled = "organizations.enabled"
+)
 
 // changeOverChart is the first meta chart that carries the change-over out
 // (giantswarm/agent-platform#1575, from 4.191.0-rc.1). 4.190.0 already takes
@@ -52,11 +56,14 @@ func (in *Input) changeOverValues(m render.Map) render.Map {
 	return append(m, e("platformPublicNamespace", render.Map{e("changeOver", true)}))
 }
 
-// checkChangeOver refuses the change-over off the 4 chart line and where the
-// installation does not resolve a meta chart at or above changeOverChart.
-// The meta chart's own refusals (the organizations off, an
-// agent-platform-operator below the release with the copies in public-agents)
-// stay the chart's.
+// checkChangeOver refuses the change-over off the 4 chart line, where the
+// installation does not resolve a meta chart at or above changeOverChart,
+// and with the organizations off, each typed or read back from the record
+// alike: public-agents exists only with the organizations, so the meta chart
+// would fail the release's render after the merge
+// (agent-platform.validatePlatformChangeOver). Refused here, nothing is
+// committed. The meta chart's refusal of an agent-platform-operator below the
+// release with the copies in public-agents stays the chart's.
 func (in *Input) checkChangeOver() error {
 	if !in.changeOver() {
 		return nil
@@ -66,6 +73,9 @@ func (in *Input) checkChangeOver() error {
 	}
 	if !resolvable(changeOverChart, in.Versions.Chart, in.ReleaseCandidates) {
 		return refuse(fmt.Sprintf("%s needs the meta chart %s or later%s, the first that carries the change-over out, and this installation resolves the meta chart from %s; move or lift the hold first", describe(inputChangeOver), changeOverChart, candidate(changeOverChart), orRange(in.Versions.Chart, in.chartSemver())))
+	}
+	if !in.Organizations.Enabled {
+		return refuse(fmt.Sprintf("%s needs %s, and the organizations are off: public-agents, where the change-over moves the platform's shared agents, exists only with the organizations, so the meta chart refuses the render; turn the organizations on first (%s: true), or turn the change-over off (%s: false)", describe(inputChangeOver), describe(inputOrganizationsEnabled), inputOrganizationsEnabled, inputChangeOver))
 	}
 	return nil
 }

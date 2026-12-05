@@ -15,7 +15,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/giantswarm/gitops-commit/commit"
+	"github.com/giantswarm/gitops-commit/forge"
 
 	"github.com/giantswarm/giantswarm-platform-manager/internal/actions"
 	"github.com/giantswarm/giantswarm-platform-manager/internal/installations"
@@ -77,7 +77,7 @@ func approveAndMerge(t *testing.T, st *stack, name string) actions.Action {
 		t.Fatalf("carol's approve: %s", text)
 	}
 	for _, pr := range st.remote.PullRequests() {
-		st.remote.SetChecks(pr.PullRequest, commit.ChecksSuccess)
+		st.remote.SetChecks(pr.PullRequest, forge.ChecksSuccess)
 	}
 	m, text, isErr := mergeCall(t, st.mcpClient(t, aliceToken), name)
 	if isErr || len(m.Merged) == 0 || m.Action == nil {
@@ -163,7 +163,7 @@ func TestGovernanceChangeOnATestInstallationNeedsASecondPerson(t *testing.T) {
 		t.Fatalf("the actor's approve under a new login: %v %s", isErr, text)
 	}
 	for _, pr := range st.remote.PullRequests() {
-		st.remote.SetChecks(pr.PullRequest, commit.ChecksSuccess)
+		st.remote.SetChecks(pr.PullRequest, forge.ChecksSuccess)
 	}
 	if m, text, isErr := mergeCall(t, aliceC, a.Name); isErr || len(m.Merged) != 0 || !strings.Contains(m.Message, "waits for the team's approval") {
 		t.Fatalf("merge before the approval: %v %s", isErr, text)
@@ -371,7 +371,7 @@ func TestGovernanceMergedOutsideTheManagerIsAudited(t *testing.T) {
 	if isErr || out.Action == nil {
 		t.Fatalf("commit: %v %s", isErr, text)
 	}
-	var configs commit.PullRequest
+	var configs forge.PullRequest
 	for _, pr := range st.remote.PullRequests() {
 		if pr.Repository.String() == acmeConfigs {
 			configs = pr.PullRequest
@@ -549,7 +549,7 @@ func TestTheReviewedGovernanceIsRecordedAtTheMerge(t *testing.T) {
 		t.Fatalf("a change without governance: %v %s", isErr, text)
 	}
 	for _, pr := range st.remote.PullRequests() {
-		st.remote.SetChecks(pr.PullRequest, commit.ChecksSuccess)
+		st.remote.SetChecks(pr.PullRequest, forge.ChecksSuccess)
 	}
 	if _, text, isErr := mergeCall(t, aliceC, next.Action.Name); isErr {
 		t.Fatalf("merge: %s", text)
@@ -755,15 +755,15 @@ func TestTheRecordWaitsForTheWholeStage(t *testing.T) {
 		t.Fatalf("approve: %s", text)
 	}
 	prs := st.remote.PullRequests()
-	st.remote.SetChecks(prs[0].PullRequest, commit.ChecksSuccess)
-	st.remote.SetChecks(prs[1].PullRequest, commit.ChecksPending)
+	st.remote.SetChecks(prs[0].PullRequest, forge.ChecksSuccess)
+	st.remote.SetChecks(prs[1].PullRequest, forge.ChecksPending)
 	if m, text, isErr := mergeCall(t, aliceC, out.Action.Name); isErr || m.Waiting == "" {
 		t.Fatalf("merge with a pending check: %v %s", isErr, text)
 	}
 	if r := record(t, st); r != nil {
 		t.Fatalf("a record while the stage waits: %+v", r)
 	}
-	st.remote.SetChecks(prs[1].PullRequest, commit.ChecksSuccess)
+	st.remote.SetChecks(prs[1].PullRequest, forge.ChecksSuccess)
 	if _, text, isErr := mergeCall(t, aliceC, out.Action.Name); isErr {
 		t.Fatalf("merge: %s", text)
 	}

@@ -30,7 +30,8 @@ import (
 	"k8s.io/client-go/dynamic"
 	dynamicfake "k8s.io/client-go/dynamic/fake"
 
-	"github.com/giantswarm/gitops-commit/commit"
+	"github.com/giantswarm/gitops-commit/forge"
+	"github.com/giantswarm/gitops-commit/forge/forgetest"
 
 	"github.com/giantswarm/giantswarm-platform-manager/internal/actions"
 	"github.com/giantswarm/giantswarm-platform-manager/internal/approvals"
@@ -81,7 +82,7 @@ type stack struct {
 	// dyn is the fake hub API server the Action records are seeded into.
 	dyn dynamic.Interface
 	// remote is gitops-commit's in-process remote the commits land on.
-	remote *commit.Fake
+	remote *forgetest.Remote
 	// logs is everything the server logged at Info and above.
 	logs *syncBuffer
 	// committedAs is the caller the test write's Commit ran as.
@@ -130,7 +131,7 @@ func newStack(t *testing.T, options ...func(*tools.Deps)) *stack {
 	if err := os.WriteFile(tokenFile, []byte(fixtureSA+"\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	st := &stack{ghs: newFakeGitHub(t, logins), probes: newFakeProbes(t), remote: commit.NewFake(), logs: logs, gateway: newFakeGateway(t),
+	st := &stack{ghs: newFakeGitHub(t, logins), probes: newFakeProbes(t), remote: forgetest.NewRemote(), logs: logs, gateway: newFakeGateway(t),
 		dyn: dynamicfake.NewSimpleDynamicClientWithCustomListKinds(runtime.NewScheme(), map[schema.GroupVersionResource]string{actions.GVR: actions.Kind + "List", actions.RecordGVR: actions.RecordKind + "List"}),
 		dex: newFakeDex(t), inst: newFakeInstallation(), pulls: map[string]pullFacts{}}
 	st.ghs.pull = st.pullState
@@ -151,7 +152,7 @@ func newStack(t *testing.T, options ...func(*tools.Deps)) *stack {
 		// read straight after — the record's picture and the trees alike.
 		ResyncInterval: time.Nanosecond,
 		Files:          gh.NewFiles(0),
-		Remote: func(token string) (commit.Remote, error) {
+		Remote: func(token string) (forge.Remote, error) {
 			return asRemote{Remote: st.remote, login: logins[token], st: st}, nil
 		},
 		Approvals: approvals.Config{GatewayURL: st.gateway.URL, Team: reviewTeam, Channel: reviewChannel, NoticeChannel: noticeChannel, StandupChannel: standupChannel, GovernanceTeam: governanceTeam, TokenFile: tokenFile},
@@ -387,7 +388,7 @@ const (
 	standupChannel = "C-fixture-standup"
 )
 
-func (st *stack) record(login, op string, pr commit.PullRequest) {
+func (st *stack) record(login, op string, pr forge.PullRequest) {
 	st.mu.Lock()
 	defer st.mu.Unlock()
 	st.remoteCalls = append(st.remoteCalls, fmt.Sprintf("%s %s %s#%d", login, op, pr.Repository, pr.Number))

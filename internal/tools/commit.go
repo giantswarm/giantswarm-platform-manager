@@ -12,7 +12,8 @@ import (
 
 	"k8s.io/client-go/util/retry"
 
-	"github.com/giantswarm/gitops-commit/commit"
+	"github.com/giantswarm/gitops-commit/forge"
+	forgegithub "github.com/giantswarm/gitops-commit/forge/github"
 	"github.com/giantswarm/gitops-commit/provenance"
 	"github.com/giantswarm/gitops-commit/sopsenc"
 
@@ -35,16 +36,16 @@ const SopsConfig = ".sops.yaml"
 
 // RemoteFactory opens the git remote a commit lands on, with the caller's
 // token — never one of the manager's.
-type RemoteFactory func(token string) (commit.Remote, error)
+type RemoteFactory func(token string) (forge.Remote, error)
 
 // GitHubRemote is the production remote: GitHub at apiURL (empty:
 // api.github.com), as the person whose token the call carries.
 func GitHubRemote(apiURL string) RemoteFactory {
-	return func(token string) (commit.Remote, error) {
+	return func(token string) (forge.Remote, error) {
 		if apiURL == "" {
-			return commit.NewGitHub(token)
+			return forgegithub.New(token)
 		}
-		return commit.NewGitHub(token, commit.WithBaseURL(apiURL))
+		return forgegithub.New(token, forgegithub.WithBaseURL(apiURL))
 	}
 }
 
@@ -258,12 +259,12 @@ func (t *Tools) capabilityCommit(ctx context.Context, tool string, args map[stri
 // placeholders, a plain file byte-equal to the plan. It answers the pull
 // requests opened (also on error, for the record) and the repositories left
 // with nothing to commit.
-func (t *Tools) openPullRequests(ctx context.Context, env *planned, a *actions.Action, p plan.Installation, planned []plan.PullRequest, rendered render.Fileset, remote commit.Remote, title, body string, values map[string]string) ([]actions.PullRequest, []string, error) {
+func (t *Tools) openPullRequests(ctx context.Context, env *planned, a *actions.Action, p plan.Installation, planned []plan.PullRequest, rendered render.Fileset, remote forge.Remote, title, body string, values map[string]string) ([]actions.PullRequest, []string, error) {
 	targets, err := targetsOf(ctx, env.c, p, rendered, env.byName[p.Name], env.hub, values)
 	if err != nil {
 		return nil, nil, err
 	}
-	req := commit.Request{Branch: branchPrefix + a.Name + "/" + p.Name, Title: title, Body: body}
+	req := forge.Request{Branch: branchPrefix + a.Name + "/" + p.Name, Title: title, Body: body}
 	var prs []actions.PullRequest
 	var unchanged []string
 	for _, pl := range planned {
@@ -297,7 +298,7 @@ func (t *Tools) openPullRequests(ctx context.Context, env *planned, a *actions.A
 		if err != nil {
 			return prs, unchanged, err
 		}
-		opened, err := t.openCommitPullRequest(ctx, a, remote, req, commit.Change{Location: loc, Files: files}, p.Name)
+		opened, err := t.openCommitPullRequest(ctx, a, remote, req, forge.Change{Location: loc, Files: files}, p.Name)
 		prs = append(prs, opened...)
 		if err != nil {
 			return prs, unchanged, remoteError(pl.Repository, err)
@@ -354,16 +355,16 @@ func commitActive(a *actions.Action) error {
 }
 
 type openingRemote struct {
-	commit.Remote
+	forge.Remote
 	attempted bool
 }
 
-func (r *openingRemote) OpenPullRequest(ctx context.Context, repository commit.Repository, head, base, title, body string) (commit.PullRequest, error) {
+func (r *openingRemote) OpenPullRequest(ctx context.Context, repository forge.Repository, head, base, title, body string) (forge.PullRequest, error) {
 	r.attempted = true
 	return r.Remote.OpenPullRequest(ctx, repository, head, base, title, body)
 }
 
-func (t *Tools) openCommitPullRequest(ctx context.Context, a *actions.Action, remote commit.Remote, request commit.Request, change commit.Change, installation string) ([]actions.PullRequest, error) {
+func (t *Tools) openCommitPullRequest(ctx context.Context, a *actions.Action, remote forge.Remote, request forge.Request, change forge.Change, installation string) ([]actions.PullRequest, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
@@ -381,7 +382,7 @@ func (t *Tools) openCommitPullRequest(ctx context.Context, a *actions.Action, re
 		return nil, err
 	}
 	trackedRemote := &openingRemote{Remote: remote}
-	opened, openErr := commit.Open(ctx, trackedRemote, request, []commit.Change{change})
+	opened, openErr := forge.Open(ctx, trackedRemote, request, []forge.Change{change})
 	if openErr != nil && !trackedRemote.attempted {
 		recordErr := t.recordCommitStatus(ctx, a, func(status *actions.Status) error {
 			status.Commit.Pending = slices.DeleteFunc(status.Commit.Pending, func(pending actions.PullRequestIntent) bool { return pending == intent })
@@ -503,7 +504,7 @@ func (t *Tools) record(ctx context.Context, spec actions.Spec, status actions.St
 // the record and in the answer, for deny_action. Without a remote (a merge
 // whose head moved: the pull request carries someone's commit) they stay
 // open, and the answer says so.
-func (t *Tools) fail(ctx context.Context, tool string, a *actions.Action, remote commit.Remote, prs []actions.PullRequest, cause error) error {
+func (t *Tools) fail(ctx context.Context, tool string, a *actions.Action, remote forge.Remote, prs []actions.PullRequest, cause error) error {
 	var left []string
 	open := len(openPRs(prs))
 	if remote != nil && open > 0 {
@@ -562,7 +563,7 @@ func (t *Tools) fail(ctx context.Context, tool string, a *actions.Action, remote
 // closeOpen closes every open pull request of prs as the remote's person,
 // deleting the branch, and marks it closed in place. It answers what could
 // not be closed, each with its error.
-func closeOpen(ctx context.Context, remote commit.Remote, prs []actions.PullRequest) []string {
+func closeOpen(ctx context.Context, remote forge.Remote, prs []actions.PullRequest) []string {
 	var left []string
 	for i, pr := range prs {
 		if pr.State != actions.PullRequestOpen {
@@ -927,7 +928,7 @@ func suppliedByTarget(secrets map[string]string, targets []plan.Installation) (m
 
 // remoteError says what GitHub refused and what the person can do about it.
 func remoteError(repository string, err error) error {
-	if auth, ok := errors.AsType[*commit.AuthError](err); ok {
+	if auth, ok := errors.AsType[*forge.AuthError](err); ok {
 		return fmt.Errorf("GitHub refused your token on %s (%s, HTTP %d): the App %s must be installed on the repository with contents: write and pull requests: write, and you must be able to write there — %w", repository, auth.Op, auth.Status, ToolPrefix, err)
 	}
 	return fmt.Errorf("%s: %w", repository, err)

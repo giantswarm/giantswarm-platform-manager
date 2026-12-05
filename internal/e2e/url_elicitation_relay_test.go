@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/giantswarm/gitops-commit/commit"
+	"github.com/giantswarm/gitops-commit/forge"
 	"github.com/giantswarm/mcp-oauth/providers"
 	"github.com/giantswarm/mcp-oauth/requeststate"
 	"github.com/giantswarm/mcp-oauth/security"
@@ -338,7 +338,7 @@ func TestMergeActionRelaysMustersSignInBeforeItMerges(t *testing.T) {
 		t.Fatalf("approve: %s", text)
 	}
 	for _, pr := range st.remote.PullRequests() {
-		st.remote.SetChecks(pr.PullRequest, commit.ChecksSuccess)
+		st.remote.SetChecks(pr.PullRequest, forge.ChecksSuccess)
 	}
 	st.muster.asksToSignIn(liveAdmin)
 	c := st.elicitingClient(t, st.dex.token(t, liveAdmin, []string{liveAudience}, time.Hour), true, mcp.LATEST_PROTOCOL_VERSION)

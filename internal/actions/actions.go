@@ -312,9 +312,11 @@ type InstallationRollout struct {
 	// applied on this customer installation: once, at its first enabled.
 	NoticedAt *time.Time `json:"noticedAt,omitempty"`
 	// Baselines are the Helm releases that ran at the stage's merges, as
-	// merge_action read them right before the merge or the watch first read
-	// them in a release history: what the watch proves a release with the
-	// merged values against once Flux's history no longer keeps them.
+	// merge_action read them right before the merge, as the resync that
+	// started a stage merged outside merge_action read them in a release
+	// history, or as the watch first read them there: what the watch proves a
+	// release with the merged values against once Flux's history no longer
+	// keeps them.
 	Baselines []ReleaseBaseline `json:"baselines,omitempty"`
 }
 
