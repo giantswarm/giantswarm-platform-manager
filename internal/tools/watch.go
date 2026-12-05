@@ -173,6 +173,9 @@ func (t *Tools) watch(ctx context.Context, args map[string]any) (any, error) {
 	opts := verify.LiveOptions{Definition: def, Installation: st.Name, State: settledState(st.State),
 		Inputs: verify.Inputs{Source: "action " + a.Name, Values: inputs, Typed: a.Spec.Inputs}, Kept: current.KeptOnRecord(st.Name), Cluster: cluster, Probes: t.d.Probes, Person: id.String(), AnonymousProbes: true, Rollout: true, BrowseOnly: agentplatform.BrowseOnly(st.Name), Log: t.d.Log}
 	liveRecord(&opts, *a, st.Name)
+	if err := t.readCommitted(ctx, ToolWatchAction, &opts, a, status, st.Name, true); err != nil {
+		return nil, fmt.Errorf("%s: what the merges of %s left on record for %s could not be read as you: %w; nothing is decided — call again", ToolWatchAction, a.Name, st.Name, err)
+	}
 	res := verify.CompareLive(ctx, opts)
 	if err := urlelicitationmcpgo.PendingInput(ctx); err != nil {
 		return nil, err
@@ -184,7 +187,7 @@ func (t *Tools) watch(ctx context.Context, args map[string]any) (any, error) {
 	// later release succeeds after the next one.
 	recorded := len(st.Baselines)
 	if prev == actions.StateRollingOut || prev == actions.StateFailed {
-		recordBaselines(a, status, st, res)
+		recordBaselines(a, status, st, liveChecks(res))
 	}
 	// A refused render reads no Flux object and no probe: nothing moves the
 	// stage, and its message says why.

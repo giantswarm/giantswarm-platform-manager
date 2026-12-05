@@ -16,6 +16,14 @@ A supplied state without an answer keeps the pending interaction, so
 `merge_action` and `watch_action` cannot perform effects around that prompt.
 Sealing failures fail the call instead of returning incomplete checks.
 
+The record's resync runs first in both tools. When it starts a stage whose
+pull requests were merged outside the manager, it reads the stage's release
+histories through Muster as the person, so a URL interaction can come from
+that read too. `merge_action` then refuses (the stage is rolling out), and the
+caller gets the interaction in place of that refusal; the retry, with no read
+left to answer, returns the refusal. The resync's read records nothing when
+it is not answered.
+
 The protocol contracts are [MCP multi round-trip requests](https://modelcontextprotocol.io/specification/2026-07-28/basic/patterns/mrtr)
 and [URL elicitation](https://modelcontextprotocol.io/specification/2026-07-28/client/elicitation).
 

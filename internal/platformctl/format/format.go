@@ -697,6 +697,11 @@ func (p *printer) dimension(d verify.Dimension) {
 		case diff.Input != "":
 			cause = "input " + diff.Input
 		}
+		if diff.Committed != "" {
+			// A leaf the render no longer carries, held against the commit.
+			p.f("      %s: committed %q, current %q (%s)\n", where, diff.Committed, diff.Current, cause)
+			continue
+		}
 		p.f("      %s: rendered %q, current %q (%s)\n", where, diff.Rendered, diff.Current, cause)
 	}
 	if pr := d.Probe; pr != nil {

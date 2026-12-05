@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/giantswarm/gitops-commit/commit"
+	"github.com/giantswarm/gitops-commit/forge/forgetest"
 	"github.com/stretchr/testify/require"
 
 	"github.com/giantswarm/giantswarm-platform-manager/internal/actions"
@@ -161,7 +161,7 @@ func TestReconcileListsAnObjectOfASiblingPortalUnderItsHost(t *testing.T) {
 	require.NotNil(t, out.Action, text)
 	require.Equal(t, []actions.Orphan{{Installation: alder, Kind: want.Kind, Namespace: want.Namespace, Name: want.Name, Stage: rowan, Repository: acmeMCs}}, out.Action.Status.Orphans)
 	prs := st.remote.PullRequests()
-	i := slices.IndexFunc(prs, func(pr commit.FakePullRequest) bool { return strings.Contains(pr.Body, staleName) })
+	i := slices.IndexFunc(prs, func(pr forgetest.PullRequest) bool { return strings.Contains(pr.Body, staleName) })
 	require.GreaterOrEqual(t, i, 0)
 	require.Contains(t, prs[i].Body, "stay on "+alder+" until a person deletes them")
 }

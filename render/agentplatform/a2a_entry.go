@@ -70,10 +70,18 @@ func (in *Input) checkA2AEntry() error {
 			return refuse("klausGateway.a2aServer.staffConnectors must not contain empty connector IDs")
 		}
 	}
-	for name, subjects := range map[string]*[]Subject{
-		inputPlatformUsers: in.PlatformTenant.Users,
-		inputMusterViewers: in.PlatformTenant.Viewers,
-	} {
+	for _, hub := range in.exchange().Hubs {
+		if in.HubExchangeConnectors[hub] == "" {
+			return refuse("klausGateway.a2aServer.enabled requires installation.federation.connectors to name every hub in installation.federation.hubs: each hub's token-exchange client is limited to the connector its broker exchanges through")
+		}
+	}
+	// An unset musterMcpServerViewers takes tenants.platform.users in the
+	// connectivity chart, so the explicit users list covers both.
+	lists := map[string]*[]Subject{inputPlatformUsers: in.PlatformTenant.Users}
+	if in.PlatformTenant.Viewers != nil {
+		lists[inputMusterViewers] = in.PlatformTenant.Viewers
+	}
+	for name, subjects := range lists {
 		if subjects == nil {
 			return refuse("klausGateway.a2aServer.enabled requires an explicit RBAC subject list at " + name)
 		}
@@ -115,8 +123,8 @@ func (in *Input) checkA2AEntry() error {
 		if client.ID == "" || clientIDs[client.ID] || client.SecretRef.Name == "" || client.SecretRef.Key == "" {
 			return refuse("klausGateway.a2aServer.applications requires unique client IDs and existing Secret references")
 		}
-		if strings.TrimSpace(client.Name) == "" || strings.Contains(client.Name, "@") || applicationNames[client.Name] {
-			return refuse("klausGateway.a2aServer.applications requires unique names without @: the name is the application's email at kagent and its Kubernetes username, so it must never equal a person's email")
+		if strings.TrimSpace(client.Name) == "" || strings.Contains(client.Name, "@") || strings.HasPrefix(client.Name, "system:") || applicationNames[client.Name] {
+			return refuse("klausGateway.a2aServer.applications requires unique names without @ or the system: prefix: the name is the application's email at kagent and its Kubernetes username, so it must never equal a person's email or a name Kubernetes reserves")
 		}
 		clientIDs[client.ID], applicationNames[client.Name] = true, true
 		if !slices.ContainsFunc(entry.Issuers, func(issuer A2AIssuer) bool {
@@ -176,10 +184,18 @@ func (in *Input) a2aDexPatch(patch *render.Map) {
 		}
 		static = withA2AEntry(static, name, values)
 	}
+	hubByClient := make(map[string]string, len(in.exchange().Hubs))
+	for _, hub := range in.exchange().Hubs {
+		hubByClient[in.targetClient(hub)] = hub
+	}
 	for index := range extra {
 		values := extra[index].Value.(render.Map)
 		values = withA2AEntry(values, "grantTypes", a2aStaffGrants())
-		values = withA2AEntry(values, "allowedConnectors", in.A2AEntry.StaffConnectors)
+		connectors := in.A2AEntry.StaffConnectors
+		if hub, ok := hubByClient[extra[index].Key]; ok {
+			connectors = []string{in.HubExchangeConnectors[hub]}
+		}
+		values = withA2AEntry(values, "allowedConnectors", connectors)
 		if extra[index].Key == componentKagent {
 			values = withA2AEntry(values, "trustedPeers", []string{a2aExchangeClient})
 		}

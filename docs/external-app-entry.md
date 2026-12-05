@@ -45,9 +45,13 @@ secret values.
 
 Resource discovery and invocation use existing RBAC. Explicitly shared resources
 remain accessible across organizations; an organization name is not an extra
-permission boundary. The platform user and MCP-server viewer subject lists must
-be explicit and cannot contain broad system groups. Existing interactive clients
-use `staffConnectors`; exchange-only connectors must have different IDs. Other
+permission boundary. The platform user list must be explicit and cannot contain
+broad system groups; so must the MCP-server viewer list when it is set, and when
+it is unset the viewers are the platform users. Existing interactive clients
+use `staffConnectors`; exchange-only connectors must have different IDs. Each
+hub's token-exchange client keeps only the connector its broker exchanges through,
+so `installation.federation.connectors` must name every hub in
+`installation.federation.hubs`. Other
 values sources that register confidential clients must also restrict their grants
 before `client_credentials` is enabled installation-wide.
 
@@ -65,8 +69,9 @@ The connector for the installation's own Dex therefore maps `preferred_username`
 to a verified email, so the exchanged token carries the application's `name` as
 its email. kagent and the Kubernetes API know the application by that name. The
 application must request the `profile` scope, which puts the name in
-`preferred_username`. Names must be unique and must not contain `@`, so an
-application can never take a person's email. Outside issuers are not mapped.
+`preferred_username`. Names must be unique, must not contain `@` and must not
+start with `system:`, so an application can never take a person's email or a
+name Kubernetes reserves. Outside issuers are not mapped.
 Keying applications by issuer and `sub` instead is tracked in
 [giantswarm/giantswarm#38860](https://github.com/giantswarm/giantswarm/issues/38860).
 

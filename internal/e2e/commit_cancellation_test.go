@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/giantswarm/gitops-commit/commit"
+	"github.com/giantswarm/gitops-commit/forge"
 	"github.com/mark3labs/mcp-go/mcp"
 
 	"github.com/giantswarm/giantswarm-platform-manager/internal/actions"
@@ -38,18 +38,18 @@ func (s *checkedActionStore) UpdateStatus(ctx context.Context, action *actions.A
 }
 
 type checkedCommitRemote struct {
-	commit.Remote
+	forge.Remote
 	beforeOpen func(context.Context, string) error
 }
 
-func (r checkedCommitRemote) OpenPullRequest(ctx context.Context, repository commit.Repository, head, base, title, body string) (commit.PullRequest, error) {
+func (r checkedCommitRemote) OpenPullRequest(ctx context.Context, repository forge.Repository, head, base, title, body string) (forge.PullRequest, error) {
 	if err := r.beforeOpen(ctx, head); err != nil {
-		return commit.PullRequest{}, err
+		return forge.PullRequest{}, err
 	}
 	return r.Remote.OpenPullRequest(ctx, repository, head, base, title, body)
 }
 
-func (r checkedCommitRemote) Close(ctx context.Context, pr commit.PullRequest, deleteBranch bool) error {
+func (r checkedCommitRemote) Close(ctx context.Context, pr forge.PullRequest, deleteBranch bool) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
@@ -86,7 +86,7 @@ func TestCommitCancellationRecordsEveryOpenedPullRequest(t *testing.T) {
 				}}
 				dependencies.Actions = store
 				factory := dependencies.Remote
-				dependencies.Remote = func(token string) (commit.Remote, error) {
+				dependencies.Remote = func(token string) (forge.Remote, error) {
 					remote, err := factory(token)
 					return checkedCommitRemote{Remote: remote, beforeOpen: func(ctx context.Context, head string) error {
 						a, err := store.Get(ctx, strings.Split(head, "/")[1])
@@ -116,7 +116,7 @@ func TestCommitCancellationRecordsEveryOpenedPullRequest(t *testing.T) {
 			}
 			seedRemote(t, st)
 			if scenario.refuseClose {
-				st.remote.Fail[commit.OpClose] = errors.New("close refused")
+				st.remote.Fail[forge.OpClose] = errors.New("close refused")
 			}
 			caller := st.mcpClient(t, aliceToken)
 			tool := tools.ToolEnableCapability
@@ -162,7 +162,7 @@ func TestCommitCancellationRecordsEveryOpenedPullRequest(t *testing.T) {
 				if _, text, isError := mergeCall(t, caller, failed.Name); !isError || !strings.Contains(text, actions.StateFailed) {
 					t.Fatalf("merge of interrupted wave: %v %s", isError, text)
 				}
-				delete(st.remote.Fail, commit.OpClose)
+				delete(st.remote.Fail, forge.OpClose)
 				if _, text, isError := decide(t, caller, tools.ToolDenyAction, map[string]any{tools.ArgAction: failed.Name, tools.ArgReason: "withdraw interrupted wave"}); isError {
 					t.Fatalf("deny interrupted wave: %s", text)
 				}

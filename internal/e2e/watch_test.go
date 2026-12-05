@@ -21,7 +21,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/giantswarm/gitops-commit/commit"
+	"github.com/giantswarm/gitops-commit/forge"
 	"github.com/mark3labs/mcp-go/client"
 	"gopkg.in/yaml.v3"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -77,7 +77,7 @@ func mergedRowan(t *testing.T, st *stack) (actions.Action, *client.Client) {
 		t.Fatalf("approve: %s", text)
 	}
 	for _, pr := range st.remote.PullRequests() {
-		st.remote.SetChecks(pr.PullRequest, commit.ChecksSuccess)
+		st.remote.SetChecks(pr.PullRequest, forge.ChecksSuccess)
 	}
 	m, text, isErr := mergeCall(t, aliceC, name)
 	if isErr || m.Action == nil || m.Action.Status.State != actions.StateRollingOut {
@@ -1597,7 +1597,7 @@ func mergedRowanAsAdmin(t *testing.T, st *stack, prepare func()) (actions.Action
 		t.Fatalf("approve: %s", text)
 	}
 	for _, pr := range st.remote.PullRequests() {
-		st.remote.SetChecks(pr.PullRequest, commit.ChecksSuccess)
+		st.remote.SetChecks(pr.PullRequest, forge.ChecksSuccess)
 	}
 	admin := adminLive(t, st)
 	populateBeforeFlux(t, st.inst, *out.Action, rowan)
@@ -1681,6 +1681,78 @@ func TestMergeRecordsNothingForAnUnreadHelmRelease(t *testing.T) {
 	})
 	if bases := stageOf(&a, rowan).Baselines; len(bases) != 0 {
 		t.Fatalf("the merge recorded baselines of a HelmRelease it could not read: %+v", bases)
+	}
+}
+
+// mergedOutsideAsAdmin commits the enablement of rowan as alice; then fills
+// the installation as the inputs on record render it, before any merge, has
+// dave merge every pull request outside the manager, lets afterMerge change
+// the installation, and has the live admin read the action first: the
+// resync that starts the stage reads the release histories as the person
+// whose identity the call forwards.
+func mergedOutsideAsAdmin(t *testing.T, st *stack, afterMerge func()) (actions.Action, *client.Client) {
+	t.Helper()
+	out, _ := commitRowan(t, st)
+	populateBeforeFlux(t, st.inst, *out.Action, rowan)
+	mergeAllOutside(t, st)
+	afterMerge()
+	admin := adminLive(t, st)
+	a := getAction(t, admin, out.Action.Name)
+	if a.Status.State != actions.StateRollingOut || stageOf(&a, rowan).State != actions.StateRollingOut {
+		t.Fatalf("after the merges by hand: %+v", a.Status)
+	}
+	return a, admin
+}
+
+// A stage merged outside the manager has the release that ran at the merge
+// recorded by the resync that starts it (giantswarm-platform-manager#1107),
+// also when Flux ran a release between the merge and the resync: the history
+// still keeps the release from before the merge, v10, and that one is the
+// baseline, not v11 that runs. Two releases after the resync, before any
+// watch — a chart-only upgrade, then the merged values — leave Flux's history
+// without v10, and the record still proves the merge.
+func TestResyncRecordsTheReleaseThatRanAtAnOutsideMerge(t *testing.T) {
+	st := newStack(t)
+	a, admin := mergedOutsideAsAdmin(t, st, func() {
+		st.inst.release(fluxNamespace, platformRelease, valuesBefore)
+	})
+	bases := stageOf(&a, rowan).Baselines
+	if len(bases) != len(a.StagePullRequests(rowan)) {
+		t.Fatalf("one baseline per merged pull request: %+v", bases)
+	}
+	for _, b := range bases {
+		if b.Release != fluxNamespace+"/"+platformRelease || b.Version != 10 || b.ConfigDigest != valuesBefore {
+			t.Fatalf("the baselines the resync recorded: %+v", bases)
+		}
+	}
+
+	pr, merge := configsMerge(t, &a, rowan)
+	st.inst.followConfigs(fluxNamespace, pr.Repository)
+	st.inst.applyConfigs(fluxNamespace, konfiguration, merge)
+	st.inst.release(fluxNamespace, platformRelease, valuesBefore)
+	st.inst.release(fluxNamespace, platformRelease, valuesMerged)
+	w, text, isErr := watchCall(t, admin, a.Name)
+	if isErr || !w.Ready || w.State != actions.StateEnabled || w.Action.Status.State != actions.StateEnabled {
+		t.Fatalf("the merged values released: %v %s", isErr, text)
+	}
+}
+
+// A resync whose read of the release histories fails — a HelmRelease the
+// person may not read — records no release that ran at the merge and starts
+// the stage all the same: the first watch reads the history again.
+func TestResyncRecordsNothingForAnUnreadHelmRelease(t *testing.T) {
+	st := newStack(t)
+	a, _ := mergedOutsideAsAdmin(t, st, func() {
+		st.inst.forbid(helmReleaseKind, fluxNamespace, platformRelease)
+	})
+	if bases := stageOf(&a, rowan).Baselines; len(bases) != 0 {
+		t.Fatalf("the resync recorded baselines of a HelmRelease it could not read: %+v", bases)
+	}
+	if ap := a.Status.Approval; ap == nil || ap.Decision != actions.DecisionMergedWithoutApproval || ap.DecidedBy != dave {
+		t.Fatalf("the approval: %+v", a.Status.Approval)
+	}
+	if logs := st.logs.String(); !strings.Contains(logs, "action_resync_baseline_skipped") || strings.Contains(logs, "action_resync_failed") {
+		t.Fatalf("the read of the release histories did not fail alone; log:\n%s", logs)
 	}
 }
 
