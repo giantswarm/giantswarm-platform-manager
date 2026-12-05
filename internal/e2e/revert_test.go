@@ -14,7 +14,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/giantswarm/gitops-commit/commit"
+	"github.com/giantswarm/gitops-commit/forge/forgetest"
 	"github.com/mark3labs/mcp-go/client"
 
 	"github.com/giantswarm/giantswarm-platform-manager/internal/actions"
@@ -42,7 +42,7 @@ func enabledRowan(t *testing.T, st *stack) (actions.Action, *client.Client) {
 // management-clusters repository by hand, as dave: the files it created
 // leave the default branch again, while the configs pull request — and the
 // marker with it — stays. It answers the revert pull request.
-func revertMCs(t *testing.T, st *stack) commit.FakePullRequest {
+func revertMCs(t *testing.T, st *stack) forgetest.PullRequest {
 	t.Helper()
 	for _, pr := range st.remote.PullRequests() {
 		if pr.Merged && pr.Repository.String() == acmeMCs {

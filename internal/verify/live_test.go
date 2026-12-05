@@ -827,6 +827,80 @@ func TestLiveDriftUnderAMigrationKeyIsPlanned(t *testing.T) {
 	}
 }
 
+// A live value off the render that is what the action's commit left at its
+// leaf is the render's change since the commit (giantswarm-platform-manager
+// #1102): planned, out of date, naming the action. A value off the commit,
+// and a leaf the live values lack that the commit wrote — empty, or with
+// entries beneath it — stay drift; so does a leaf of the commit the render
+// no longer carries, the old leaf of a renamed key, that the live values do
+// not hold as the commit left it — an empty mapping it wrote is held by the
+// entries another values source merges under it. A leaf an input drives
+// reads out of date with the action's own inputs alone: handed over, it
+// differs by input, and the commit's leaves the render lacks are not held.
+func TestLiveDriftHeldAgainstTheCommit(t *testing.T) {
+	const action, input = "reconcile-x-abc123", "some.input"
+	// The leaves, and the values the render, the commit and the live values
+	// hold at them.
+	const (
+		changed, off, empty, beneath, driven = "value-changed", "value-off", "written-empty", "written-beneath", "input-driven"
+		renamed, before, after, merged       = "renamed", "before", "after", "merged-mapping"
+		valueNew, valueOld, valueOff         = "new", "old", "off-commit"
+	)
+	rendered := map[string]string{changed: valueNew, off: valueNew, renamed + "." + after: "v", empty: "x", beneath: "x", driven: valueNew}
+	committed := map[string]string{changed: valueOld, off: valueOld, renamed + "." + before: "v", empty: "", beneath + ".a": "1", driven: valueOld, merged: "{}"}
+	withOldKey := func(old any) *recordingCluster {
+		values := map[string]any{changed: valueOld, off: valueOff, driven: valueOld, merged: map[string]any{"memory": "256Mi"}}
+		if old != nil {
+			values[renamed] = map[string]any{before: old}
+		}
+		return &recordingCluster{objects: map[string]map[string]any{kindHelmRelease + "/" + testNamespace + "/" + testRelease: {keySpec: map[string]any{valuesKey: values}}}}
+	}
+	whole := render.Probe{Kind: render.Drift, Namespace: testNamespace, Resource: kindHelmRelease, Name: testRelease}
+	run := func(c *recordingCluster, own bool) map[string]Difference {
+		t.Helper()
+		x := &executor{opts: LiveOptions{Cluster: c, CommittedBy: action, OwnInputs: own},
+			lv: &liveRender{values: rendered, committed: committed, driven: map[string]string{valuesKey + "#" + driven: input}}}
+		check, diffs, _ := x.run(context.Background(), whole)
+		if check.Mark != Drifted {
+			t.Errorf("the check: %+v", check)
+		}
+		out := map[string]Difference{}
+		for _, d := range diffs {
+			out[d.Path] = d
+		}
+		return out
+	}
+	outOfDate := func(d Difference) bool {
+		return strings.HasPrefix(d.Planned, "Out of date") && strings.Contains(d.Planned, "action "+action+" committed") && strings.Contains(d.Planned, "reconcile again")
+	}
+
+	got := run(withOldKey("v"), true)
+	for path, want := range map[string]bool{changed: true, off: false, renamed + "." + after: true, empty: false, beneath: false, driven: true, beneath + ".a": false} {
+		d, ok := got[path]
+		if !ok || outOfDate(d) != want || !want && d.Planned != "" {
+			t.Errorf("%s: out of date %v, want %v: %+v (%v)", path, outOfDate(d), want, d, ok)
+		}
+	}
+	if d := got[beneath+".a"]; d.Committed != "1" || d.Current != "" {
+		t.Errorf("the leaf the commit wrote beneath one the render changed: %+v", d)
+	}
+	if _, ok := got[renamed+"."+before]; ok || len(got) != 7 {
+		t.Errorf("the renamed key's old leaf held as the commit left it, and the empty mapping merged over, are no difference: %+v", got)
+	}
+	handed := run(withOldKey(nil), false)
+	if d := handed[driven]; d.Planned != "" || d.Input != input {
+		t.Errorf("an input's leaf with inputs handed over: %+v", d)
+	}
+	if _, ok := handed[renamed+"."+before]; ok || len(handed) != 6 {
+		t.Errorf("with inputs handed over the commit's leaves the render lacks are not held: %+v", handed)
+	}
+	for current, old := range map[string]any{valueOff: valueOff, "": nil} {
+		if d, ok := run(withOldKey(old), true)[renamed+"."+before]; !ok || d.Planned != "" || d.Committed != "v" || d.Current != current {
+			t.Errorf("the renamed key's old leaf %q: %+v (%v)", current, d, ok)
+		}
+	}
+}
+
 // hangingCluster answers every read of one object never (until the context
 // ends) and every other read at once.
 type hangingCluster struct {

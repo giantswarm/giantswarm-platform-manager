@@ -78,7 +78,9 @@ func sopsFixtures(t *testing.T, g *fakeGitHub) {
 // commit encrypts for them.
 func sopsFor(t *testing.T, g *fakeGitHub, repos ...string) *age.X25519Identity {
 	t.Helper()
-	id, err := age.GenerateX25519Identity()
+	// The fixture keeps an X25519 recipient, the key type of the fleet's
+	// .sops.yaml files; age v1.4.0 deprecates it for post-quantum keys.
+	id, err := age.GenerateX25519Identity() //nolint:staticcheck
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"io"
 	"reflect"
-	"slices"
 	"strings"
 	"time"
 
@@ -16,7 +15,6 @@ import (
 	"github.com/giantswarm/giantswarm-platform-manager/internal/gh"
 	"github.com/giantswarm/giantswarm-platform-manager/internal/identity"
 	"github.com/giantswarm/giantswarm-platform-manager/internal/installations"
-	"github.com/giantswarm/giantswarm-platform-manager/internal/plan"
 	"github.com/giantswarm/giantswarm-platform-manager/internal/verify"
 	"github.com/giantswarm/giantswarm-platform-manager/render"
 )
@@ -229,16 +227,18 @@ func releaseWaits(ctx context.Context, c *gh.Client, def installations.Capabilit
 }
 
 // recordBaselines records on stage st, for each of its merged pull requests
-// and each HelmRelease whose release history res read, the release that ran
-// at the merge, where the history still keeps it and the stage has none on
-// record: the first read after the merge sees it, and Flux drops it from the
-// history once a later release succeeds after the next one. Called on every read of a stage that has not
-// reached a state, Ready or not.
-func recordBaselines(a *actions.Action, status actions.Status, st *actions.InstallationRollout, res verify.Result) {
+// and each HelmRelease whose release history a read found (checks), the
+// release that ran at the merge, where the history still keeps it and the
+// stage has none on record: the first read after the merge sees it, and Flux
+// drops it from the history once a later release succeeds after the next
+// one. The resync that starts a stage merged outside merge_action calls it
+// with the histories it read (releaseHistories), and the watch on every read
+// of a stage that has not reached a state, Ready or not, with its live checks.
+func recordBaselines(a *actions.Action, status actions.Status, st *actions.InstallationRollout, checks []verify.Check) {
 	current := *a
 	current.Status = status
 	merged := mergedPRs(&current, st.Name)
-	for _, ch := range liveChecks(res) {
+	for _, ch := range checks {
 		if len(ch.Releases) == 0 {
 			continue
 		}
@@ -376,7 +376,7 @@ func releaseWait(object string, pr actions.PullRequest, ch verify.Check, base *a
 // (ch) finds the merged ones: as defined — the entries the commit kept laid
 // over the render (verify's withKept) — or planned where, at each planned
 // leaf (planned), the live value is what the values file the merge wrote
-// (after) holds there (writtenAs): a leaf or an entry a newer definition
+// (after) holds there (verify.WrittenAs): a leaf or an entry a newer definition
 // renders and the action, committed on an older one, never wrote. A planned
 // leaf whose live value is not the merge's is a merged value the HelmRelease
 // does not read. Differs by input and drifted are values off the merged
@@ -388,31 +388,11 @@ func readsMerged(def installations.Capability, ch verify.Check, planned []verify
 	case verify.Planned:
 		written := verify.ValuesLeaves(after)
 		for _, d := range planned {
-			if !writtenAs(def, written, d) {
+			if !verify.WrittenAs(def.Name, written, d) {
 				return false
 			}
 		}
 		return len(planned) > 0
-	}
-	return false
-}
-
-// writtenAs says whether the live value of planned difference d is the one
-// the merge wrote at its path (written, the merged file's leaves): none for
-// a leaf the merge did not write, the same value otherwise — the same set
-// of entries for a list the plan merges as a comma-joined set.
-func writtenAs(def installations.Capability, written map[string]string, d verify.Difference) bool {
-	value, ok := written[d.Path]
-	switch {
-	case !ok:
-		return d.Current == ""
-	case value == d.Current:
-		return true
-	case plan.JoinedList(verify.ValuesSuffix(def.Name), d.Path):
-		want, got := plan.SplitJoined(value), plan.SplitJoined(d.Current)
-		slices.Sort(want)
-		slices.Sort(got)
-		return slices.Equal(want, got)
 	}
 	return false
 }
@@ -564,38 +544,50 @@ func waitLines(waits []rolloutWait) []string {
 // NotFound says so; a read that fails or is not possible answers none, and
 // the first watch's recordBaselines then reads the history after the merge.
 func (t *Tools) runningReleases(ctx context.Context, a *actions.Action, installation string) []actions.ReleaseBaseline {
+	read, absent, err := t.releaseHistories(ctx, a, installation, ToolMergeAction)
+	if err != nil {
+		t.d.Log.Info("action_merge_baseline_skipped", identity.LogAttr(ctx), "action", a.Name, "installation", installation, "error", err)
+		return nil
+	}
+	var out []actions.ReleaseBaseline
+	for _, ch := range read {
+		if r := runningRelease(ch); r != nil {
+			out = append(out, actions.ReleaseBaseline{Release: objectName(ch.Namespace, ch.Name), Version: r.Version, ConfigDigest: r.ConfigDigest, Deployed: r.Deployed})
+		}
+	}
+	for _, ch := range absent {
+		out = append(out, actions.ReleaseBaseline{Release: objectName(ch.Namespace, ch.Name)})
+	}
+	return out
+}
+
+// releaseHistories reads, as the person the call's forwarded identity names,
+// the release history of each HelmRelease the inputs on record of a render
+// on installation (verify.ReleaseHistories): the HelmReleases read, and those
+// the installation does not have. merge_action reads the releases running
+// right before its merge from it, the resync the releases that ran at a
+// merge made outside the manager. tool names the caller in a refusal. A read
+// that is not possible — no definition or no inputs on record, no live tools,
+// no forwarded identity — or that fails is the error.
+func (t *Tools) releaseHistories(ctx context.Context, a *actions.Action, installation, tool string) (read, absent []verify.Check, err error) {
 	def, ok := installations.FindCapability(a.CapabilityOf(installation))
 	if !ok {
-		return nil
+		return nil, nil, fmt.Errorf("capability %q is not a definition of this version", a.CapabilityOf(installation))
 	}
 	inputs := a.InputsOnRecord(installation)
 	if inputs == nil {
-		return nil
+		return nil, nil, fmt.Errorf("action %s holds no inputs on record for %s", a.Name, installation)
 	}
-	token, id, err := t.forwarded(ctx, ToolMergeAction)
+	token, id, err := t.forwarded(ctx, tool)
 	if err != nil {
-		return nil
+		return nil, nil, err
 	}
 	cluster, err := t.d.Live.Cluster(ctx, token, id, installation)
-	if err == nil {
-		var read, absent []verify.Check
-		read, absent, err = verify.ReleaseHistories(ctx, verify.LiveOptions{Definition: def, Installation: installation,
-			Inputs: verify.Inputs{Source: "action " + a.Name, Values: inputs, Typed: a.Spec.Inputs}, Kept: a.KeptOnRecord(installation), Cluster: cluster, Person: id.String(), Rollout: true, Log: t.d.Log})
-		if err == nil {
-			var out []actions.ReleaseBaseline
-			for _, ch := range read {
-				if r := runningRelease(ch); r != nil {
-					out = append(out, actions.ReleaseBaseline{Release: objectName(ch.Namespace, ch.Name), Version: r.Version, ConfigDigest: r.ConfigDigest, Deployed: r.Deployed})
-				}
-			}
-			for _, ch := range absent {
-				out = append(out, actions.ReleaseBaseline{Release: objectName(ch.Namespace, ch.Name)})
-			}
-			return out
-		}
+	if err != nil {
+		return nil, nil, err
 	}
-	t.d.Log.Info("action_merge_baseline_skipped", identity.LogAttr(ctx), "action", a.Name, "installation", installation, "error", err)
-	return nil
+	return verify.ReleaseHistories(ctx, verify.LiveOptions{Definition: def, Installation: installation,
+		Inputs: verify.Inputs{Source: "action " + a.Name, Values: inputs, Typed: a.Spec.Inputs}, Kept: a.KeptOnRecord(installation), Cluster: cluster, Person: id.String(), Rollout: true, Log: t.d.Log})
 }
 
 // recordRunning records on stage st the releases running (runningReleases)

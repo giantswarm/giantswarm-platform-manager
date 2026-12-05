@@ -19,7 +19,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/giantswarm/gitops-commit/commit"
+	"github.com/giantswarm/gitops-commit/forge"
 )
 
 // fakeGitHub answers the calls of the identity chain and the registry reads:
@@ -979,17 +979,18 @@ func (g *fakeGateway) forget(id string) {
 }
 
 // asRemote is the remote the manager under test opens with a person's token:
-// gitops-commit's Fake, with the identity behind each approval, close and
-// merge recorded on the stack — what "as the member" and "as the actor" mean.
+// gitops-commit's forgetest.Remote, with the identity behind each approval,
+// close and merge recorded on the stack — what "as the member" and "as the
+// actor" mean.
 type asRemote struct {
-	commit.Remote
+	forge.Remote
 	login string
 	st    *stack
 }
 
 // OpenPullRequest runs the stack's beforeOpen hook once, then opens: what
 // another person merges between a plan and its pull requests.
-func (r asRemote) OpenPullRequest(ctx context.Context, repo commit.Repository, head, base, title, body string) (commit.PullRequest, error) {
+func (r asRemote) OpenPullRequest(ctx context.Context, repo forge.Repository, head, base, title, body string) (forge.PullRequest, error) {
 	r.st.mu.Lock()
 	hook := r.st.beforeOpen
 	r.st.beforeOpen = nil
@@ -1000,34 +1001,34 @@ func (r asRemote) OpenPullRequest(ctx context.Context, repo commit.Repository, h
 	return r.Remote.OpenPullRequest(ctx, repo, head, base, title, body)
 }
 
-func (r asRemote) Approve(ctx context.Context, pr commit.PullRequest, body string) error {
-	r.st.record(r.login, commit.OpApprove, pr)
+func (r asRemote) Approve(ctx context.Context, pr forge.PullRequest, body string) error {
+	r.st.record(r.login, forge.OpApprove, pr)
 	return r.Remote.Approve(ctx, pr, body)
 }
 
-func (r asRemote) Close(ctx context.Context, pr commit.PullRequest, deleteBranch bool) error {
-	r.st.record(r.login, commit.OpClose, pr)
+func (r asRemote) Close(ctx context.Context, pr forge.PullRequest, deleteBranch bool) error {
+	r.st.record(r.login, forge.OpClose, pr)
 	return r.st.close(ctx, r.Remote, pr, deleteBranch)
 }
 
-func (r asRemote) Merge(ctx context.Context, pr commit.PullRequest) error {
-	r.st.record(r.login, commit.OpMerge, pr)
+func (r asRemote) Merge(ctx context.Context, pr forge.PullRequest) error {
+	r.st.record(r.login, forge.OpMerge, pr)
 	return r.st.merge(ctx, r.Remote, pr, r.login)
 }
 
 // pullFacts is who merged or closed a pull request, and when — what GitHub
-// knows and gitops-commit's Fake does not record.
+// knows and gitops-commit's forgetest.Remote does not record.
 type pullFacts struct {
 	login string
 	at    time.Time
 }
 
-func pullKey(repo commit.Repository, number int) string { return fmt.Sprintf("%s#%d", repo, number) }
+func pullKey(repo forge.Repository, number int) string { return fmt.Sprintf("%s#%d", repo, number) }
 
 // merge merges pr on remote as login — through the manager or outside it —
 // and mirrors the merged tree into the fake GitHub's store, as GitHub would
 // show the default branch after the merge, recording who merged when.
-func (st *stack) merge(ctx context.Context, remote commit.Remote, pr commit.PullRequest, login string) error {
+func (st *stack) merge(ctx context.Context, remote forge.Remote, pr forge.PullRequest, login string) error {
 	before := st.remote.Files(pr.Repository, defaultBranch)
 	if err := remote.Merge(ctx, pr); err != nil {
 		return err
@@ -1040,7 +1041,7 @@ func (st *stack) merge(ctx context.Context, remote commit.Remote, pr commit.Pull
 }
 
 // close closes pr unmerged on remote, recording when.
-func (st *stack) close(ctx context.Context, remote commit.Remote, pr commit.PullRequest, deleteBranch bool) error {
+func (st *stack) close(ctx context.Context, remote forge.Remote, pr forge.PullRequest, deleteBranch bool) error {
 	if err := remote.Close(ctx, pr, deleteBranch); err != nil {
 		return err
 	}
@@ -1073,7 +1074,7 @@ func (st *stack) pullState(repo string, number int) (fakePull, bool) {
 
 // mergeOutside merges pr as login with the repository's own merge path —
 // nothing tells the manager.
-func (st *stack) mergeOutside(t *testing.T, pr commit.PullRequest, login string) {
+func (st *stack) mergeOutside(t *testing.T, pr forge.PullRequest, login string) {
 	t.Helper()
 	if err := st.merge(context.Background(), st.remote, pr, login); err != nil {
 		t.Fatalf("merge %s#%d as %s: %v", pr.Repository, pr.Number, login, err)
@@ -1081,7 +1082,7 @@ func (st *stack) mergeOutside(t *testing.T, pr commit.PullRequest, login string)
 }
 
 // closeOutside closes pr unmerged, outside the manager.
-func (st *stack) closeOutside(t *testing.T, pr commit.PullRequest) {
+func (st *stack) closeOutside(t *testing.T, pr forge.PullRequest) {
 	t.Helper()
 	if err := st.close(context.Background(), st.remote, pr, true); err != nil {
 		t.Fatalf("close %s#%d: %v", pr.Repository, pr.Number, err)
@@ -1091,7 +1092,7 @@ func (st *stack) closeOutside(t *testing.T, pr commit.PullRequest) {
 // revertOutside reverts a merged pr by hand as login: the revert pull
 // request opened and merged with the repository's own merge path, so the
 // files the pull request added leave the default branch again.
-func (st *stack) revertOutside(t *testing.T, pr commit.PullRequest, login string) {
+func (st *stack) revertOutside(t *testing.T, pr forge.PullRequest, login string) {
 	t.Helper()
 	revert, err := st.remote.Revert(context.Background(), pr, "Reverted by hand.", nil)
 	if err != nil {

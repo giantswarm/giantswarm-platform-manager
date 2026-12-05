@@ -15,7 +15,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/giantswarm/gitops-commit/commit"
+	"github.com/giantswarm/gitops-commit/forge"
 	"github.com/mark3labs/mcp-go/client"
 
 	"github.com/giantswarm/giantswarm-platform-manager/internal/actions"
@@ -100,7 +100,7 @@ func reconcileAndMerge(t *testing.T, st *stack, aliceC, carolC *client.Client, i
 		t.Fatalf("approve: %s", text)
 	}
 	for _, pr := range st.remote.PullRequests() {
-		st.remote.SetChecks(pr.PullRequest, commit.ChecksSuccess)
+		st.remote.SetChecks(pr.PullRequest, forge.ChecksSuccess)
 	}
 	m, text, isErr := mergeCall(t, aliceC, out.Action.Name)
 	if isErr || m.Waiting != "" || len(m.Merged) != len(dry.PullRequests) || m.Action.Status.State != actions.StateRollingOut {
