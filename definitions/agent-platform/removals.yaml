@@ -44,6 +44,12 @@
 # keeps the key from the record as it keeps one of kind kept; once the render lacks it, the key goes for the reason
 # given. It holds a removal that comes with a chart release the installation may not run yet.
 removals:
+  # --- M48 — the platform Valkey's Secret is named after the Valkey ---
+  - key: extras:agent-platform/secrets/muster-valkey-credentials.yaml
+    kind: deleted-file
+    reason: >-
+      Removed: the Secret muster-valkey-credentials holds the platform Valkey's password under the name the Valkey had before the meta chart
+      4.194.0; the Secret valkey-credentials holds the same values, and muster and the Valkey read it instead · M48
   # --- former inputs: migrations ---
   - key: configmap:cluster-manager.githubTokenExchange
     kind: migration

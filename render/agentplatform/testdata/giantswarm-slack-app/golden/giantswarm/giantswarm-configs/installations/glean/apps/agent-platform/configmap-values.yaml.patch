@@ -98,7 +98,7 @@ muster:
         existingSecret: muster-oauth-credentials
         storage:
           valkey:
-            existingSecret: muster-valkey-credentials
+            existingSecret: valkey-credentials
         preRegisteredClientMetadata:
           - client_id: https://agentgateway.glean.example.io/auth/slack/client.json
             client_name: klaus-gateway
@@ -267,7 +267,7 @@ networkPolicy:
 valkey:
   valkey:
     auth:
-      usersExistingSecret: muster-valkey-credentials
+      usersExistingSecret: valkey-credentials
       aclUsers:
         default:
           passwordKey: valkey-password

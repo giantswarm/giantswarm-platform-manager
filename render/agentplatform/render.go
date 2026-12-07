@@ -371,7 +371,7 @@ func (in *Input) configmapPatch() render.Map {
 		users = append(users, e(credentialAPIValkeyUser, render.Map{e("permissions", credentialAPIValkeyPermissions)}))
 	}
 	m = append(m, e("valkey", render.Map{e("valkey", render.Map{e("auth", render.Map{
-		e("usersExistingSecret", musterValkeySecret),
+		e("usersExistingSecret", valkeySecret),
 		e("aclUsers", users),
 	})})}))
 	return m
@@ -513,7 +513,7 @@ func (in *Input) postLoginRedirectAllowlist() []string {
 func (in *Input) musterValues() render.Map {
 	server := render.Map{
 		e("existingSecret", musterOAuthSecret),
-		e("storage", render.Map{e("valkey", render.Map{e("existingSecret", musterValkeySecret)})}),
+		e("storage", render.Map{e("valkey", render.Map{e("existingSecret", valkeySecret)})}),
 	}
 	dex := render.Map{}
 	if in.IdentityCheckConnectors != nil {
@@ -712,7 +712,7 @@ func (in *Input) dexPatch() render.Map {
 func (in *Input) musterRevision() bool { return in.Installation.ChartLine != lineThree }
 
 // musterConsumer is a child of the meta chart whose pods read a value of
-// muster's credentials Secrets (musterOAuthSecret, musterValkeySecret) once,
+// muster's credentials Secrets (musterOAuthSecret, valkeySecret) once,
 // at container start: its component in the meta chart, the Deployment its
 // pods run under in the platform's namespace, the chart values its
 // HelmRelease reads the credentials revision into, and whether it runs on the
@@ -945,7 +945,7 @@ func (in *Input) platformExtras(r *render.Result, repo render.Repository, dir st
 		r.Revision(revision, valkeyKeys...)
 	}
 	add(musterOAuthSecret+".yaml", render.Secret(musterOAuthSecret, platformNamespace, team, oauthKeys...))
-	add(musterValkeySecret+".yaml", render.Secret(musterValkeySecret, platformNamespace, team, valkeyKeys...))
+	add(valkeySecret+".yaml", render.Secret(valkeySecret, platformNamespace, team, valkeyKeys...))
 	if in.musterRevision() {
 		add(musterRevisionSecret+".yaml", render.Secret(musterRevisionSecret, fluxNamespace, team,
 			render.GeneratedKey(revisionKey, revision, render.Alphanumeric, revisionLength)))

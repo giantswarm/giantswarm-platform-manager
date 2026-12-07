@@ -57,7 +57,7 @@ func rotateArgs(names ...string) map[string]any {
 // The platform's secrets directory on record, and muster's files in it.
 const (
 	musterSecrets     = "management-clusters/" + rowan + "/extras/agent-platform/secrets/"
-	musterValkeyFile  = musterSecrets + "muster-valkey-credentials.yaml"   // #nosec G101 -- a file name, not a value
+	musterValkeyFile  = musterSecrets + "valkey-credentials.yaml"          // #nosec G101 -- a file name, not a value
 	musterOAuthFile   = musterSecrets + "muster-oauth-credentials.yaml"    // #nosec G101 -- a file name, not a value
 	musterRevisionYml = musterSecrets + "muster-credentials-revision.yaml" // #nosec G101 -- a file name, not a value
 	musterDexClient   = musterSecrets + "dex-client-muster-secret.yaml"    // #nosec G101 -- a file name, not a value

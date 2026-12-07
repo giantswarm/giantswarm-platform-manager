@@ -119,7 +119,7 @@ func TestCredentialAPIValkeyUser(t *testing.T) {
 		refs := values.Components.Valkey.ValuesFromRefs
 		secrets := result.Files[render.Repository("giantswarm/giantswarm-management-clusters")]
 		dir := "management-clusters/quartz/extras/agent-platform/secrets/"
-		valkeySecret, hasSecret := secrets[dir+credentialAPIValkeySecret+".yaml"]
+		apiValkeySecret, hasSecret := secrets[dir+credentialAPIValkeySecret+".yaml"]
 		if !on {
 			if ok || hasSecret || len(refs) != 1 {
 				t.Fatalf("credential-api off: user %v, Secret %t, refs %+v", user, hasSecret, refs)
@@ -134,11 +134,11 @@ func TestCredentialAPIValkeyUser(t *testing.T) {
 			t.Fatalf("Valkey valuesFromRefs %+v", refs)
 		}
 		placeholder := render.Placeholder("quartz-credential-api-valkey-password")
-		if !hasSecret || !strings.Contains(string(valkeySecret.Content), "namespace: "+fluxNamespace) || !strings.Contains(string(valkeySecret.Content), "password: "+placeholder) {
-			t.Fatalf("credential-api's Valkey Secret:\n%s", valkeySecret.Content)
+		if !hasSecret || !strings.Contains(string(apiValkeySecret.Content), "namespace: "+fluxNamespace) || !strings.Contains(string(apiValkeySecret.Content), "password: "+placeholder) {
+			t.Fatalf("credential-api's Valkey Secret:\n%s", apiValkeySecret.Content)
 		}
-		if strings.Contains(string(secrets[dir+musterValkeySecret+".yaml"].Content), "credential-api") {
-			t.Fatalf("muster's Valkey Secret carries credential-api's password:\n%s", secrets[dir+musterValkeySecret+".yaml"].Content)
+		if strings.Contains(string(secrets[dir+valkeySecret+".yaml"].Content), "credential-api") {
+			t.Fatalf("the platform Valkey's Secret carries credential-api's password:\n%s", secrets[dir+valkeySecret+".yaml"].Content)
 		}
 		own := secrets[dir+componentCredentialAPI+".yaml"]
 		if !strings.Contains(string(own.Content), "valkey-url: redis://credential-api:"+placeholder+"@muster-valkey.agent-platform.svc:6379") {

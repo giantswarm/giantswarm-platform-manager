@@ -1387,7 +1387,7 @@ func (c *consumption) assertMusterConsumers() {
 		running[mc.deployment] = true
 	}
 	credentials := func(ns, secret string) bool {
-		return ns == platformNamespace && (secret == musterOAuthSecret || secret == musterValkeySecret)
+		return ns == platformNamespace && (secret == musterOAuthSecret || secret == valkeySecret)
 	}
 	readers := map[string]*release{}
 	for _, r := range c.refs {

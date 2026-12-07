@@ -78,8 +78,8 @@ const (
 
 // The referenced Secrets every installation names alike.
 const (
-	musterOAuthSecret  = "muster-oauth-credentials"  // #nosec G101 -- a Secret name, not a value
-	musterValkeySecret = "muster-valkey-credentials" // #nosec G101 -- a Secret name, not a value
+	musterOAuthSecret = "muster-oauth-credentials" // #nosec G101 -- a Secret name, not a value
+	valkeySecret      = "valkey-credentials"       // #nosec G101 -- a Secret name, not a value
 	// musterRevisionSecret carries muster's credentials revision in the Flux
 	// namespace for its consumers' HelmReleases (valuesFrom); the
 	// revision is also a key of the two credentials Secrets, so a rewrite of

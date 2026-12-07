@@ -93,7 +93,7 @@ muster:
         existingSecret: muster-oauth-credentials
         storage:
           valkey:
-            existingSecret: muster-valkey-credentials
+            existingSecret: valkey-credentials
         dex:
           identityCheckConnectors:
             - giantswarm-ad
@@ -208,7 +208,7 @@ clusterManager:
 valkey:
   valkey:
     auth:
-      usersExistingSecret: muster-valkey-credentials
+      usersExistingSecret: valkey-credentials
       aclUsers:
         default:
           passwordKey: valkey-password

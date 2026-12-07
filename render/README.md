@@ -85,7 +85,7 @@ values (`existingSecretChecksum`, the keyed charts' `storage.valkey.existingSecr
 chart's `auth.usersExistingSecretChecksum`). A rotation rewrites the credentials files, draws the revision
 anew and so rolls the server and its Valkey; a reconcile without one keeps it. A private installation adds
 the server's user values (the private-address flags) as a ConfigMap the HelmRelease reads. muster's credentials get
-the same revision: held by `muster-oauth-credentials`, `muster-valkey-credentials` and the Secret
+the same revision: held by `muster-oauth-credentials`, `valkey-credentials` and the Secret
 `muster-credentials-revision` in the Flux namespace, and handed to the HelmRelease of every workload that reads
 them (`musterConsumers` in `render.go`) through the platform patch's `components.<name>.valuesFromRefs` (the meta
 chart renders them as the children's `valuesFrom`): muster's onto the muster chart's `existingSecretChecksum`
@@ -253,7 +253,7 @@ with `envFrom` carries every key the chart's own Secret would (the chart is rend
 credentials from `<chart>.inline-secret.values.yaml` to read that contract); a Secret mounted whole carries every
 `<mountPath>/<key>` the release's manifests mention; and every Dex static client the patch references gets its
 secret loaded by the dex Deployment from an emitted `dex-client-*` Secret. It holds `musterConsumers` to the
-charts: every workload whose pods read `muster-oauth-credentials` or `muster-valkey-credentials` (a chart's test
+charts: every workload whose pods read `muster-oauth-credentials` or `valkey-credentials` (a chart's test
 hook aside) is the Deployment of a consumer that runs, every consumer that runs has its Deployment rendered
 reading them, and on the 4 line the consumer's child is rendered once more with the revision Secret's
 `targetPath`s set where Flux merges them, which must change the Deployment's pod template. Every failure names
