@@ -204,10 +204,6 @@ klausGateway:
     store: secret
     musterUrl: https://muster.glean.example.io
     callbackBaseUrl: https://agentgateway.glean.example.io
-    storePath: /var/lib/klaus-gateway/obo/links.bolt
-    persistence:
-      enabled: true
-      size: 64Mi
   a2a:
     enabled: true
     defaultAgent: sre-agent
