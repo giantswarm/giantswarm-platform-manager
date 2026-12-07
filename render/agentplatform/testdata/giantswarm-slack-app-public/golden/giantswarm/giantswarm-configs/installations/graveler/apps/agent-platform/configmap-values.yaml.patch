@@ -178,6 +178,7 @@ klausGateway:
     connectors:
       enabled: true
     existingSecret: klaus-gateway-obo-keys
+    store: secret
     musterUrl: https://muster.graveler.example.io
     callbackBaseUrl: https://agentgateway.graveler.example.io
     storePath: /var/lib/klaus-gateway/obo/links.bolt
