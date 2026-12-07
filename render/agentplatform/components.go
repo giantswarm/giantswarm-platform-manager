@@ -26,9 +26,6 @@ const (
 	// keys the chart reads: bot-token, signing-secret and, in socket mode,
 	// app-token.
 	klausGatewaySlackSecret = "klaus-gateway-slack-credentials" // #nosec G101 -- a Secret name, not a value
-	// oboStorePath is the bolt file on the persistent volume the gateway kept
-	// its links in before the secret store; the gateway imports it on start.
-	oboStorePath = "/var/lib/klaus-gateway/obo/links.bolt"
 	// slackDMMode is how the gateway treats direct messages: it serves them.
 	slackDMMode = "serve"
 	// slackSocketMode is the Slack mode in which the gateway connects out to
@@ -208,9 +205,7 @@ func (in *Input) klausGatewayValues() render.Map {
 		e("existingSecret", klausGatewayOBOSecret),
 		e("store", "secret"),
 		e("musterUrl", "https://"+in.host("muster")),
-		e("callbackBaseUrl", "https://"+in.host("agentgateway")),
-		e("storePath", oboStorePath),
-		e("persistence", render.Map{e("enabled", true), e("size", "64Mi")})}))
+		e("callbackBaseUrl", "https://"+in.host("agentgateway"))}))
 	m = append(m, e("a2a", render.Map{e("enabled", g.A2A.Enabled), e("defaultAgent", g.A2A.DefaultAgent)}))
 	reviews := render.Map{e("enabled", g.Reviews.Enabled)}
 	if g.Reviews.Audience != "" {
