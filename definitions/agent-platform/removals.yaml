@@ -226,6 +226,14 @@ removals:
     reason: >-
       Removed: the shared defaults already register the installation's own three MCP servers (mcp-kubernetes, mcp-prometheus, mcp-capi); this mcp-capi
       entry at mcp-capi.<domain> is the installation's own, and a patch entry replaces the whole list.
+  - key: configmap:klausGateway.obo.storePath
+    kind: migration
+    reason: >-
+      Removed: the gateway stores OBO links in the shared Secret; the bolt import path is no longer needed after the links are imported
+  - key: configmap:klausGateway.obo.persistence
+    kind: migration
+    reason: >-
+      Removed: the shared Secret stores the gateway's OBO links; disabling the bolt volume lets the meta chart default to two replicas with RollingUpdate
   - key: configmap:klausGateway.slack.channelAllowlist
     kind: migration
     reason: >-

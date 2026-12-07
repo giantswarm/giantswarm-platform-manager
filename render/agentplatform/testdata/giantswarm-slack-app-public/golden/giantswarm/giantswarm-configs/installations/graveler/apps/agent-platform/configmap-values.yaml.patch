@@ -181,10 +181,6 @@ klausGateway:
     store: secret
     musterUrl: https://muster.graveler.example.io
     callbackBaseUrl: https://agentgateway.graveler.example.io
-    storePath: /var/lib/klaus-gateway/obo/links.bolt
-    persistence:
-      enabled: true
-      size: 64Mi
   a2a:
     enabled: true
     defaultAgent: default-agent
