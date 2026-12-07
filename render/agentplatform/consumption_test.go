@@ -98,6 +98,7 @@ const (
 	kindConfigMap     = "ConfigMap"
 	kindHelmRel       = "HelmRelease"
 	kindOCIRepo       = "OCIRepository"
+	kindDeployment    = "Deployment"
 	fieldSpec         = "spec"
 	fieldName         = "name"
 	fieldKey          = "key"
@@ -1442,7 +1443,7 @@ func (c *consumption) assertMusterConsumers() {
 // label of selector, a list of k=v terms.
 func podsSelected(rel *release, name, selector string) bool {
 	for _, o := range rel.objects {
-		if o.kind() != "Deployment" || o.name() != name {
+		if o.kind() != kindDeployment || o.name() != name {
 			continue
 		}
 		labels, _ := get(o, "spec", "template", "metadata", "labels").(map[string]any)

@@ -1819,7 +1819,7 @@ func TestSkillManagerReadsMusterCredentials(t *testing.T) {
 				t.Errorf("components.skill-manager.valuesFromRefs rendered: %v, want %v", got, c.wants)
 			}
 			probed := slices.ContainsFunc(result.Probes, func(p render.Probe) bool {
-				return p.ID == platformWorkloadsDimension && p.Resource == "Deployment" && p.Name == componentSkillManager
+				return p.ID == platformWorkloadsDimension && p.Resource == kindDeployment && p.Name == componentSkillManager
 			})
 			if probed != c.wants {
 				t.Errorf("Deployment %s probed: %v, want %v", componentSkillManager, probed, c.wants)

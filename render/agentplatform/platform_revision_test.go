@@ -36,7 +36,7 @@ func TestMusterCredentialsRevision(t *testing.T) {
 		running := in.runningMusterConsumers()
 		probed := map[string]bool{}
 		for _, p := range result.Probes {
-			if p.ID == platformWorkloadsDimension && p.Kind == render.Condition && p.Namespace == platformNamespace && p.Resource == "Deployment" &&
+			if p.ID == platformWorkloadsDimension && p.Kind == render.Condition && p.Namespace == platformNamespace && p.Resource == kindDeployment &&
 				p.Expect.Condition == "Available" && p.Expect.ConditionStatus == conditionTrue {
 				probed["Deployment "+p.Name] = true
 			}
