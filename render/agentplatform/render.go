@@ -714,7 +714,9 @@ func (in *Input) musterRevision() bool { return in.Installation.ChartLine != lin
 // musterConsumer is a child of the meta chart whose pods read a value of
 // muster's credentials Secrets (musterOAuthSecret, valkeySecret) once,
 // at container start: its component in the meta chart, the Deployment its
-// pods run under in the platform's namespace, the chart values its
+// pods run under in the platform's namespace or, for a Deployment whose name
+// differs between meta chart releases, the label selector of its pods, the
+// chart values its
 // HelmRelease reads the credentials revision into, and whether it runs on the
 // installation. A rotation restarts every consumer that runs, and the runtime
 // feature reads each one's Deployment Available, or, for a consumer with pods,
@@ -746,7 +748,7 @@ const valkeyPods = "app.kubernetes.io/name=valkey,app.kubernetes.io/instance=val
 // revision changes its pod template.
 var musterConsumers = []musterConsumer{
 	{component: componentMuster, deployment: componentMuster, revision: musterChecksumValues, runs: always},
-	{component: componentValkey, deployment: "muster-valkey", pods: valkeyPods, revision: []string{valkeyChecksumValue}, runs: always},
+	{component: componentValkey, pods: valkeyPods, revision: []string{valkeyChecksumValue}, runs: always},
 	{component: componentKlausGateway, deployment: componentKlausGateway, revision: []string{podRevisionAnnotation}, runs: (*Input).klausGateway},
 	{component: componentAgentManager, deployment: componentAgentManager, revision: []string{podRevisionAnnotation}, runs: (*Input).agentManager},
 	{component: componentClusterManager, deployment: componentClusterManager, revision: []string{podRevisionAnnotation}, runs: (*Input).clusterManager},
