@@ -1383,7 +1383,12 @@ func (c *consumption) assertWholeSecrets() {
 func (c *consumption) assertMusterConsumers() {
 	t := c.t
 	running := map[string]bool{}
+	var byPods []string // the selectors of the consumers probed by their pods
 	for _, mc := range c.platform.runningMusterConsumers() {
+		if mc.pods != "" {
+			byPods = append(byPods, mc.pods)
+			continue
+		}
 		running[mc.deployment] = true
 	}
 	credentials := func(ns, secret string) bool {
@@ -1409,9 +1414,16 @@ func (c *consumption) assertMusterConsumers() {
 			continue
 		}
 		name, deployment := strings.CutPrefix(consumer, "Deployment/")
-		if !deployment || !running[name] {
-			t.Errorf("%s (%s) reads muster's credentials, but musterConsumers has no running consumer with that Deployment: a rotation leaves it on the old values", consumer, rel)
+		matched := -1
+		if deployment && !running[name] {
+			matched = slices.IndexFunc(byPods, func(selector string) bool { return podsSelected(rel, name, selector) })
+		}
+		if !deployment || !running[name] && matched < 0 {
+			t.Errorf("%s (%s) reads muster's credentials, but musterConsumers has no running consumer with that Deployment or its pods' labels: a rotation leaves it on the old values", consumer, rel)
 			continue
+		}
+		if matched >= 0 {
+			byPods = slices.Delete(byPods, matched, matched+1)
 		}
 		delete(running, name)
 		if c.platform.musterRevision() {
@@ -1421,6 +1433,28 @@ func (c *consumption) assertMusterConsumers() {
 	for _, name := range sortedKeys(running) {
 		t.Errorf("musterConsumers runs Deployment %s, but no rendered workload of that name reads muster's credentials in namespace %s: the list is stale or the Deployment is named otherwise, and its probe reads nothing", name, platformNamespace)
 	}
+	for _, selector := range byPods {
+		t.Errorf("musterConsumers probes the pods %s, but no rendered Deployment whose pods carry those labels reads muster's credentials in namespace %s: its probe reads nothing", selector, platformNamespace)
+	}
+}
+
+// podsSelected says whether the release's Deployment name gives its pods every
+// label of selector, a list of k=v terms.
+func podsSelected(rel *release, name, selector string) bool {
+	for _, o := range rel.objects {
+		if o.kind() != "Deployment" || o.name() != name {
+			continue
+		}
+		labels, _ := get(o, "spec", "template", "metadata", "labels").(map[string]any)
+		for _, term := range strings.Split(selector, ",") {
+			k, v, _ := strings.Cut(term, "=")
+			if str(labels[k]) != v {
+				return false
+			}
+		}
+		return true
+	}
+	return false
 }
 
 // helmTest says whether the consumer is a chart's test hook, which Flux runs
