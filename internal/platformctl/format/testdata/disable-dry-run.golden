@@ -45,7 +45,7 @@ Pull requests, in order:
      delete management-clusters/kestrel/extras/agent-platform/secrets/kagent-oauth2-proxy-credentials.yaml
      delete management-clusters/kestrel/extras/agent-platform/secrets/kustomization.yaml
      delete management-clusters/kestrel/extras/agent-platform/secrets/muster-oauth-credentials.yaml
-     delete management-clusters/kestrel/extras/agent-platform/secrets/muster-valkey-credentials.yaml
+     delete management-clusters/kestrel/extras/agent-platform/secrets/valkey-credentials.yaml
      delete management-clusters/kestrel/extras/backstage/agent-platform/ai-chat-credentials.enc.yaml
      delete management-clusters/kestrel/extras/backstage/agent-platform/app-config.yaml
      delete management-clusters/kestrel/extras/backstage/agent-platform/kustomization.yaml
@@ -104,7 +104,7 @@ After the merge, delete on kestrel in this order — the fleet's Kustomization o
   [ ] OCIRepository flux-giantswarm/mcp-prometheus — the chart's source: nothing runs from it once its HelmRelease is gone
   [ ] OCIRepository flux-giantswarm/mcp-prometheus-valkey — the chart's source: nothing runs from it once its HelmRelease is gone
   [ ] Konfiguration flux-giantswarm/mcp-prometheus-konfiguration — the values it renders for the HelmRelease from the shared configuration
-  [ ] Namespace agent-platform — everything left inside it: the PersistentVolumeClaims and the data on their volumes (a component's database), the Secrets and ConfigMaps; of this disable Secret broker-clients, ConfigMap gateway-callbacks, Secret muster-oauth-credentials, Secret muster-valkey-credentials
+  [ ] Namespace agent-platform — everything left inside it: the PersistentVolumeClaims and the data on their volumes (a component's database), the Secrets and ConfigMaps; of this disable Secret broker-clients, ConfigMap gateway-callbacks, Secret muster-oauth-credentials, Secret valkey-credentials
   [ ] Namespace kagent — everything left inside it: the PersistentVolumeClaims and the data on their volumes (a component's database), the Secrets and ConfigMaps; of this disable Secret kagent-oauth2-proxy-credentials
   [ ] Namespace mcp-capi — everything left inside it: the PersistentVolumeClaims and the data on their volumes (a component's database), the Secrets and ConfigMaps; of this disable Secret mcp-capi-oauth-credentials, Secret mcp-capi-valkey-auth
   [ ] Namespace mcp-kubernetes — everything left inside it: the PersistentVolumeClaims and the data on their volumes (a component's database), the Secrets and ConfigMaps; of this disable Secret mcp-kubernetes-oauth-credentials, Secret mcp-kubernetes-valkey-auth

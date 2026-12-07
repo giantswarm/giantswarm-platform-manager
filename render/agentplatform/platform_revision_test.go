@@ -90,7 +90,7 @@ func TestMusterCredentialsRevision(t *testing.T) {
 			continue
 		}
 		with++
-		if want := []string{musterRevisionSecret + ".yaml", musterOAuthSecret + ".yaml", musterValkeySecret + ".yaml"}; !slices.Equal(held, want) {
+		if want := []string{musterRevisionSecret + ".yaml", musterOAuthSecret + ".yaml", valkeySecret + ".yaml"}; !slices.Equal(held, want) {
 			t.Errorf("%s: %s is held by %v, want %v", shape, name, held, want)
 		}
 		if !listed {

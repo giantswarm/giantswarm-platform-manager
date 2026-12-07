@@ -25,14 +25,14 @@ only this map preserves `credentialApi.enabled`.
   `https://credentials.<baseDomain>/credentials/callback`, and `credential-api` in
   `dex-k8s-authenticator`'s `trustedPeers`. The sign-in asks Dex for the person's Kubernetes token,
   which credential-api keeps in its server-side session.
-- A user `credential-api` on the platform Valkey (`muster-valkey`) with only its own keys and the
+- A user `credential-api` on the platform Valkey (`valkey`) with only its own keys and the
   four commands its session store uses: `resetchannels -@all ~credential-api:* +get +set +getdel +del`.
   Its password is in the Secret `credential-api-valkey` in `flux-giantswarm`. The Valkey HelmRelease
   reads it through `valuesFrom` into `valkey.auth.aclUsers.credential-api.password`. The Valkey chart
-  takes that inline password because `muster-valkey-credentials` has no key for the user, and a change
+  takes that inline password because `valkey-credentials` has no key for the user, and a change
   of it restarts Valkey (the chart's checksum of its own auth Secret). The password also lands in that
   auth Secret and in Helm's release record, both in `agent-platform`, beside
-  `muster-valkey-credentials`.
+  `valkey-credentials`.
 - The namespace `agent-platform-credential-api` and the Secret `credential-api` in it:
   `client-secret` (the Dex client's secret), `session-key` (32 random bytes, base64) and `valkey-url`
   (`redis://credential-api:<password>@muster-valkey.agent-platform.svc:6379`).
