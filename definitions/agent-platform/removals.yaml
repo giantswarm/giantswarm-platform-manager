@@ -44,6 +44,12 @@
 # keeps the key from the record as it keeps one of kind kept; once the render lacks it, the key goes for the reason
 # given. It holds a removal that comes with a chart release the installation may not run yet.
 removals:
+  # --- M48 — the platform Valkey's Secret is named after the Valkey ---
+  - key: extras:agent-platform/secrets/muster-valkey-credentials.yaml
+    kind: deleted-file
+    reason: >-
+      Removed: the Secret muster-valkey-credentials holds the platform Valkey's password under the name the Valkey had before the meta chart
+      4.194.0; the Secret valkey-credentials holds the same values, and muster and the Valkey read it instead · M48
   # --- former inputs: migrations ---
   - key: configmap:cluster-manager.githubTokenExchange
     kind: migration
@@ -220,6 +226,14 @@ removals:
     reason: >-
       Removed: the shared defaults already register the installation's own three MCP servers (mcp-kubernetes, mcp-prometheus, mcp-capi); this mcp-capi
       entry at mcp-capi.<domain> is the installation's own, and a patch entry replaces the whole list.
+  - key: configmap:klausGateway.obo.storePath
+    kind: migration
+    reason: >-
+      Removed: the gateway stores OBO links in the shared Secret; the bolt import path is no longer needed after the links are imported
+  - key: configmap:klausGateway.obo.persistence
+    kind: migration
+    reason: >-
+      Removed: the shared Secret stores the gateway's OBO links; disabling the bolt volume lets the meta chart default to two replicas with RollingUpdate
   - key: configmap:klausGateway.slack.channelAllowlist
     kind: migration
     reason: >-

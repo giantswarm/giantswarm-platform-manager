@@ -46,6 +46,10 @@ func (in *Input) probes() []render.Probe {
 	// as a consumer left on rotated-away credentials does: its Deployment is
 	// read itself.
 	for _, c := range in.runningMusterConsumers() {
+		if c.pods != "" {
+			p = append(p, resourceProbe(platformWorkloadsDimension, featureRuntime, render.PodsRunning, platformNamespace, "Pod", c.pods))
+			continue
+		}
 		p = append(p, conditionProbe(platformWorkloadsDimension, featureRuntime, platformNamespace, "Deployment", c.deployment, "Available", conditionTrue))
 	}
 	if in.kagent() {

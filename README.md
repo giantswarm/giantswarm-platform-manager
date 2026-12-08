@@ -261,7 +261,7 @@ secret, registration token, OAuth encryption key and Valkey password — on
 for draws its revision with it, also `forcedBy: "request"`, so every workload that reads the value
 restarts. The rest follows the rotation above: every file on record that holds a rotating name is
 rewritten with every value it holds — a rotation of muster's Valkey password rewrites
-`muster-valkey-credentials.yaml`, `muster-oauth-credentials.yaml` and `muster-credentials-revision.yaml`,
+`valkey-credentials.yaml`, `muster-oauth-credentials.yaml` and `muster-credentials-revision.yaml`,
 which share the revision, and `dex-client-muster-secret.yaml` with the client secret — and nothing else
 rotates. The commit records the names asked for (`spec.rotate`); the review marks them (*rotates
 valkey-password (on request)*), the change and the pull request name them apart from the rotations a file forced.

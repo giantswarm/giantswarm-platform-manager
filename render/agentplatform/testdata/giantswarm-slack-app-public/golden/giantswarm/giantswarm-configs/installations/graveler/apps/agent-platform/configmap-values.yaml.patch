@@ -93,7 +93,7 @@ muster:
         existingSecret: muster-oauth-credentials
         storage:
           valkey:
-            existingSecret: muster-valkey-credentials
+            existingSecret: valkey-credentials
         dex:
           identityCheckConnectors:
             - giantswarm-ad
@@ -178,12 +178,9 @@ klausGateway:
     connectors:
       enabled: true
     existingSecret: klaus-gateway-obo-keys
+    store: secret
     musterUrl: https://muster.graveler.example.io
     callbackBaseUrl: https://agentgateway.graveler.example.io
-    storePath: /var/lib/klaus-gateway/obo/links.bolt
-    persistence:
-      enabled: true
-      size: 64Mi
   a2a:
     enabled: true
     defaultAgent: default-agent
@@ -208,7 +205,7 @@ clusterManager:
 valkey:
   valkey:
     auth:
-      usersExistingSecret: muster-valkey-credentials
+      usersExistingSecret: valkey-credentials
       aclUsers:
         default:
           passwordKey: valkey-password
