@@ -270,7 +270,7 @@ func TestReconcileKeepsTheEncryptedFilesOnRecord(t *testing.T) {
 		switch {
 		case strings.HasSuffix(f.Path, "/secrets/kagent-oauth2-proxy-credentials.yaml"):
 			unseen = f.Unseen
-		case strings.HasSuffix(f.Path, "/secrets/muster-valkey-credentials.yaml") && len(f.Unseen) != 0:
+		case strings.HasSuffix(f.Path, "/secrets/valkey-credentials.yaml") && len(f.Unseen) != 0:
 			t.Errorf("%s holds generated values only: %+v", f.Path, f.Unseen)
 		}
 	}

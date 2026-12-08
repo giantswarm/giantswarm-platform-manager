@@ -98,7 +98,7 @@ muster:
         existingSecret: muster-oauth-credentials
         storage:
           valkey:
-            existingSecret: muster-valkey-credentials
+            existingSecret: valkey-credentials
         preRegisteredClientMetadata:
           - client_id: https://agentgateway.glean.example.io/auth/slack/client.json
             client_name: klaus-gateway
@@ -201,12 +201,9 @@ klausGateway:
     connectors:
       enabled: true
     existingSecret: klaus-gateway-obo-keys
+    store: secret
     musterUrl: https://muster.glean.example.io
     callbackBaseUrl: https://agentgateway.glean.example.io
-    storePath: /var/lib/klaus-gateway/obo/links.bolt
-    persistence:
-      enabled: true
-      size: 64Mi
   a2a:
     enabled: true
     defaultAgent: sre-agent
@@ -267,7 +264,7 @@ networkPolicy:
 valkey:
   valkey:
     auth:
-      usersExistingSecret: muster-valkey-credentials
+      usersExistingSecret: valkey-credentials
       aclUsers:
         default:
           passwordKey: valkey-password

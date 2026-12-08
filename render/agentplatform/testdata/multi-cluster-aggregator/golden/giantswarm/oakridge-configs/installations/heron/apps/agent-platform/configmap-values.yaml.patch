@@ -37,7 +37,7 @@ muster:
         existingSecret: muster-oauth-credentials
         storage:
           valkey:
-            existingSecret: muster-valkey-credentials
+            existingSecret: valkey-credentials
         trustedAudiences:
           - dex-k8s-authenticator
           - kagent
@@ -156,7 +156,7 @@ agent-manager:
 valkey:
   valkey:
     auth:
-      usersExistingSecret: muster-valkey-credentials
+      usersExistingSecret: valkey-credentials
       aclUsers:
         default:
           passwordKey: valkey-password

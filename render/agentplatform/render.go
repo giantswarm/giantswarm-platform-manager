@@ -371,7 +371,7 @@ func (in *Input) configmapPatch() render.Map {
 		users = append(users, e(credentialAPIValkeyUser, render.Map{e("permissions", credentialAPIValkeyPermissions)}))
 	}
 	m = append(m, e("valkey", render.Map{e("valkey", render.Map{e("auth", render.Map{
-		e("usersExistingSecret", musterValkeySecret),
+		e("usersExistingSecret", valkeySecret),
 		e("aclUsers", users),
 	})})}))
 	return m
@@ -513,7 +513,7 @@ func (in *Input) postLoginRedirectAllowlist() []string {
 func (in *Input) musterValues() render.Map {
 	server := render.Map{
 		e("existingSecret", musterOAuthSecret),
-		e("storage", render.Map{e("valkey", render.Map{e("existingSecret", musterValkeySecret)})}),
+		e("storage", render.Map{e("valkey", render.Map{e("existingSecret", valkeySecret)})}),
 	}
 	dex := render.Map{}
 	if in.IdentityCheckConnectors != nil {
@@ -712,18 +712,27 @@ func (in *Input) dexPatch() render.Map {
 func (in *Input) musterRevision() bool { return in.Installation.ChartLine != lineThree }
 
 // musterConsumer is a child of the meta chart whose pods read a value of
-// muster's credentials Secrets (musterOAuthSecret, musterValkeySecret) once,
+// muster's credentials Secrets (musterOAuthSecret, valkeySecret) once,
 // at container start: its component in the meta chart, the Deployment its
-// pods run under in the platform's namespace, the chart values its
+// pods run under in the platform's namespace or, for a Deployment whose name
+// differs between meta chart releases, the label selector of its pods, the
+// chart values its
 // HelmRelease reads the credentials revision into, and whether it runs on the
 // installation. A rotation restarts every consumer that runs, and the runtime
-// feature reads each one's Deployment Available.
+// feature reads each one's Deployment Available, or, for a consumer with pods,
+// that every pod the label selector matches runs.
 type musterConsumer struct {
 	component  string
 	deployment string
+	pods       string
 	revision   []string
 	runs       func(*Input) bool
 }
+
+// valkeyPods selects the platform Valkey's pods by the labels its chart gives
+// them, which stay when the meta chart renames its Deployment from
+// muster-valkey to valkey (giantswarm/giantswarm#39636).
+const valkeyPods = "app.kubernetes.io/name=valkey,app.kubernetes.io/instance=valkey"
 
 // musterConsumers are the workloads that read muster's credentials: muster
 // (the OAuth Secret and the Valkey password), its Valkey (the password its
@@ -739,7 +748,7 @@ type musterConsumer struct {
 // revision changes its pod template.
 var musterConsumers = []musterConsumer{
 	{component: componentMuster, deployment: componentMuster, revision: musterChecksumValues, runs: always},
-	{component: componentValkey, deployment: "muster-valkey", revision: []string{valkeyChecksumValue}, runs: always},
+	{component: componentValkey, pods: valkeyPods, revision: []string{valkeyChecksumValue}, runs: always},
 	{component: componentKlausGateway, deployment: componentKlausGateway, revision: []string{podRevisionAnnotation}, runs: (*Input).klausGateway},
 	{component: componentAgentManager, deployment: componentAgentManager, revision: []string{podRevisionAnnotation}, runs: (*Input).agentManager},
 	{component: componentClusterManager, deployment: componentClusterManager, revision: []string{podRevisionAnnotation}, runs: (*Input).clusterManager},
@@ -938,7 +947,7 @@ func (in *Input) platformExtras(r *render.Result, repo render.Repository, dir st
 		r.Revision(revision, valkeyKeys...)
 	}
 	add(musterOAuthSecret+".yaml", render.Secret(musterOAuthSecret, platformNamespace, team, oauthKeys...))
-	add(musterValkeySecret+".yaml", render.Secret(musterValkeySecret, platformNamespace, team, valkeyKeys...))
+	add(valkeySecret+".yaml", render.Secret(valkeySecret, platformNamespace, team, valkeyKeys...))
 	if in.musterRevision() {
 		add(musterRevisionSecret+".yaml", render.Secret(musterRevisionSecret, fluxNamespace, team,
 			render.GeneratedKey(revisionKey, revision, render.Alphanumeric, revisionLength)))

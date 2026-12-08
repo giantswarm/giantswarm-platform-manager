@@ -375,6 +375,10 @@ func (f *fakeInstallation) populate(t *testing.T, installation string, res *rend
 			f.put(kind, p.Namespace, p.Name, conditionTrue(p.Expect.Condition))
 		case render.AnyCondition:
 			f.put(kind, p.Namespace, "default-model-config", conditionTrue(p.Expect.Condition))
+		case render.PodsRunning:
+			first, _, _ := strings.Cut(p.Name, ",")
+			_, app, _ := strings.Cut(first, "=")
+			f.put(kind, p.Namespace, app+"-0", map[string]any{metadataKey: map[string]any{"labels": labelsOf(p.Name)}, statusKey: map[string]any{"phase": "Running"}})
 		case render.APIServed:
 			resource, group, _ := strings.Cut(p.Resource, ".")
 			f.serveAPI(group, p.Expect.Version, resource, "PodCertificateRequest")
