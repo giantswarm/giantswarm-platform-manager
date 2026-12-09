@@ -1,6 +1,7 @@
 package agentplatform
 
 import (
+	"slices"
 	"strings"
 
 	"github.com/giantswarm/giantswarm-platform-manager/render"
@@ -300,7 +301,7 @@ const podCertificateRequestDimension = "live-pod-certificate-request"
 // the API — never a fault of the installation.
 func (in *Input) podCertificateRequestProbe() render.Probe {
 	p := render.Probe{ID: podCertificateRequestDimension, Feature: featureRuntime, Kind: render.APIServed, Resource: PodCertificateRequestResource}
-	p.Expect = render.Expectation{Version: PodCertificateRequestVersion,
+	p.Expect = render.Expectation{Versions: slices.Clone(PodCertificateRequestVersions),
 		Note: "the record enables the feature gates " + strings.Join(PodCertificateRequestGates, ", ") + " (the cluster's values on record, or its chart's default); the API is served once the control plane has rolled with them, and Agent Substrate's install waits for it"}
 	return p
 }

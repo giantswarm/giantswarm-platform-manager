@@ -380,8 +380,10 @@ func (f *fakeInstallation) populate(t *testing.T, installation string, res *rend
 			_, app, _ := strings.Cut(first, "=")
 			f.put(kind, p.Namespace, app+"-0", map[string]any{metadataKey: map[string]any{"labels": labelsOf(p.Name)}, statusKey: map[string]any{"phase": "Running"}})
 		case render.APIServed:
+			// Discovery lists the resource at its preferred version only:
+			// v1 from Kubernetes 1.37 on, where v1beta1 is served as well.
 			resource, group, _ := strings.Cut(p.Resource, ".")
-			f.serveAPI(group, p.Expect.Version, resource, "PodCertificateRequest")
+			f.serveAPI(group, "v1", resource, "PodCertificateRequest")
 		case render.SecretLoaded:
 			// The Secret written before the container that reads it started:
 			// the container holds its value.

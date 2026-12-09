@@ -748,13 +748,13 @@ func generationArgs(namespace, resource, name string, generation int64) map[stri
 	return args
 }
 
-// Serves discovers whether the apiserver serves the resource of the group at
-// the version: mcp-kubernetes lists the group's resources at their preferred
-// version, so a resource served at another version only is not found.
-func (k *cluster) Serves(ctx context.Context, group, version, resource string) (bool, error) {
+// APIResources discovers the resources the apiserver serves of the group:
+// mcp-kubernetes lists each at its preferred version only, so a resource the
+// apiserver serves at several versions is listed at one of them.
+func (k *cluster) APIResources(ctx context.Context, group string) ([]verify.APIResource, error) {
 	text, err := k.call(ctx, opAPIResources, map[string]any{"apiGroup": group, "limit": 0})
 	if err != nil {
-		return false, err
+		return nil, err
 	}
 	var doc struct {
 		Items []struct {
@@ -764,14 +764,13 @@ func (k *cluster) Serves(ctx context.Context, group, version, resource string) (
 		} `json:"items"`
 	}
 	if err := decode(text, &doc); err != nil {
-		return false, fmt.Errorf("%s answered something other than a resource list for group %q: %.200q", k.tool(opAPIResources), group, text)
+		return nil, fmt.Errorf("%s answered something other than a resource list for group %q: %.200q", k.tool(opAPIResources), group, text)
 	}
+	out := make([]verify.APIResource, 0, len(doc.Items))
 	for _, r := range doc.Items {
-		if r.Name == resource && r.Group == group && r.Version == version {
-			return true, nil
-		}
+		out = append(out, verify.APIResource{Name: r.Name, Group: r.Group, Version: r.Version})
 	}
-	return false, nil
+	return out, nil
 }
 
 func decode(text string, v any) error {
