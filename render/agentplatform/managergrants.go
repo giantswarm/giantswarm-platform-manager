@@ -1,21 +1,38 @@
 package agentplatform
 
-import "github.com/giantswarm/giantswarm-platform-manager/render"
+import (
+	"fmt"
 
+	"github.com/giantswarm/giantswarm-platform-manager/render"
+)
+
+// modelManagerGrantChart is the first meta chart whose own
+// components.model-manager.versionRange starts at the model-manager's grant
+// floor or later, its first release candidate with it: the range was
+// ">=1.14.0 <2.0.0" before giantswarm/agent-platform#1455 and
+// ">=1.22.0-rc.1 <2.0.0-0" from it on (">=2.0.0 <3.0.0" since #1619). Its
+// release is 4.185.0.
+const modelManagerGrantChart = "4.185.0-rc.1"
+
+// managerGrant is a manager's GitHub grant exchange. defaultChart is the first
+// meta chart whose own range of the manager starts at minimumVersion or
+// later: without a versions.components hold of the manager, a meta chart the
+// installation may resolve at or above it brings an exchange-capable release.
+// Empty, the exchange requires the hold.
 type managerGrant struct {
-	component, input, issuer, minimumVersion string
+	component, input, issuer, minimumVersion, defaultChart string
 }
 
 func (in *Input) additionalManagerGrants() []managerGrant {
 	var grants []managerGrant
 	if in.ClusterManagerTokenExchange {
-		grants = append(grants, managerGrant{componentClusterManager, "clusterManager", "https://github.com/apps/giantswarm-cluster-manager", "0.37.0-rc.1"})
+		grants = append(grants, managerGrant{componentClusterManager, "clusterManager", "https://github.com/apps/giantswarm-cluster-manager", "0.37.0-rc.1", ""})
 	}
 	if in.ModelManagerTokenExchange {
-		grants = append(grants, managerGrant{componentModelManager, "modelManager", "https://github.com/apps/giantswarm-model-manager", "1.20.0-rc.10"})
+		grants = append(grants, managerGrant{componentModelManager, "modelManager", "https://github.com/apps/giantswarm-model-manager", "1.20.0-rc.10", modelManagerGrantChart})
 	}
 	if in.SkillManagerTokenExchange {
-		grants = append(grants, managerGrant{componentSkillManager, "skillManager", "https://github.com/apps/giantswarm-agent-skills", "0.2.0-rc.1"})
+		grants = append(grants, managerGrant{componentSkillManager, "skillManager", "https://github.com/apps/giantswarm-agent-skills", "0.2.0-rc.1", ""})
 	}
 	return grants
 }
@@ -66,9 +83,16 @@ func (in *Input) validateAdditionalManagerGrants() error {
 		if !holdAdmits(in.Versions.Chart, managerExchangeChart) {
 			return refuse(field + " requires the meta chart " + managerExchangeChart + " or later")
 		}
-		// Explicit holds select an exchange-capable release over older chart defaults.
-		if !floorAtLeast(in.Versions.Components[grant.component], grant.minimumVersion) {
-			return refuse(field + " requires a versions.components." + grant.component + " floor of " + grant.minimumVersion + " or later")
+		// A hold decides alone. Without one the meta chart's own range of the
+		// manager does, where a defaultChart names the first chart whose range
+		// starts at the floor; otherwise the hold is required.
+		if hold := in.Versions.Components[grant.component]; hold != "" || grant.defaultChart == "" {
+			if !floorAtLeast(hold, grant.minimumVersion) {
+				return refuse(field + " requires a versions.components." + grant.component + " floor of " + grant.minimumVersion + " or later")
+			}
+		} else if !holdAdmits(in.Versions.Chart, grant.defaultChart) {
+			return refuse(fmt.Sprintf("%s requires %s %s or later: without a versions.components.%s hold the meta chart's own range applies, and versions.chart holds a meta chart below %s, the first whose %s range starts there; hold versions.components.%s at a floor of %s or later, or versions.chart at %s or later",
+				field, grant.component, grant.minimumVersion, grant.component, grant.defaultChart, grant.component, grant.component, grant.minimumVersion, grant.defaultChart))
 		}
 		if hold := in.Versions.Components[componentMuster]; hold != "" && !floorAtLeast(hold, musterGrantFloor) {
 			return refuse(field + " requires a muster version floor of " + musterGrantFloor + " or later")
