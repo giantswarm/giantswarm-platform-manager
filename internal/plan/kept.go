@@ -13,10 +13,11 @@ import (
 // keptPlatformKeys are the key paths of the agent-platform configmap patch
 // (platformPatchFile) the definition keeps as they are on record: its
 // removals of kind kept — keys whose replacement (a shared default, an object
-// under extras) is not on the fleet yet. The plan carries each from the file
+// under extras) is not on the fleet yet, or that a person sets by hand for a
+// while (muster's profiling address). The plan carries each from the file
 // on record into the render where the render lacks it, so a reconcile never
 // removes it and the comparison finds it as defined; the removal's reason
-// says what has to land before the key goes.
+// says what has to land, or to end, before the key goes.
 var keptPlatformKeys = mustKeptKeys(installations.AgentPlatform, definitions.KindConfigMap)
 
 // heldPlatformKeys are the removals of the agent-platform configmap patch
