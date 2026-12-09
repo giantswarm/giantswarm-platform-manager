@@ -303,7 +303,8 @@ const (
 	Drift ProbeKind = "Drift"
 	// APIServed is an API the installation's apiserver serves, found by
 	// discovery: Resource is the resource and its group
-	// (podcertificaterequests.certificates.k8s.io), Expect.Version the version.
+	// (podcertificaterequests.certificates.k8s.io), Expect.Versions the
+	// versions it may be served at — served at any one of them is served.
 	APIServed ProbeKind = "APIServed"
 	// SecretLoaded is a Secret (Namespace, Name) a workload reads only when
 	// its containers start: every running container Expect.Container of the
@@ -334,7 +335,7 @@ type Expectation struct {
 	ConditionStatus  string   `yaml:"conditionStatus,omitempty"`  // Condition: True or False
 	Keys             []string `yaml:"keys,omitempty"`             // ResourcePresent on a Secret: the keys it carries
 	NotState         string   `yaml:"notState,omitempty"`         // ResourcePresent: a status.state the object must not report (an MCPServer's Failed)
-	Version          string   `yaml:"version,omitempty"`          // APIServed: the API version the resource is served at
+	Versions         []string `yaml:"versions,omitempty"`         // APIServed: the API versions the resource may be served at, any one of them
 	Pods             string   `yaml:"pods,omitempty"`             // SecretLoaded: the label selector of the pods that read the Secret at start
 	Path             string   `yaml:"path,omitempty"`             // NoneNames: the dotted path in each object that must not hold Value
 	Value            string   `yaml:"value,omitempty"`            // NoneNames: the value no object may hold at Path
