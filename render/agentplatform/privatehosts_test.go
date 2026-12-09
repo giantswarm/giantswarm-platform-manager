@@ -13,9 +13,11 @@ import (
 const (
 	// privateHostsHold holds muster at the first release that takes an
 	// entry of outbound.privateHosts for some namespaces only.
-	privateHostsHold = ">=5.75.0-rc.1 <6.0.0-0"
-	pagerdutyHost    = "pagerduty.tools.svc.cluster.local"
-	jiraHost         = "jira.tools.svc.cluster.local"
+	privateHostsHold   = ">=5.75.0-rc.1 <6.0.0-0"
+	pagerdutyHost      = "pagerduty.tools.svc.cluster.local"
+	jiraHost           = "jira.tools.svc.cluster.local"
+	keyPublicNamespace = "platformPublicNamespace"
+	keyPrivateHosts    = "privateHosts"
 )
 
 // musterHold is a versions block that holds muster at the range r.
@@ -28,15 +30,11 @@ func musterHold(r string) map[string]any {
 // a plain hostname, which would hold for every namespace muster guards.
 func TestPrivateHosts(t *testing.T) {
 	input, secrets := loadInput(t, shapeChangeOver)
-	input["platformPublicNamespace"] = map[string]any{"changeOver": true, "privateHosts": []any{pagerdutyHost, jiraHost}}
+	input[keyPublicNamespace].(map[string]any)[keyPrivateHosts] = []any{pagerdutyHost, jiraHost}
 	input["versions"] = musterHold(privateHostsHold)
-	result, err := Render(input, secrets, render.ModeCommit)
-	require.NoError(t, err)
-	muster := configmapPatch(t, result, "garnet")["muster"].(map[string]any)["muster"].(map[string]any)
-	require.Equal(t, map[string]any{"privateHosts": []any{
-		map[string]any{"host": pagerdutyHost, "namespaces": []any{"public-agents"}},
-		map[string]any{"host": jiraHost, "namespaces": []any{"public-agents"}},
-	}}, muster["outbound"])
+	require.Contains(t, renderedPatch(t, input, secrets), "    outbound:\n      privateHosts:\n"+
+		"        - host: pagerduty.tools.svc.cluster.local\n          namespaces:\n            - public-agents\n"+
+		"        - host: jira.tools.svc.cluster.local\n          namespaces:\n            - public-agents\n")
 }
 
 // The private hosts are refused where public-agents does not exist (the
@@ -53,14 +51,14 @@ func TestPrivateHostsRefusals(t *testing.T) {
 	}{
 		{"the organizations off", func(input map[string]any) {
 			delete(input, keyOrganizations)
-			input["platformPublicNamespace"] = map[string]any{"privateHosts": hosts}
+			input[keyPublicNamespace] = map[string]any{keyPrivateHosts: hosts}
 			input["versions"] = musterHold(privateHostsHold)
 		}, "turn the organizations on first (" + keyOrganizations + "." + keyEnabled + ": true), or type " + inputPrivateHosts + " empty"},
 		{"no muster hold", func(input map[string]any) {
-			input["platformPublicNamespace"].(map[string]any)["privateHosts"] = hosts
+			input[keyPublicNamespace].(map[string]any)[keyPrivateHosts] = hosts
 		}, "versions.components.muster holds none"},
 		{"a muster hold below the release", func(input map[string]any) {
-			input["platformPublicNamespace"].(map[string]any)["privateHosts"] = hosts
+			input[keyPublicNamespace].(map[string]any)[keyPrivateHosts] = hosts
 			input["versions"] = musterHold(">=5.74.0 <6.0.0-0")
 		}, "holds it at >=5.74.0 <6.0.0-0"},
 	} {
@@ -81,21 +79,21 @@ func TestPrivateHostsRefusals(t *testing.T) {
 // as muster names its tools; a server that names muster's namespace is probed
 // and named as one that names none.
 func TestRegisteredServerOutsideMuster(t *testing.T) {
-	const board = "otter-mcp-pro"
+	const board, keyNamespace = "otter-mcp-pro", "namespace"
 	for _, tc := range []struct {
 		name      string
 		change    func(server map[string]any)
 		namespace string
 		muster    string
 	}{
-		{"muster's namespace named", func(server map[string]any) { server["namespace"] = "agent-platform" },
-			"agent-platform", "server: otter-mcp-pro\n        toolPrefix: pro"},
-		{"public-agents with its own prefix", func(server map[string]any) { server["namespace"] = "public-agents" },
-			"public-agents", "server: public-agents/otter-mcp-pro\n        toolPrefix: public-agents_pro"},
+		{"muster's namespace named", func(server map[string]any) { server[keyNamespace] = platformNamespace },
+			platformNamespace, "server: otter-mcp-pro\n        toolPrefix: pro"},
+		{"public-agents with its own prefix", func(server map[string]any) { server[keyNamespace] = publicAgentsNamespace },
+			publicAgentsNamespace, "server: public-agents/otter-mcp-pro\n        toolPrefix: public-agents_pro"},
 		{"public-agents without a prefix", func(server map[string]any) {
-			server["namespace"] = "public-agents"
+			server[keyNamespace] = publicAgentsNamespace
 			delete(server, "toolPrefix")
-		}, "public-agents", "server: public-agents/otter-mcp-pro\n        toolPrefix: public-agents_otter-mcp-pro"},
+		}, publicAgentsNamespace, "server: public-agents/otter-mcp-pro\n        toolPrefix: public-agents_otter-mcp-pro"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			input, secrets := loadInput(t, shapePortalHive)
