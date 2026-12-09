@@ -157,8 +157,8 @@ func TestAdditionalManagerGrantVersionGuards(t *testing.T) {
 
 // The model-manager's exchange needs 1.20.0-rc.10 or later. A
 // versions.components.model-manager hold decides alone; without one the meta
-// chart's own range does, which starts at 1.22.0-rc.1 from 4.185.0-rc.1 on and
-// at 1.14.0 before it.
+// chart's own range does, which starts at 1.22.0-rc.1 or later (2.0.0 today)
+// from 4.185.0-rc.1 on, and at 1.14.0 before it.
 func TestModelManagerGrantFloorFromMetaChart(t *testing.T) {
 	for _, tc := range []struct {
 		name, chart, hold, refusal string
