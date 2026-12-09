@@ -74,42 +74,57 @@ func TestPrivateHostsRefusals(t *testing.T) {
 }
 
 // A registered server outside muster's namespace is probed there and named in
-// the Hive's blocks as muster keys it, <namespace>/<name>, its toolPrefix
-// <namespace>_<prefix> (the server's prefix, else its name) always written,
-// as muster names its tools; a server that names muster's namespace is probed
-// and named as one that names none.
+// the portal's muster blocks as muster keys it, <namespace>/<name>, its
+// toolPrefix <namespace>_<prefix> (the server's prefix, else its name) always
+// written, as muster names its tools: the board server in the roadmap block,
+// the grant server in the plans block and in gs.github, which the portal
+// signs a person in to and out of. A server that names muster's namespace is
+// probed and named as one that names none.
 func TestRegisteredServerOutsideMuster(t *testing.T) {
-	const board, keyNamespace = "otter-mcp-pro", "namespace"
+	const keyNamespace = "namespace"
 	for _, tc := range []struct {
 		name      string
+		server    int // the index in installation.mcpServers: 0 the grant server, 1 the board server
 		change    func(server map[string]any)
 		namespace string
-		muster    string
+		muster    []string
 	}{
-		{"muster's namespace named", func(server map[string]any) { server[keyNamespace] = platformNamespace },
-			platformNamespace, "server: otter-mcp-pro\n        toolPrefix: pro"},
-		{"public-agents with its own prefix", func(server map[string]any) { server[keyNamespace] = publicAgentsNamespace },
-			publicAgentsNamespace, "server: public-agents/otter-mcp-pro\n        toolPrefix: public-agents_pro"},
-		{"public-agents without a prefix", func(server map[string]any) {
+		{"the board server names muster's namespace", 1, func(server map[string]any) { server[keyNamespace] = platformNamespace },
+			platformNamespace, []string{"      muster:\n        installation: otter\n        server: otter-mcp-pro\n        toolPrefix: pro\n"}},
+		{"the board server in public-agents with its own prefix", 1, func(server map[string]any) { server[keyNamespace] = publicAgentsNamespace },
+			publicAgentsNamespace, []string{"      muster:\n        installation: otter\n        server: public-agents/otter-mcp-pro\n        toolPrefix: public-agents_pro\n"}},
+		{"the board server in public-agents without a prefix", 1, func(server map[string]any) {
 			server[keyNamespace] = publicAgentsNamespace
 			delete(server, "toolPrefix")
-		}, publicAgentsNamespace, "server: public-agents/otter-mcp-pro\n        toolPrefix: public-agents_otter-mcp-pro"},
+		}, publicAgentsNamespace, []string{"      muster:\n        installation: otter\n        server: public-agents/otter-mcp-pro\n        toolPrefix: public-agents_otter-mcp-pro\n"}},
+		{"the grant server names muster's namespace", 0, func(server map[string]any) { server[keyNamespace] = platformNamespace },
+			platformNamespace, []string{
+				"brokerAudience: github\n        muster:\n          installation: otter\n          server: github\n    plans:\n",
+				"repository: riverbend/team-magazine\n      muster:\n        installation: otter\n        server: github\n    roadmap:\n",
+			}},
+		{"the grant server in public-agents", 0, func(server map[string]any) { server[keyNamespace] = publicAgentsNamespace },
+			publicAgentsNamespace, []string{
+				"brokerAudience: github\n        muster:\n          installation: otter\n          server: public-agents/github\n          toolPrefix: public-agents_github\n",
+				"repository: riverbend/team-magazine\n      muster:\n        installation: otter\n        server: public-agents/github\n        toolPrefix: public-agents_github\n",
+			}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			input, secrets := loadInput(t, shapePortalHive)
-			server := input["installation"].(map[string]any)["mcpServers"].([]any)[1].(map[string]any)
-			require.Equal(t, board, server["name"])
+			server := input["installation"].(map[string]any)["mcpServers"].([]any)[tc.server].(map[string]any)
 			tc.change(server)
 			result, err := Render(input, secrets, render.ModeCommit)
 			require.NoError(t, err)
 			namespaces := []string{}
 			for _, p := range result.Probes {
-				if p.ID == registeredServersDimension && p.Name == board {
+				if p.ID == registeredServersDimension && p.Name == server["name"] {
 					namespaces = append(namespaces, p.Namespace)
 				}
 			}
 			require.Equal(t, []string{tc.namespace}, namespaces)
-			require.Contains(t, string(result.Tree()[hiveFragment]), tc.muster)
+			fragment := string(result.Tree()[hiveFragment])
+			for _, want := range tc.muster {
+				require.Contains(t, fragment, want)
+			}
 		})
 	}
 }

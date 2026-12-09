@@ -31,10 +31,11 @@ const (
 // privateHostsMuster is the first muster that takes an entry of
 // outbound.privateHosts scoped to namespaces: the 5 line's release of
 // giantswarm/muster#2092 and #2093. No meta chart's own muster range starts
-// there yet, so a versions.components.muster hold decides alone, and without
-// one the input is refused. Once a meta chart's range does (slice 13b of
-// giantswarm/giantswarm#39639), that chart decides without a hold, as
-// modelManagerGrantChart does for the model-manager's grant.
+// there yet: the meta chart's default muster range rises only after a stable
+// muster 5.75.0. So a versions.components.muster hold decides alone, and
+// without one the input is refused. Slice 13b of giantswarm/giantswarm#39639
+// renders muster's selector list from a muster floor of 5.75.0-0, so the hold
+// an installation types for both is >=5.75.0-rc.1 <6.0.0-0.
 const privateHostsMuster = "5.75.0-rc.1"
 
 // privateHostName is a host the input takes, as its schema's items pattern
