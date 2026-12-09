@@ -75,19 +75,8 @@ func keepSubtrees(ren, cur *yaml.Node, paths []string, kept *[]Kept) {
 		if c == nil || at(ren, keys...) != nil {
 			continue
 		}
-		parent, ok := ren, true
-		for i, k := range keys[:len(keys)-1] {
-			next := entry(parent, k)
-			if next == nil {
-				next = &yaml.Node{Kind: yaml.MappingNode, Tag: "!!map"}
-				insert(parent, at(cur, keys[:i]...), keyNode(k), next)
-			} else if next.Kind != yaml.MappingNode {
-				ok = false
-				break
-			}
-			parent = next
-		}
-		if !ok {
+		parent := mappingAt(ren, cur, keys[:len(keys)-1])
+		if parent == nil {
 			continue
 		}
 		// The record's key node goes with its value: a comment above the key
@@ -96,6 +85,24 @@ func keepSubtrees(ren, cur *yaml.Node, paths []string, kept *[]Kept) {
 		insert(parent, onRecord, keyOf(onRecord, keys[len(keys)-1]), c)
 		*kept = append(*kept, Kept{List: strings.Join(keys[:len(keys)-1], "."), Entry: keys[len(keys)-1]})
 	}
+}
+
+// mappingAt is the mapping under the key path keys in ren, each mapping on
+// the way that ren lacks created where the record's mapping cur has its key
+// (insert); nil where a key on the way holds a scalar or a list in ren.
+func mappingAt(ren, cur *yaml.Node, keys []string) *yaml.Node {
+	parent := ren
+	for i, k := range keys {
+		next := entry(parent, k)
+		if next == nil {
+			next = &yaml.Node{Kind: yaml.MappingNode, Tag: "!!map"}
+			insert(parent, at(cur, keys[:i]...), keyNode(k), next)
+		} else if next.Kind != yaml.MappingNode {
+			return nil
+		}
+		parent = next
+	}
+	return parent
 }
 
 // insert puts the entry key: value into the mapping m where the record's

@@ -127,7 +127,8 @@
             "additionalProperties": false,
             "required": ["name", "url", "auth"],
             "properties": {
-              "name": {"type": "string", "minLength": 1, "description": "The object's name in muster's namespace (agent-platform)."},
+              "name": {"type": "string", "minLength": 1, "description": "The object's name in its namespace."},
+              "namespace": {"type": "string", "description": "metadata.namespace as the object sets it; empty, muster's namespace (agent-platform). The live probe reads the object there. muster keys a server outside its namespace (public-agents, once the installation's connectors move there) <namespace>/<name> and names its tools x_<namespace>_<prefix>_<tool>, so the Hive's blocks name such a server <namespace>/<name> with the toolPrefix <namespace>_<prefix> (prefix toolPrefix, else the name), always written; a server of muster's namespace is named as before."},
               "url": {"type": "string", "minLength": 1, "description": "spec.url: where muster reaches the server."},
               "auth": {"type": "string", "enum": ["none", "forward", "exchange", "oauth"], "description": "How muster authenticates to the server, in the agent-platform-mcps chart's words: none; forward, the person's own ID token (auth.forwardToken); exchange, a token exchanged at another Dex (auth.tokenExchange); oauth, a grant at the server's own authorization server (auth.authorizationServer)."},
               "dexTokenEndpoint": {"type": "string", "description": "For exchange: the token endpoint of the Dex the exchange runs at (auth.tokenExchange.dexTokenEndpoint)."},
@@ -1029,7 +1030,7 @@
     "platformPublicNamespace": {
       "type": "object",
       "additionalProperties": false,
-      "description": "The platform public namespace public-agents (giantswarm/giantswarm#39639): one choice, the change-over that makes it the platform's shared place.",
+      "description": "The platform public namespace public-agents (giantswarm/giantswarm#39639): the change-over that makes it the platform's shared place, and the hosts muster's outbound guard lets its connectors reach on a private address.",
       "properties": {
         "changeOver": {
           "title": "the change-over to the platform public namespace",
@@ -1040,6 +1041,18 @@
           "x-feature": "runtime",
           "x-renders": ["configmap:platformPublicNamespace.changeOver"],
           "description": "The change-over to the platform public namespace (platformPublicNamespace.changeOver, the meta chart 4.191.0 or later, giantswarm/agent-platform#1575): public-agents becomes the platform's shared place in place of the kagent namespace. The default agent moves there (Flux uninstalls its release in the kagent namespace, and its conversations go), the components' platform namespace and every person's binding move there, nobody is bound in the kagent namespace, and the kagent namespace's worker pool runs 0 workers. The meta chart hands the value to the connectivity release itself. Turn it on in the git change that moves the installation's agents, models and keys (the chart's UPGRADE.md). On, the configmap patch writes platformPublicNamespace.changeOver: true; off, the default, the key is not written and the chart's default (false) stands. The 4 chart line only, a meta chart this installation resolves at or above 4.191.0, the first release that carries the change-over out (4.190.0 takes the key and does nothing with it), and organizations.enabled on: public-agents exists only with the organizations, and the meta chart refuses the change-over without agentPlatformOrganizations.enabled. Refused otherwise, each input typed or read back from the record alike; to turn the organizations off, type the change-over false as well. The meta chart also refuses it with an agent-platform-operator below 0.7.0-rc.2. Read back from the configmap patch on record, so a reconcile keeps it; typed false (--input platformPublicNamespace.changeOver=false), the key goes and the meta chart renders the state before the change-over again."
+        },
+        "privateHosts": {
+          "title": "the private hosts of public-agents",
+          "type": "array",
+          "items": {"type": "string", "pattern": "^[A-Za-z0-9_-]+(\\.[A-Za-z0-9_-]+)*\\.?$"},
+          "uniqueItems": true,
+          "default": [],
+          "x-source": "person",
+          "x-readback": {"file": "configmap", "key": "muster.muster.outbound.privateHosts", "kind": "public-agents-hosts"},
+          "x-feature": "tool-access",
+          "x-renders": ["configmap:muster.muster.outbound.privateHosts"],
+          "description": "The hosts muster's outbound guard lets the connectors of public-agents reach on a private address or over plain http (muster.muster.outbound.privateHosts, giantswarm/muster#2093): the exact hostnames of the installation's in-cluster connectors there, such as pagerduty.tools.svc.cluster.local, no scheme, port, path or wildcard. muster calls every MCPServer outside its own namespace through the guard: https only and no address that is not globally reachable, but the hosts listed. Each host renders as an entry for public-agents alone ({host: <name>, namespaces: [public-agents]}), so a connector an organization admin writes in another namespace cannot reach it; there is no way through this input to list a host for every namespace or for another one. Empty, the default, it renders no entry and, with no other entry on record, the key is not written. An entry on record that this input does not render (a plain hostname, which holds for every guarded namespace, an entry for another namespace or for more than public-agents, or one whose host this input does not take, such as an IPv6 address) is the installation's own: the plan keeps it after the rendered ones, as it is, and names it among the kept entries. Refused with organizations.enabled off, where public-agents does not exist, and without a versions.components.muster hold at a floor of 5.75.0-rc.1 or later, the first muster that takes an entry for some namespaces only; no meta chart's own muster range starts there yet. Each refusal holds for the input typed or read back from the record alike; to turn the organizations off, type this input empty as well. Read back from the configmap patch on record (the hosts of its entries for public-agents alone), so a reconcile keeps them; typed, the list replaces them, and typed empty ([]), they go and the installation's own entries stay."
         }
       }
     },

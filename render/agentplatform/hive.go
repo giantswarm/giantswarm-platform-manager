@@ -82,8 +82,20 @@ func (in *Input) checkHive() error {
 }
 
 // hiveMuster is a backend's muster block: this installation's muster, the
-// server and its tool prefix where it differs from the name.
+// server by muster's key and the prefix muster names its tools under. The
+// portal signs in to the server and names a tool x_<toolPrefix>_<tool>. A
+// server of muster's namespace is its name, its tool prefix named only where
+// it differs from the name; a server outside it is <namespace>/<name>, its
+// tools x_<namespace>_<prefix>_<tool> (prefix spec.toolPrefix, else the
+// name), so its toolPrefix is always written.
 func (in *Input) hiveMuster(s *RegisteredServer) render.Map {
+	if s.outsideMuster() {
+		prefix := s.ToolPrefix
+		if prefix == "" {
+			prefix = s.Name
+		}
+		return render.Map{e("installation", in.Installation.Name), e("server", s.namespace()+"/"+s.Name), e("toolPrefix", s.namespace()+"_"+prefix)}
+	}
 	m := render.Map{e("installation", in.Installation.Name), e("server", s.Name)}
 	if s.ToolPrefix != "" && s.ToolPrefix != s.Name {
 		m = append(m, e("toolPrefix", s.ToolPrefix))

@@ -25,7 +25,10 @@ const authExchange = "exchange"
 // the platform's own three: an MCPServer object on record.
 type RegisteredServer struct {
 	Name string `json:"name"`
-	URL  string `json:"url"`
+	// Namespace is the object's namespace (metadata.namespace) as written;
+	// empty, muster's own (platformNamespace).
+	Namespace string `json:"namespace,omitempty"`
+	URL       string `json:"url"`
 	// Auth is how muster authenticates to it: none, forward, exchange or oauth.
 	Auth string `json:"auth"`
 	// DexTokenEndpoint is, for exchange, the Dex the exchange runs at.
@@ -41,6 +44,21 @@ type RegisteredServer struct {
 	// label (hive.go).
 	Board bool `json:"board,omitempty"`
 }
+
+// namespace is the namespace the server's MCPServer object is in: its own,
+// or muster's where the object names none.
+func (s RegisteredServer) namespace() string {
+	if s.Namespace == "" {
+		return platformNamespace
+	}
+	return s.Namespace
+}
+
+// outsideMuster says whether the server's object is outside muster's
+// namespace (public-agents, once its connectors move there): muster keys
+// such a server <namespace>/<name> and names its tools
+// x_<namespace>_<prefix>_<tool>.
+func (s RegisteredServer) outsideMuster() bool { return s.namespace() != platformNamespace }
 
 // RegisteredClient is an MCP client registered on the installation with a
 // stable HTTPS callback: a ConfigMap on record naming its redirect URIs. A
