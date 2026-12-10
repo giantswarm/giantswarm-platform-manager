@@ -29,10 +29,12 @@ type Removal struct {
 
 // RemovalKept is the kind of a removal the plan does not remove: a key of a
 // file the definition writes whole whose replacement is not on the fleet yet
-// — a shared default not landed, an object under extras not created. The plan
-// carries the key from the record into the render, the pull request never
-// removes it, the comparison finds it as defined, and the reason says what
-// has to land before the key goes.
+// — a shared default not landed, an object under extras not created — or
+// that a person sets by hand for a while (muster's profiling address during
+// an investigation). The plan carries the key from the record into the
+// render, the pull request never removes it, the comparison finds it as
+// defined, and the reason says what has to land, or to end, before the key
+// goes.
 const RemovalKept = "kept"
 
 // RemovalHub is the kind of a removal that is a section of the hub's Dev

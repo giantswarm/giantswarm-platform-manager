@@ -53,6 +53,12 @@ const (
 	// entry carries none.
 	ReadBackEntries         = "entries"
 	ReadBackA2AApplications = "a2a-applications"
+	// ReadBackPublicAgentsHosts is the list the key holds read as muster's
+	// outbound.privateHosts: the host of each entry for public-agents alone
+	// (agentplatform.PublicAgentsPrivateHost), in order, each once. A plain
+	// entry, or one for another namespace, is the installation's own and
+	// yields no host; a key that holds no list yields nothing.
+	ReadBackPublicAgentsHosts = "public-agents-hosts"
 )
 
 // The fields of an entry an entries kind reads back: the scalar's value and
@@ -444,6 +450,10 @@ func readBack(ctx context.Context, read Reader, inst Installation, portalHost st
 					return fmt.Errorf("read back %s: %w", input, err)
 				}
 				out[input] = applications
+			}
+		case ReadBackPublicAgentsHosts:
+			if hosts, isList := publicAgentsHosts(v); found && isList {
+				out[input] = hosts
 			}
 		case ReadBackValue, ReadBackHost, ReadBackComment, ReadBackEntries:
 			if found {

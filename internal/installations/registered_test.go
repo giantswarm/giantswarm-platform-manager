@@ -128,16 +128,19 @@ spec:
 	// boardServer is pro, which serves the roadmap board, by muster's type
 	// label, its tools under a prefix other than its name.
 	boardServer = "apiVersion: muster.giantswarm.io/v1alpha1\nkind: MCPServer\nmetadata:\n  name: reeds-mcp-pro\n  labels:\n    muster.giantswarm.io/type: mcp-pro\nspec:\n  url: http://pro.mcp-pro.svc.cluster.local:8080/mcp\n  toolPrefix: pro\n  auth:\n    type: oauth\n    authorizationServer:\n      issuer: https://github.com/apps/acme-pro\n      grantScope: subject\n"
-	plainServer = "apiVersion: muster.giantswarm.io/v1alpha1\nkind: MCPServer\nmetadata:\n  name: gazelle-mcp-runbooks\nspec:\n  url: http://mcp-runbooks.mcp-runbooks.svc:8080/mcp\n  auth:\n    type: none\n"
+	// plainServer is in public-agents, outside muster's namespace.
+	plainServer = "apiVersion: muster.giantswarm.io/v1alpha1\nkind: MCPServer\nmetadata:\n  name: gazelle-mcp-runbooks\n  namespace: public-agents\nspec:\n  url: http://mcp-runbooks.mcp-runbooks.svc:8080/mcp\n  auth:\n    type: none\n"
 
 	hostedClient = "apiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: hosted-agent-runtime\n  namespace: agent-platform\ndata:\n  redirectURIs: |\n    https://agents.runtime.example/identities/oauth2/callback/a\n\n    https://agents.runtime.example/identities/oauth2/callback/b\n"
 )
 
 // The registrations on record are the objects the two directories'
 // kustomizations list, in their order, where the tree lists the directories:
-// each server with muster's auth mode read off its spec, each client with its
+// each server with its namespace as the object writes it (agent-platform,
+// public-agents, or none) and muster's auth mode read off its spec, each client with its
 // redirect URIs; a document of another kind among them is skipped.
 func TestReadRegistered(t *testing.T) {
+	const musterNamespace = "agent-platform"
 	files := registrationFiles(treeWithRegistrations,
 		map[string]string{"a-exchange.yaml": exchangeServer, "b-forward.yaml": forwardServer, "c-oauth.yaml": oauthServer, "d-plain.yaml": plainServer + "---\napiVersion: v1\nkind: Secret\nmetadata:\n  name: beside\n", "e-shared.yaml": sharedGrantServer, "f-board.yaml": boardServer},
 		map[string]string{"runtime.yaml": hostedClient})
@@ -146,10 +149,10 @@ func TestReadRegistered(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := []RegisteredServer{
-		{Name: "pond-mcp-timescale", URL: "https://mcp-timescale.pond.lakeside.example/mcp", Auth: authExchange, DexTokenEndpoint: "https://dex.pond.lakeside.example/token"}, // #nosec G101 -- an endpoint URL, not a credential
-		{Name: "reeds-mcp-docs", URL: "https://mcp-docs.reeds.lakeside.example/mcp", Auth: authForward},
-		{Name: keyGitHub, URL: "https://api.githubcopilot.com/mcp/", Auth: authOAuth, GitHubGrant: true},
-		{Name: "gazelle-mcp-runbooks", URL: "http://mcp-runbooks.mcp-runbooks.svc:8080/mcp", Auth: authNone},
+		{Name: "pond-mcp-timescale", Namespace: musterNamespace, URL: "https://mcp-timescale.pond.lakeside.example/mcp", Auth: authExchange, DexTokenEndpoint: "https://dex.pond.lakeside.example/token"}, // #nosec G101 -- an endpoint URL, not a credential
+		{Name: "reeds-mcp-docs", Namespace: musterNamespace, URL: "https://mcp-docs.reeds.lakeside.example/mcp", Auth: authForward},
+		{Name: keyGitHub, Namespace: musterNamespace, URL: "https://api.githubcopilot.com/mcp/", Auth: authOAuth, GitHubGrant: true},
+		{Name: "gazelle-mcp-runbooks", Namespace: "public-agents", URL: "http://mcp-runbooks.mcp-runbooks.svc:8080/mcp", Auth: authNone},
 		{Name: "github-shared", URL: "https://api.githubcopilot.com/mcp/", Auth: authOAuth},
 		{Name: "reeds-mcp-pro", URL: "http://pro.mcp-pro.svc.cluster.local:8080/mcp", Auth: authOAuth, ToolPrefix: "pro", Board: true},
 	}

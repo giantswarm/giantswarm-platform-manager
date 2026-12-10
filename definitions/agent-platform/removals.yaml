@@ -26,10 +26,12 @@
 #   migration           a value the fleet carries today that is no input of the definition: it moves to where
 #                       it belongs (the shared defaults, the fleet policy, a workload manifest) or goes
 #   kept                a key of a file the definition writes whole whose replacement is not on the fleet yet
-#                       (a shared default not landed, an object under extras not created): the plan carries
-#                       it from the record into the render, comments included, so a reconcile never removes
-#                       it and the comparison finds it as defined; the reason says what has to land before
-#                       the key goes, and the entry becomes a migration then
+#                       (a shared default not landed, an object under extras not created), or that a person
+#                       sets by hand for a while (muster's profiling address during an investigation): the
+#                       plan carries it from the record into the render, comments included, so a reconcile
+#                       never removes it and the comparison finds it as defined; the reason says what has to
+#                       land before the key goes, and the entry becomes a migration then, or, for a key set by
+#                       hand for a while, what ends it
 #   retired             a key of a generated Secret the definition no longer writes and nothing reads; the plan
 #                       leaves it on record, since dropping it alone would rewrite the Secret and draw every value
 #                       it holds anew, and it goes with the Secret's next rotation
@@ -172,6 +174,12 @@ removals:
     reason: >-
       Kept: muster's toolset presets are written here (devctl's tools as the calling person, and its read-only subset); they stay until
       the definition renders the presets of the MCP servers the installation registers
+  - key: configmap:muster.muster.observability
+    kind: kept
+    reason: >-
+      Kept: muster's observability values are set by hand here, such as the loopback address muster serves its Go runtime profiles on
+      for the investigation of giantswarm/giantswarm#39723, read with kubectl port-forward; they stay until the person who set them
+      removes them by hand when the investigation ends
   - key: configmap:muster.muster.oauth.server.trustedIssuers
     kind: kept
     reason: >-

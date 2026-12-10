@@ -66,7 +66,8 @@ func AgentPlatformExtrasPath(name string) string {
 
 // RegisteredServer is an MCP server registered on the installation beyond
 // the platform's own three, as the definitions' installation.mcpServers[*]
-// names it: the object's name, where muster reaches it, how muster
+// names it: the object's name and namespace as the file sets it (none is
+// muster's own namespace), where muster reaches it, how muster
 // authenticates to it (none, forward, exchange, oauth), for exchange the
 // Dex the exchange runs at, for oauth whether it holds the person's own
 // GitHub grant: GitHub's authorization server, each person's grant their own,
@@ -74,6 +75,7 @@ func AgentPlatformExtrasPath(name string) string {
 // roadmap board: pro, by the type label muster's servers carry.
 type RegisteredServer struct {
 	Name             string `json:"name"`
+	Namespace        string `json:"namespace,omitempty"`
 	URL              string `json:"url"`
 	Auth             string `json:"auth"`
 	DexTokenEndpoint string `json:"dexTokenEndpoint,omitempty"`
@@ -300,7 +302,8 @@ func documents(data string, fn func(doc *yaml.Node) error) error {
 
 // registeredServer reads one document as an MCPServer registration: false
 // for a document of another kind, an error for an MCPServer without a name or
-// a URL. The auth mode follows muster's spec: a token exchange enabled is
+// a URL. Its namespace is metadata.namespace as written: none is muster's
+// own namespace. The auth mode follows muster's spec: a token exchange enabled is
 // exchange, an authorization server named is oauth, forwardToken is forward,
 // anything else none. An oauth server at GitHub's authorization server with
 // subject-scoped grants holds the person's GitHub grant; a server labelled
@@ -309,8 +312,9 @@ func registeredServer(doc *yaml.Node) (RegisteredServer, bool, error) {
 	var o struct {
 		Kind     string `yaml:"kind"`
 		Metadata struct {
-			Name   string            `yaml:"name"`
-			Labels map[string]string `yaml:"labels"`
+			Name      string            `yaml:"name"`
+			Namespace string            `yaml:"namespace"`
+			Labels    map[string]string `yaml:"labels"`
 		} `yaml:"metadata"`
 		Spec struct {
 			URL        string `yaml:"url"`
@@ -337,7 +341,7 @@ func registeredServer(doc *yaml.Node) (RegisteredServer, bool, error) {
 	if o.Metadata.Name == "" || o.Spec.URL == "" {
 		return RegisteredServer{}, false, fmt.Errorf("MCPServer %q: metadata.name and spec.url are required", o.Metadata.Name)
 	}
-	s := RegisteredServer{Name: o.Metadata.Name, URL: o.Spec.URL, Auth: authNone, ToolPrefix: o.Spec.ToolPrefix,
+	s := RegisteredServer{Name: o.Metadata.Name, Namespace: o.Metadata.Namespace, URL: o.Spec.URL, Auth: authNone, ToolPrefix: o.Spec.ToolPrefix,
 		Board: o.Metadata.Labels[serverTypeLabel] == serverTypeBoard}
 	switch {
 	case o.Spec.Auth.TokenExchange.Enabled:
