@@ -125,7 +125,13 @@ func TestAdditionalManagerExchangeValues(t *testing.T) {
 
 func TestAdditionalManagerGrantVersionGuards(t *testing.T) {
 	for index, manager := range managerGrantCases {
-		for _, invalid := range []string{"missing hold", "older manager", "older muster", "older meta chart", "older meta candidate"} {
+		invalids := []string{"older manager", "older muster", "older meta chart", "older meta candidate"}
+		if manager.component != componentModelManager {
+			// Without its hold the model-manager takes the meta chart's own
+			// range: TestModelManagerGrantFloorFromMetaChart.
+			invalids = append(invalids, "missing hold")
+		}
+		for _, invalid := range invalids {
 			t.Run(manager.component+"/"+invalid, func(t *testing.T) {
 				input, _ := managerGrantInput(t, 1<<index, false)
 				holds := input["versions"].(map[string]any)[keyComponents].(map[string]any)
@@ -146,6 +152,43 @@ func TestAdditionalManagerGrantVersionGuards(t *testing.T) {
 				require.ErrorContains(t, err, manager.input+".github.tokenExchange.enabled")
 			})
 		}
+	}
+}
+
+// The model-manager's exchange needs 1.20.0-rc.10 or later. A
+// versions.components.model-manager hold decides alone; without one the meta
+// chart's own range does, which starts at 1.22.0-rc.1 or later (2.0.0 today)
+// from 4.185.0-rc.1 on, and at 1.14.0 before it.
+func TestModelManagerGrantFloorFromMetaChart(t *testing.T) {
+	for _, tc := range []struct {
+		name, chart, hold, refusal string
+	}{
+		{name: "no hold, the 4 line's newest chart"},
+		{name: "no hold, the first chart with the newer range", chart: "4.185.0-rc.1"},
+		{name: "no hold, an older chart", chart: "4.184.0",
+			refusal: "versions.chart holds a meta chart below 4.185.0-rc.1, the first whose model-manager range starts there; hold versions.components.model-manager at a floor of 1.20.0-rc.10 or later, or versions.chart at 4.185.0-rc.1 or later"},
+		{name: "hold at the floor, an older chart", chart: "4.184.0", hold: ">=1.20.0-rc.10 <2.0.0-0"},
+		{name: "hold below the floor, the newest chart", hold: "1.20.0-rc.9",
+			refusal: "modelManager.github.tokenExchange.enabled requires a versions.components.model-manager floor of 1.20.0-rc.10 or later"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			input, _ := managerGrantInput(t, 1<<1, false)
+			versions := input["versions"].(map[string]any)
+			holds := versions[keyComponents].(map[string]any)
+			delete(holds, componentModelManager)
+			if tc.hold != "" {
+				holds[componentModelManager] = tc.hold
+			}
+			if tc.chart != "" {
+				versions[keyChart] = tc.chart
+			}
+			_, err := Parse(input)
+			if tc.refusal == "" {
+				require.NoError(t, err)
+				return
+			}
+			require.ErrorContains(t, err, tc.refusal)
+		})
 	}
 }
 

@@ -10,7 +10,7 @@ require (
 	github.com/getsops/sops/v3 v3.13.3
 	github.com/giantswarm/gitops-commit v0.18.1
 	github.com/giantswarm/go-selfupdate v1.7.7
-	github.com/giantswarm/mcp-oauth v1.29.0
+	github.com/giantswarm/mcp-oauth v1.30.0
 	github.com/giantswarm/mcp-toolkit v0.19.1
 	github.com/giantswarm/selfupdate-cosign v0.3.30
 	github.com/go-jose/go-jose/v4 v4.1.9
@@ -24,8 +24,8 @@ require (
 	github.com/yosida95/uritemplate/v3 v3.0.2
 	golang.org/x/sync v0.25.0
 	gopkg.in/yaml.v3 v3.0.1
-	k8s.io/apimachinery v0.37.3
-	k8s.io/client-go v0.37.3
+	k8s.io/apimachinery v0.37.4
+	k8s.io/client-go v0.37.4
 )
 
 require (

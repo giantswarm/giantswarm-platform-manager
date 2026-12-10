@@ -110,13 +110,12 @@ func (in *Input) brokerClientSecretKey() render.SecretKey {
 
 // portalGitHubConfig is the fragment's gs block: the broker at this
 // installation's muster with the portal's client, and GitHub through the
-// grant server.
+// grant server, named as the Hive's plans backend names it (serverMuster).
 func (in *Input) portalGitHubConfig() render.Map {
 	return render.Map{
 		e("clusterTokenBroker", render.Map{e("clientId", brokerClientIDEnv), e("clientSecret", brokerClientSecretEnv),
 			e("tokenUrl", "https://"+in.host("muster")+"/oauth/token")}),
-		e(gsGitHub, render.Map{e("brokerAudience", githubGrantTarget),
-			e("muster", render.Map{e("installation", in.Installation.Name), e("server", in.githubGrantServer())})}),
+		e(gsGitHub, render.Map{e("brokerAudience", githubGrantTarget), e("muster", in.serverMuster(in.grantServer()))}),
 	}
 }
 

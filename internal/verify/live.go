@@ -32,18 +32,24 @@ import (
 // through muster's kubernetes tools in production, a fake in tests. resource
 // is a kind or kind.group as the render's probes name it; shape is how much
 // of the object the check reads, and tail how many of a pod's last log lines.
-// List reads every namespace where namespace is empty. Serves is API
-// discovery: whether the apiserver serves the resource (plural) of the group
-// at the version. AtGeneration says whether the object's metadata.generation
-// is generation: mcp-kubernetes leaves metadata.generation out of every
-// output but the whole object, and the whole object of a HelmRelease is past
-// its response cap, so the read asks the tool to match the generation instead
-// of to answer it.
+// List reads every namespace where namespace is empty. APIResources is API
+// discovery: the resources the apiserver serves of the group, each at the
+// version discovery lists it at. AtGeneration says whether the object's
+// metadata.generation is generation: mcp-kubernetes leaves
+// metadata.generation out of every output but the whole object, and the whole
+// object of a HelmRelease is past its response cap, so the read asks the tool
+// to match the generation instead of to answer it.
 type Cluster interface {
 	Get(ctx context.Context, namespace, resource, name string, shape Shape) (map[string]any, error)
 	List(ctx context.Context, namespace, resource, labelSelector string, shape Shape) ([]map[string]any, error)
-	Serves(ctx context.Context, group, version, resource string) (bool, error)
+	APIResources(ctx context.Context, group string) ([]APIResource, error)
 	AtGeneration(ctx context.Context, namespace, resource, name string, generation int64) (bool, error)
+}
+
+// APIResource is one resource API discovery lists: its plural name, its
+// group and the version it is listed at.
+type APIResource struct {
+	Name, Group, Version string
 }
 
 // Shape is how much of an object a check reads, and so how much a read asks
@@ -251,10 +257,10 @@ func (r *reader) List(ctx context.Context, namespace, resource, labelSelector st
 	return out, err
 }
 
-func (r *reader) Serves(ctx context.Context, group, version, resource string) (bool, error) {
-	var out bool
-	err := r.read(ctx, "the discovery of "+group+"/"+version+" "+resource, func(ctx context.Context) (err error) {
-		out, err = r.c.Serves(ctx, group, version, resource)
+func (r *reader) APIResources(ctx context.Context, group string) ([]APIResource, error) {
+	var out []APIResource
+	err := r.read(ctx, "the discovery of the API group "+group, func(ctx context.Context) (err error) {
+		out, err = r.c.APIResources(ctx, group)
 		return err
 	})
 	return out, err
@@ -1257,19 +1263,21 @@ func (x *executor) present(ctx context.Context, c *Check, p render.Probe) error 
 const Rolling = "rolling: "
 
 // apiServed marks the API the probe names as served by the apiserver, found
-// by discovery; not served, the check reads rolling.
+// by discovery at any one of the versions the probe expects; served at none,
+// the check reads rolling.
 func (x *executor) apiServed(ctx context.Context, c *Check, p render.Probe) error {
 	resource, group, _ := strings.Cut(p.Resource, ".")
-	served, err := x.cluster().Serves(ctx, group, p.Expect.Version, resource)
+	listed, err := x.cluster().APIResources(ctx, group)
 	if err != nil {
 		return err
 	}
-	api := group + "/" + p.Expect.Version + " " + resource
-	if served {
-		c.Mark, c.Message = AsDefined, "served: "+api
-		return nil
+	for _, version := range p.Expect.Versions {
+		if slices.Contains(listed, APIResource{Name: resource, Group: group, Version: version}) {
+			c.Mark, c.Message = AsDefined, "served: "+group+"/"+version+" "+resource
+			return nil
+		}
 	}
-	c.Mark, c.Message = Drifted, Rolling+api+" is not served yet"
+	c.Mark, c.Message = Drifted, Rolling+group+"/"+strings.Join(p.Expect.Versions, " or ")+" "+resource+" is not served yet"
 	return nil
 }
 

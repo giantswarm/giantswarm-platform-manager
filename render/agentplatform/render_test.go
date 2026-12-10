@@ -367,7 +367,7 @@ func TestPodCertificateRequestProbeAndChartTable(t *testing.T) {
 		for _, p := range result.Probes {
 			if p.ID == podCertificateRequestDimension {
 				probed++
-				if p.Kind != render.APIServed || p.Feature != featureRuntime || p.Resource != PodCertificateRequestResource || p.Expect.Version != PodCertificateRequestVersion || p.Expect.Note == "" {
+				if p.Kind != render.APIServed || p.Feature != featureRuntime || p.Resource != PodCertificateRequestResource || !slices.Equal(p.Expect.Versions, []string{"v1", "v1beta1"}) || p.Expect.Note == "" {
 					t.Errorf("%s: the probe %+v", shape, p)
 				}
 			}
@@ -711,7 +711,7 @@ func TestRefusals(t *testing.T) {
 		{"a provider the chat does not run on", clone(func(m map[string]any) {
 			m["aiChat"] = map[string]any{keyEnabled: true, keyModel: "x", keyProvider: "openai"}
 		}), secrets, ErrInput, "provider"},
-		{"kagent on the 4 line where the record does not say the cluster serves PodCertificateRequest", noPodCertificateRequest, secrets, ErrInput, "installation.podCertificateRequest does not say this cluster serves certificates.k8s.io/v1beta1 podcertificaterequests, which kagent's Agent Substrate on the 4 chart line needs; enable the feature gates PodCertificateRequest, ClusterTrustBundle, ClusterTrustBundleProjection under cluster.internal.advancedConfiguration.{controlPlane.apiServer,controlPlane.controllerManager,kubelet}.featureGates in the cluster's values (management-clusters/" + noPodCertificateRequest["installation"].(map[string]any)["name"].(string) + "/cluster-app-manifests.yaml), or run a cluster chart that enables them by default (giantswarm/cluster 8.3.0 and later: cluster-aws 10.3.0, cluster-azure 9.3.0, cluster-cloud-director 7.3.0 and later)"},
+		{"kagent on the 4 line where the record does not say the cluster serves PodCertificateRequest", noPodCertificateRequest, secrets, ErrInput, "installation.podCertificateRequest does not say this cluster serves certificates.k8s.io/v1 or v1beta1 podcertificaterequests, which kagent's Agent Substrate on the 4 chart line needs; enable the feature gates PodCertificateRequest, ClusterTrustBundle, ClusterTrustBundleProjection under cluster.internal.advancedConfiguration.{controlPlane.apiServer,controlPlane.controllerManager,kubelet}.featureGates in the cluster's values (management-clusters/" + noPodCertificateRequest["installation"].(map[string]any)["name"].(string) + "/cluster-app-manifests.yaml), or run a cluster chart that enables them by default (giantswarm/cluster 8.3.0 and later: cluster-aws 10.3.0, cluster-azure 9.3.0, cluster-cloud-director 7.3.0 and later)"},
 		{"context bots where no chat gateway runs", clone(func(m map[string]any) {
 			m["klausGateway"] = map[string]any{keySlack: map[string]any{"contextBotIDs": []any{map[string]any{"value": "U0000000001"}}}}
 		}), secrets, ErrInput, "klausGateway.slack.contextBotIDs"},
