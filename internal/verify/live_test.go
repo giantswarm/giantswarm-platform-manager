@@ -164,9 +164,10 @@ func TestDeepMergeReplacesEverythingButMaps(t *testing.T) {
 	}
 }
 
-// discoveryCluster is a Cluster that serves what it is told and reads nothing else.
+// discoveryCluster is a Cluster whose discovery lists what it is told, each
+// resource at one version as mcp-kubernetes lists it, and reads nothing else.
 type discoveryCluster struct {
-	served map[string]bool // group/version resource
+	listed []APIResource
 	err    error
 }
 
@@ -176,31 +177,43 @@ func (c discoveryCluster) Get(context.Context, string, string, string, Shape) (m
 func (c discoveryCluster) List(context.Context, string, string, string, Shape) ([]map[string]any, error) {
 	return nil, errors.New("not read")
 }
-func (c discoveryCluster) Serves(_ context.Context, group, version, resource string) (bool, error) {
-	return c.served[group+"/"+version+" "+resource], c.err
+func (c discoveryCluster) APIResources(context.Context, string) ([]APIResource, error) {
+	return c.listed, c.err
 }
 func (c discoveryCluster) AtGeneration(context.Context, string, string, string, int64) (bool, error) {
 	return false, errors.New("not read")
 }
 
-// An APIServed probe reads discovery: the API served is as defined; not
-// served, the check is red and reads rolling — the record enables what the
-// apiserver has not caught up with; a refusal of the read is not checked
-// with the reason, as any probe's.
+// An APIServed probe reads discovery: the API listed at any one of the
+// versions the probe expects is as defined; listed at none — not served, or
+// served at a version the probe does not expect — the check is red and reads
+// rolling: the record enables what the apiserver has not caught up with. A
+// refusal of the read is not checked with the reason, as any probe's.
 func TestAPIServedProbeReadsRolling(t *testing.T) {
-	probe := render.Probe{ID: "live-api", Feature: "runtime", Kind: render.APIServed, Resource: "podcertificaterequests.certificates.k8s.io", Expect: render.Expectation{Version: "v1beta1", Note: "the note"}}
+	const ga, beta = "v1", "v1beta1"
+	pcr := func(version string) APIResource {
+		return APIResource{Name: "podcertificaterequests", Group: "certificates.k8s.io", Version: version}
+	}
+	csr := APIResource{Name: "certificatesigningrequests", Group: "certificates.k8s.io", Version: ga}
+	both := []string{ga, beta}
 	for _, c := range []struct {
-		name    string
-		cluster discoveryCluster
-		mark    Mark
-		message string
+		name     string
+		versions []string
+		listed   []APIResource
+		err      error
+		mark     Mark
+		message  string
 	}{
-		{"served", discoveryCluster{served: map[string]bool{"certificates.k8s.io/v1beta1 podcertificaterequests": true}}, AsDefined, "served: certificates.k8s.io/v1beta1 podcertificaterequests"},
-		{"another version", discoveryCluster{served: map[string]bool{"certificates.k8s.io/v1 podcertificaterequests": true}}, Drifted, Rolling + "certificates.k8s.io/v1beta1 podcertificaterequests is not served yet"},
-		{"not served", discoveryCluster{}, Drifted, Rolling + "certificates.k8s.io/v1beta1 podcertificaterequests is not served yet"},
-		{"forbidden", discoveryCluster{err: &Forbidden{Person: "p", Reason: "no"}}, NotChecked, "forbidden for p: no"},
+		{"one version, served", []string{beta}, []APIResource{pcr(beta)}, nil, AsDefined, "served: certificates.k8s.io/v1beta1 podcertificaterequests"},
+		{"one version, served at another", []string{beta}, []APIResource{pcr(ga)}, nil, Drifted, Rolling + "certificates.k8s.io/v1beta1 podcertificaterequests is not served yet"},
+		{"one version, not served", []string{beta}, nil, nil, Drifted, Rolling + "certificates.k8s.io/v1beta1 podcertificaterequests is not served yet"},
+		{"v1 or v1beta1, served at v1 only", both, []APIResource{csr, pcr(ga)}, nil, AsDefined, "served: certificates.k8s.io/v1 podcertificaterequests"},
+		{"v1 or v1beta1, served at v1beta1 only", both, []APIResource{csr, pcr(beta)}, nil, AsDefined, "served: certificates.k8s.io/v1beta1 podcertificaterequests"},
+		{"v1 or v1beta1, served at neither", both, []APIResource{csr}, nil, Drifted, Rolling + "certificates.k8s.io/v1 or v1beta1 podcertificaterequests is not served yet"},
+		{"forbidden", both, nil, &Forbidden{Person: "p", Reason: "no"}, NotChecked, "forbidden for p: no"},
 	} {
-		x := &executor{opts: LiveOptions{Cluster: c.cluster}}
+		probe := render.Probe{ID: "live-api", Feature: "runtime", Kind: render.APIServed, Resource: "podcertificaterequests.certificates.k8s.io", Expect: render.Expectation{Versions: c.versions, Note: "the note"}}
+		x := &executor{opts: LiveOptions{Cluster: discoveryCluster{listed: c.listed, err: c.err}}}
 		check, diffs, auth := x.run(context.Background(), probe)
 		if check.Mark != c.mark || check.Message != c.message || check.Note != "the note" || check.Kind != string(render.APIServed) || check.Resource != probe.Resource || len(diffs) != 0 || auth != nil {
 			t.Errorf("%s: %+v (diffs %d, auth %v)", c.name, check, len(diffs), auth)
@@ -295,8 +308,8 @@ func (c *recordingCluster) List(_ context.Context, _, _, _ string, shape Shape) 
 	return c.pods, c.err
 }
 
-func (c *recordingCluster) Serves(context.Context, string, string, string) (bool, error) {
-	return false, errors.New("not read")
+func (c *recordingCluster) APIResources(context.Context, string) ([]APIResource, error) {
+	return nil, errors.New("not read")
 }
 
 func (c *recordingCluster) AtGeneration(_ context.Context, namespace, resource, name string, generation int64) (bool, error) {

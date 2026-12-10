@@ -35,7 +35,7 @@ heron: enabled
     live-helmreleases-ready: runtime HelmReleases agent-platform, kagent, connectivity, muster, mcps, and agent-platform-operator with the organizations, Ready
     live-platform-workloads: runtime the Deployments that read muster's credentials Available: muster, its Valkey, and klaus-gateway, agent-manager, cluster-manager and model-manager where each runs, and skill-manager with the agent-manager from meta chart 4.179.0-rc.9 on
     live-kagent-workloads: runtime kagent-controller Available and the CNPG cluster kagent-pg Ready
-    live-pod-certificate-request: runtime certificates.k8s.io/v1beta1 podcertificaterequests served by the apiserver (Agent Substrate's feature gates, the 4 line)
+    live-pod-certificate-request: runtime certificates.k8s.io/v1 or v1beta1 podcertificaterequests served by the apiserver (Agent Substrate's feature gates, the 4 line)
     live-drift: runtime live values equal the rendered manifests
     live-agent-manager-route-protected: tool-access https://agentgateway.<domain>/agent-manager/api/v1/info answered 401 by the route's JWT policy, where agent-manager.credentials.uiURL is set
     live-own-mcp-servers: tool-access MCPServer objects of the installation itself
@@ -83,7 +83,7 @@ kestrel: enabled
     live-helmreleases-ready: runtime HelmReleases agent-platform, kagent, connectivity, muster, mcps, and agent-platform-operator with the organizations, Ready
     live-platform-workloads: runtime the Deployments that read muster's credentials Available: muster, its Valkey, and klaus-gateway, agent-manager, cluster-manager and model-manager where each runs, and skill-manager with the agent-manager from meta chart 4.179.0-rc.9 on
     live-kagent-workloads: runtime kagent-controller Available and the CNPG cluster kagent-pg Ready
-    live-pod-certificate-request: runtime certificates.k8s.io/v1beta1 podcertificaterequests served by the apiserver (Agent Substrate's feature gates, the 4 line)
+    live-pod-certificate-request: runtime certificates.k8s.io/v1 or v1beta1 podcertificaterequests served by the apiserver (Agent Substrate's feature gates, the 4 line)
     live-drift: runtime live values equal the rendered manifests
     live-agent-manager-route-protected: tool-access https://agentgateway.<domain>/agent-manager/api/v1/info answered 401 by the route's JWT policy, where agent-manager.credentials.uiURL is set
     live-own-mcp-servers: tool-access MCPServer objects of the installation itself

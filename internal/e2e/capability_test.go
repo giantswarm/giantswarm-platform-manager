@@ -617,7 +617,7 @@ func TestEnableCapabilityRefusesTheFourLineWithoutPodCertificateRequest(t *testi
 		t.Fatal(text)
 	}
 	p = findPlan(t, out, rowan)
-	for _, want := range []string{"installation.podCertificateRequest", "certificates.k8s.io/v1beta1 podcertificaterequests",
+	for _, want := range []string{"installation.podCertificateRequest", "certificates.k8s.io/v1 or v1beta1 podcertificaterequests",
 		"PodCertificateRequest, ClusterTrustBundle, ClusterTrustBundleProjection", "controlPlane.apiServer,controlPlane.controllerManager,kubelet",
 		installations.ClusterAppManifestPath(rowan), "cluster-aws 10.3.0, cluster-azure 9.3.0, cluster-cloud-director 7.3.0"} {
 		if !strings.Contains(p.Refused, want) {

@@ -386,3 +386,41 @@ components:
 	require.NoError(t, err)
 	require.Equal(t, string(output), string(repeated))
 }
+
+// muster's profiling address set by hand for an investigation, under muster's
+// own values after the render's OAuth section and before the connector
+// admins: a reconcile carries the block from the record, its comment and
+// quotes included, so the render is the record byte for byte. Once the person
+// removes the block by hand, the render stands and nothing is kept.
+func TestMusterObservabilitySurvivesReconciliation(t *testing.T) {
+	const rendered = `muster:
+  muster:
+    oauth:
+      server:
+        existingSecret: muster-oauth
+  # Giant Swarm's connector admins.
+  rbac:
+    mcpServerEditor:
+      subjects: []
+`
+	record := strings.Replace(rendered, "  # Giant Swarm's", `    # Go runtime profiles for an investigation, read with kubectl port-forward.
+    observability:
+      profiling:
+        bindAddress: "127.0.0.1:6060"
+  # Giant Swarm's`, 1)
+	require.NotEqual(t, rendered, record)
+	for _, tc := range []struct {
+		name, record, want string
+		wantKept           []Kept
+	}{
+		{"the block on record", record, record, []Kept{{List: "muster.muster", Entry: "observability"}}},
+		{"the block removed by hand", rendered, rendered, nil},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			out, kept, err := keepAudiences([]byte(rendered), []byte(tc.record))
+			require.NoError(t, err)
+			require.Equal(t, tc.want, string(out))
+			require.ElementsMatch(t, tc.wantKept, kept)
+		})
+	}
+}

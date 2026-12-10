@@ -11,7 +11,7 @@ import (
 
 // Agent Substrate — the kagent runtime of the meta chart's 4 line (4.49.0 and
 // later) — issues each agent's pod certificates through
-// certificates.k8s.io/v1beta1 PodCertificateRequest and distributes its CA
+// certificates.k8s.io PodCertificateRequest and distributes its CA
 // through ClusterTrustBundle projected volumes. Both are beta and off by
 // default: the management cluster needs the three feature gates on the API
 // server, the controller manager and every kubelet, and the meta chart refuses
@@ -20,12 +20,16 @@ import (
 // from the cluster on record, an App or a Flux HelmRelease); a 4-line record without them is refused at
 // plan time (checkRecord), and the live probe reads the API (probes).
 
-// PodCertificateRequestAPI is the API Agent Substrate needs served, as the
-// probe discovers it: the resource and its group, and the version.
-const (
-	PodCertificateRequestResource = "podcertificaterequests.certificates.k8s.io"
-	PodCertificateRequestVersion  = "v1beta1"
-)
+// PodCertificateRequestResource is the API Agent Substrate needs served, as
+// the probe discovers it: the resource and its group.
+const PodCertificateRequestResource = "podcertificaterequests.certificates.k8s.io"
+
+// PodCertificateRequestVersions are the versions the API may be served at,
+// any one of them: Kubernetes 1.36 serves it at v1beta1, 1.37 at v1 as well
+// and prefers v1, and discovery through mcp-kubernetes lists a resource at
+// its preferred version only. Agent Substrate uses v1 where it is served and
+// v1beta1 otherwise.
+var PodCertificateRequestVersions = []string{"v1", "v1beta1"}
 
 // PodCertificateRequestGates are the feature gates the cluster needs enabled
 // for the API and its pod certificates: the request API itself (Kubernetes

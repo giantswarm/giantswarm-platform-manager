@@ -552,12 +552,14 @@ func TestGetInfoReportsTheLiveTools(t *testing.T) {
 }
 
 // On the 4 line the runtime feature reads the API Agent Substrate needs
-// through discovery: served, the dimension is as defined; while the record
-// says the cluster has the gates and the apiserver does not serve
-// certificates.k8s.io/v1beta1 podcertificaterequests yet — the control plane
-// rolls after the gates are set — the check reads rolling and the feature is
-// marked, never as a fault of a different kind. rowan's record is typed onto
-// the 4 line with the fact, the way a person checks a plan before the merge.
+// through discovery: served — here at v1, the version Kubernetes 1.37
+// prefers and the only one discovery lists there — the dimension is as
+// defined; while the record says the cluster has the gates and the apiserver
+// serves certificates.k8s.io podcertificaterequests at neither v1 nor v1beta1
+// yet — the control plane rolls after the gates are set — the check reads
+// rolling and the feature is marked, never as a fault of a different kind.
+// rowan's record is typed onto the 4 line with the fact, the way a person
+// checks a plan before the merge.
 func TestVerifyInstallationReadsRollingUntilPodCertificateRequestIsServed(t *testing.T) {
 	st := newStack(t)
 	fixtures(st.ghs)
@@ -569,7 +571,7 @@ func TestVerifyInstallationReadsRollingUntilPodCertificateRequestIsServed(t *tes
 
 	res := verifyLive(t, st.liveClient(t, admin), rowan)
 	d := liveDimensions(res)[dimension]
-	if d.Mark != verify.AsDefined || d.Live == nil || len(d.Live.Checks) != 1 || d.Live.Checks[0].Kind != string(render.APIServed) || d.Live.Checks[0].Message != "served: certificates.k8s.io/v1beta1 podcertificaterequests" {
+	if d.Mark != verify.AsDefined || d.Live == nil || len(d.Live.Checks) != 1 || d.Live.Checks[0].Kind != string(render.APIServed) || d.Live.Checks[0].Message != "served: certificates.k8s.io/v1 podcertificaterequests" {
 		t.Fatalf("served: %+v", d)
 	}
 	var discovered bool
@@ -583,7 +585,7 @@ func TestVerifyInstallationReadsRollingUntilPodCertificateRequestIsServed(t *tes
 	st.inst.unserveAPI("certificates.k8s.io", "podcertificaterequests")
 	res = verifyLive(t, st.liveClient(t, admin), rowan)
 	d = liveDimensions(res)[dimension]
-	if d.Mark != verify.Drifted || d.Live == nil || len(d.Live.Checks) != 1 || !strings.HasPrefix(d.Live.Checks[0].Message, verify.Rolling) || !strings.Contains(d.Live.Checks[0].Message, "certificates.k8s.io/v1beta1 podcertificaterequests is not served yet") || !strings.Contains(d.Live.Checks[0].Note, "PodCertificateRequest, ClusterTrustBundle, ClusterTrustBundleProjection") {
+	if d.Mark != verify.Drifted || d.Live == nil || len(d.Live.Checks) != 1 || !strings.HasPrefix(d.Live.Checks[0].Message, verify.Rolling) || !strings.Contains(d.Live.Checks[0].Message, "certificates.k8s.io/v1 or v1beta1 podcertificaterequests is not served yet") || !strings.Contains(d.Live.Checks[0].Note, "PodCertificateRequest, ClusterTrustBundle, ClusterTrustBundleProjection") {
 		t.Fatalf("not served: %+v", d)
 	}
 	var runtime verify.Feature

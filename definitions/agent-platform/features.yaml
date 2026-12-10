@@ -86,7 +86,7 @@ features:
       - {id: live-helmreleases-ready, kind: live, key: "HelmReleases agent-platform, kagent, connectivity, muster, mcps, and agent-platform-operator with the organizations, Ready"}
       - {id: live-platform-workloads, kind: live, key: "the Deployments that read muster's credentials Available: muster, its Valkey, and klaus-gateway, agent-manager, cluster-manager and model-manager where each runs, and skill-manager with the agent-manager from meta chart 4.179.0-rc.9 on"}
       - {id: live-kagent-workloads, kind: live, key: kagent-controller Available and the CNPG cluster kagent-pg Ready}
-      - {id: live-pod-certificate-request, kind: live, key: "certificates.k8s.io/v1beta1 podcertificaterequests served by the apiserver (Agent Substrate's feature gates, the 4 line)"}
+      - {id: live-pod-certificate-request, kind: live, key: "certificates.k8s.io/v1 or v1beta1 podcertificaterequests served by the apiserver (Agent Substrate's feature gates, the 4 line)"}
       - {id: live-drift, kind: live, key: live values equal the rendered manifests}
   tool-access:
     title: Tool access
@@ -102,6 +102,7 @@ features:
       - {id: own-mcp-kubernetes-url, kind: configmap, key: "agent-platform-mcps.mcpServers[http://mcp-kubernetes.mcp-kubernetes.svc:8080/mcp].url"}
       - {id: muster-private-exchange, kind: configmap, key: muster.muster.oauth.mcpClient.tokenExchange.allowPrivateIP}
       - {id: muster-private-client-metadata-hosts, kind: configmap, key: muster.muster.oauth.server.allowPrivateIPClientMetadataHosts}
+      - {id: muster-private-hosts, kind: configmap, key: "muster.muster.outbound.privateHosts (the hosts muster's outbound guard lets connectors reach on a private address: the entries for public-agents alone that platformPublicNamespace.privateHosts renders, and every entry the installation lists besides)"}
       - {id: own-mcp-private-urls, kind: extras, key: mcp-<name>/user-values.yaml / mcp-<name>/kustomization.yaml configMapGenerator / generatorOptions (the private-address values and the ConfigMap the HelmRelease reads them from)}
       - {id: own-mcp-credentials-revision, kind: extras, key: "mcp-<name>/credentials-revision.enc.yaml / mcp-<name>/kustomization.yaml patches / mcp-<name>/oauth-credentials.enc.yaml stringData.CREDENTIALS_REVISION / stringData.credentials-revision / mcp-<name>/valkey-credentials.enc.yaml stringData.revision (the credentials revision the server's and its Valkey's HelmReleases read into their charts' checksum values, so a rotation restarts both; the private-address values patch sits in the same list)"}
       - {id: own-mcp-directories, kind: extras, key: "mcp-<name>/ (each server's kustomization, Dex client and credential Secrets)"}
