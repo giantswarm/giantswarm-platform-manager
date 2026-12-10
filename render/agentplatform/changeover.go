@@ -8,9 +8,12 @@ import (
 
 // PlatformPublicNamespace is the person's choice of the platform public
 // namespace public-agents (platformPublicNamespace.*): the change-over that
-// makes it the platform's shared place in place of the kagent namespace.
+// makes it the platform's shared place in place of the kagent namespace,
+// and the hosts muster's outbound guard lets its connectors reach
+// (privatehosts.go).
 type PlatformPublicNamespace struct {
-	ChangeOver bool `json:"changeOver"`
+	ChangeOver   bool     `json:"changeOver"`
+	PrivateHosts []string `json:"privateHosts"`
 }
 
 // The inputs, by their schema paths: the change-over, and the organizations'

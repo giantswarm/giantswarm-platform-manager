@@ -114,7 +114,10 @@ type File struct {
 // (the dex patch's ListTrustedPeers, the platform patch's
 // ListTrustedAudiences, ListExtraAudience, ListControllerAudiences and
 // ListEdgeAudiences) List is the list and Entry an id the installation trusts that the definition does not
-// render, kept after the definition's in that list alone. In teleport-fleet's
+// render, kept after the definition's in that list alone. In muster's private
+// hosts (ListPrivateHosts) Entry is the host of an entry
+// platformPublicNamespace.privateHosts does not own, kept after the
+// definition's. In teleport-fleet's
 // tunnelport values List is tunnelport.consumers, tunnelport.trustBundle.tokens
 // or tunnelport.tunnels and Entry the consumer or the entry's name — or List is
 // tunnelport.tunnels[<tunnel>].tokens and Entry another hub's token of a tunnel

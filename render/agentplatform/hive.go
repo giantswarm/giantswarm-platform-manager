@@ -81,9 +81,23 @@ func (in *Input) checkHive() error {
 	return nil
 }
 
-// hiveMuster is a backend's muster block: this installation's muster, the
-// server and its tool prefix where it differs from the name.
-func (in *Input) hiveMuster(s *RegisteredServer) render.Map {
+// serverMuster is the portal's muster block of a registered server, the same
+// for the Hive's backends and gs.github: this installation's muster, the
+// server by muster's key and the prefix muster names its tools under. The
+// portal signs a person in to the server (core_auth_login), out of it
+// (core_auth_logout), and names a tool x_<toolPrefix>_<tool>. A server of
+// muster's namespace is its name, its tool prefix named only where it
+// differs from the name; a server outside it is <namespace>/<name>, its
+// tools x_<namespace>_<prefix>_<tool> (prefix spec.toolPrefix, else the
+// name), so its toolPrefix is always written.
+func (in *Input) serverMuster(s *RegisteredServer) render.Map {
+	if s.outsideMuster() {
+		prefix := s.ToolPrefix
+		if prefix == "" {
+			prefix = s.Name
+		}
+		return render.Map{e("installation", in.Installation.Name), e("server", s.namespace()+"/"+s.Name), e("toolPrefix", s.namespace()+"_"+prefix)}
+	}
 	m := render.Map{e("installation", in.Installation.Name), e("server", s.Name)}
 	if s.ToolPrefix != "" && s.ToolPrefix != s.Name {
 		m = append(m, e("toolPrefix", s.ToolPrefix))
@@ -97,11 +111,11 @@ func (in *Input) hiveSection() render.Map {
 	if repo := in.Hive.Magazine.Repository; repo != "" {
 		plans = append(plans, e("magazine", render.Map{e("repository", repo)}))
 	}
-	plans = append(plans, e("muster", in.hiveMuster(in.grantServer())))
+	plans = append(plans, e("muster", in.serverMuster(in.grantServer())))
 	roadmap := render.Map{e("board", in.Hive.Roadmap.Board)}
 	if len(in.Hive.Roadmap.Teams) > 0 {
 		roadmap = append(roadmap, e("teams", in.Hive.Roadmap.Teams))
 	}
-	roadmap = append(roadmap, e("muster", in.hiveMuster(in.boardServer())))
+	roadmap = append(roadmap, e("muster", in.serverMuster(in.boardServer())))
 	return render.Map{e("plans", plans), e("roadmap", roadmap)}
 }

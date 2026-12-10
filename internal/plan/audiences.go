@@ -86,7 +86,9 @@ func JoinedList(path, yamlPath string) bool {
 // controller's audiences, the kagent UI's comma-separated oidc-extra-audience (merged as a set, written back
 // comma-joined), the audiences of the edge's JWT provider of the same issuer,
 // the chat gateway's review callers — after the render's, in current's
-// order, and with every key the definition keeps (the removals of kind kept:
+// order, with every entry of muster's private hosts that
+// platformPublicNamespace.privateHosts does not own (keepPrivateHosts), and
+// with every key the definition keeps (the removals of kind kept:
 // keptPlatformKeys), and every held key whose keptWhile path the render
 // carries (heldPlatformKeys), as it is on record, and names what it kept. The render
 // carries the ids the definition knows: its own clients and the portals'. An
@@ -120,6 +122,7 @@ func keepAudiences(rendered, current []byte) ([]byte, []Kept, error) {
 	keepList(at(ren, callers...), at(cur, callers...), ListAllowedCallers, &kept)
 	issuers := strings.Split(ListTrustedIssuers, ".")
 	keepIssuers(at(ren, issuers...), at(cur, issuers...), &kept)
+	keepPrivateHosts(ren, cur, &kept)
 	keepSubtrees(ren, cur, keptPaths(ren, keptPlatformKeys, heldPlatformKeys), &kept)
 	if err := enforceBrokerIssuer(ren, exchangeIssuer); err != nil {
 		return nil, nil, err

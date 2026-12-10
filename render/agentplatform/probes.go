@@ -396,13 +396,14 @@ const mcpServerResource = "MCPServer.muster.giantswarm.io"
 // mcpServerFailed is the state muster reports for a server it cannot reach.
 const mcpServerFailed = "Failed"
 
-// registeredServerProbe reads a registered server's MCPServer object: present
-// and in no Failed state. Connected is a session's word — a server that
-// forwards or exchanges the person's token reads Awaiting Session or Auth
-// Required until a person's session holds a connection — so only Failed is
-// muster unable to reach the server as registered.
+// registeredServerProbe reads a registered server's MCPServer object in its
+// namespace (muster's where it names none): present and in no Failed state.
+// Connected is a session's word — a server that forwards or exchanges the
+// person's token reads Awaiting Session or Auth Required until a person's
+// session holds a connection — so only Failed is muster unable to reach the
+// server as registered.
 func registeredServerProbe(s RegisteredServer) render.Probe {
-	p := resourceProbe(registeredServersDimension, featureToolAccess, render.ResourcePresent, platformNamespace, mcpServerResource, s.Name)
+	p := resourceProbe(registeredServersDimension, featureToolAccess, render.ResourcePresent, s.namespace(), mcpServerResource, s.Name)
 	p.Expect.NotState = mcpServerFailed
 	p.Expect.Note = "registered under extras/agent-platform/mcpservers, auth " + s.Auth + ", at " + s.URL + "; Awaiting Session and Auth Required are a server waiting for a person's session, Failed is muster unable to reach it"
 	return p
