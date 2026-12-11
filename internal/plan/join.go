@@ -1,6 +1,7 @@
 package plan
 
 import (
+	"cmp"
 	"fmt"
 	"net/url"
 	"slices"
@@ -8,6 +9,9 @@ import (
 	"strings"
 
 	"gopkg.in/yaml.v3"
+	"k8s.io/apimachinery/pkg/types"
+
+	"github.com/giantswarm/giantswarm-platform-manager/render/mcpservers"
 )
 
 // Join is what a reconcile takes off the installation's muster beyond what
@@ -28,8 +32,7 @@ type Join struct {
 	// IdentityProviders are the identity providers on record that the
 	// render drops (agent-platform-mcps.identityProviders.<name>).
 	IdentityProviders []string `json:"identityProviders,omitempty"`
-	// Servers are the MCP servers on record that the render drops
-	// (agent-platform-mcps.mcpServers[]), by URL.
+	// Servers are the MCP registrations the render drops from the values patch.
 	Servers []JoinServer `json:"servers,omitempty"`
 	// RedirectURIs are the public-registration redirect URIs
 	// (muster.muster.oauth.server.trustedPublicRegistrationRedirectURIs) the
@@ -45,11 +48,13 @@ type Join struct {
 	added []string
 }
 
-// JoinServer is one MCP server the render takes off muster's list.
+// JoinServer identifies an MCP registration removed from the installation's values.
 type JoinServer struct {
-	Cluster string `json:"cluster,omitempty"`
-	Group   string `json:"group,omitempty"`
-	URL     string `json:"url"`
+	Name      string `json:"name,omitempty"`
+	Namespace string `json:"namespace,omitempty"`
+	Cluster   string `json:"cluster,omitempty"`
+	Group     string `json:"group,omitempty"`
+	URL       string `json:"url"`
 	// Own says the server runs on the installation itself: its cluster is
 	// the installation, or its URL is an in-cluster Service.
 	Own bool `json:"own,omitempty"`
@@ -60,6 +65,12 @@ func (s JoinServer) String() string {
 	name := s.URL
 	if s.Cluster != "" || s.Group != "" {
 		name = s.Cluster + "/" + s.Group + " " + s.URL
+	}
+	if s.Name != "" {
+		name = s.Name + " " + s.URL
+		if s.Namespace != "" {
+			name = s.Namespace + "/" + name
+		}
 	}
 	if s.Own {
 		return name + " (its own)"
@@ -88,7 +99,7 @@ func (u JoinURI) String() string {
 }
 
 // mcpsValuesKey is the agent-platform-mcps chart's key in the agent-platform
-// values patch: muster's server list and the identity providers.
+// values patch, which carries server registrations and identity providers.
 const mcpsValuesKey = "agent-platform-mcps"
 
 // musterServerPath is the path of muster's OAuth server values in the
@@ -99,7 +110,6 @@ var musterServerPath = []string{"muster", "muster", "oauth", "server"}
 var (
 	brokerTargetsPath     = append(slices.Clone(musterServerPath), "tokenExchangeBroker", "targets")
 	identityProvidersPath = []string{mcpsValuesKey, "identityProviders"}
-	mcpServersPath        = []string{mcpsValuesKey, "mcpServers"}
 	redirectURIsPath      = append(slices.Clone(musterServerPath), "trustedPublicRegistrationRedirectURIs")
 )
 
@@ -115,7 +125,13 @@ func (p *Installation) join(current, rendered string, forced bool) {
 	j := &Join{Forced: forced}
 	j.ExchangeTargets = missingKeys(at(cur, brokerTargetsPath...), at(ren, brokerTargetsPath...))
 	j.IdentityProviders = missingKeys(at(cur, identityProvidersPath...), at(ren, identityProvidersPath...))
-	j.Servers = missingServers(at(cur, mcpServersPath...), at(ren, mcpServersPath...), p.Name)
+	recorded := serverEntries(cur)
+	if at(cur, mcpsValuesKey, "mcpServers") != nil && at(ren, mcpsValuesKey, "mcpServersByName") != nil {
+		recorded = slices.DeleteFunc(recorded, func(server serverEntry) bool {
+			return server.mapKey == "" && matchesLegacySharedRegistration(server.node, p.Name)
+		})
+	}
+	j.Servers = missingServers(recorded, serverEntries(ren), p.Name)
 	for _, u := range missingScalars(at(cur, redirectURIsPath...), at(ren, redirectURIsPath...)) {
 		j.RedirectURIs = append(j.RedirectURIs, JoinURI{URI: u})
 	}
@@ -172,27 +188,84 @@ func missingScalars(cur, ren *yaml.Node) []string {
 	return out
 }
 
-// missingServers are the entries of muster's server list cur whose URL the
-// list ren lacks, in cur's order, each marked as the installation's own
-// where it runs there.
-func missingServers(cur, ren *yaml.Node, installation string) []JoinServer {
-	if cur == nil || cur.Kind != yaml.SequenceNode {
-		return nil
+func matchesLegacySharedRegistration(server *yaml.Node, installation string) bool {
+	if server.Kind != yaml.MappingNode || len(server.Content) != 10 || text(entry(server, "cluster")) != installation || text(entry(server, "timeout")) != "30" {
+		return false
 	}
-	rendered := map[string]bool{}
-	if ren != nil && ren.Kind == yaml.SequenceNode {
-		for _, item := range ren.Content {
-			rendered[text(entry(item, "url"))] = true
+	auth := entry(server, "auth")
+	if auth == nil || len(auth.Content) != 2 || text(entry(auth, "mode")) != "forward" {
+		return false
+	}
+	for _, shared := range mcpservers.Servers {
+		if text(entry(server, "group")) == shared.Group && text(entry(server, "url")) == "http://"+shared.Name+"."+shared.Name+".svc:8080/mcp" {
+			return true
 		}
+	}
+	return false
+}
+
+type serverEntry struct {
+	mapKey           string
+	defaultNamespace string
+	node             *yaml.Node
+}
+
+func serverEntries(root *yaml.Node) []serverEntry {
+	var servers []serverEntry
+	listRegistrations := map[types.NamespacedName]bool{}
+	namespace := cmp.Or(text(at(root, "components", mcpsValuesKey, "targetNamespace")), text(at(root, "gitops", "targetNamespace")), "agent-platform")
+	if list := at(root, mcpsValuesKey, "mcpServers"); list != nil && list.Kind == yaml.SequenceNode {
+		for _, node := range list.Content {
+			server := serverEntry{node: node, defaultNamespace: namespace}
+			listRegistrations[server.registration().namespacedName(namespace)] = true
+			servers = append(servers, server)
+		}
+	}
+	if named := at(root, mcpsValuesKey, "mcpServersByName"); named != nil && named.Kind == yaml.MappingNode {
+		for i := 1; i < len(named.Content); i += 2 {
+			server := serverEntry{mapKey: named.Content[i-1].Value, node: named.Content[i], defaultNamespace: namespace}
+			if !listRegistrations[server.registration().namespacedName(namespace)] {
+				servers = append(servers, server)
+			}
+		}
+	}
+	return servers
+}
+
+func (e serverEntry) registration() JoinServer {
+	return JoinServer{
+		Name:      cmp.Or(e.mapKey, text(entry(e.node, "name"))),
+		Namespace: text(entry(e.node, "namespace")),
+		Cluster:   text(entry(e.node, "cluster")),
+		Group:     text(entry(e.node, "group")),
+		URL:       text(entry(e.node, "url")),
+	}
+}
+
+func (s JoinServer) namespacedName(defaultNamespace string) types.NamespacedName {
+	name := s.Name
+	if name == "" && s.Cluster != "" && s.Group != "" {
+		name = s.Cluster + "-mcp-" + s.Group
+	}
+	return types.NamespacedName{Namespace: cmp.Or(s.Namespace, defaultNamespace), Name: name}
+}
+
+func missingServers(cur, ren []serverEntry, installation string) []JoinServer {
+	renderedEndpoints := map[types.NamespacedName]string{}
+	renderedURLs := map[string]bool{}
+	for _, item := range ren {
+		server := item.registration()
+		renderedEndpoints[server.namespacedName(item.defaultNamespace)] = server.URL
+		renderedURLs[server.URL] = true
 	}
 	var out []JoinServer
-	for _, item := range cur.Content {
-		u := text(entry(item, "url"))
-		if u == "" || rendered[u] {
+	for _, item := range cur {
+		s := item.registration()
+		key := s.namespacedName(item.defaultNamespace)
+		if s.URL == "" || renderedEndpoints[key] == s.URL || (key.Name == "" && renderedURLs[s.URL]) {
 			continue
 		}
-		s := JoinServer{Cluster: text(entry(item, "cluster")), Group: text(entry(item, "group")), URL: u}
-		s.Own = s.Cluster == installation || inCluster(u)
+		s.Own = s.Cluster == installation || inCluster(s.URL)
 		out = append(out, s)
 	}
 	return out

@@ -186,61 +186,49 @@ agent-platform-mcps:
         name: marmot-token-exchange-credentials
         clientIdKey: client-id
         clientSecretKey: client-secret
-  mcpServers:
-    - cluster: gopher
-      group: kubernetes
-      url: http://mcp-kubernetes.mcp-kubernetes.svc:8080/mcp
-      timeout: 30
-      auth:
-        mode: forward
-    - cluster: gopher
-      group: prometheus
-      url: http://mcp-prometheus.mcp-prometheus.svc:8080/mcp
-      timeout: 30
-      auth:
-        mode: forward
-    - cluster: gopher
-      group: capi
-      url: http://mcp-capi.mcp-capi.svc:8080/mcp
-      timeout: 30
-      auth:
-        mode: forward
-    - cluster: burrow
+  mcpServersByName:
+    burrow-mcp-kubernetes:
+      cluster: burrow
       group: kubernetes
       url: https://mcp-kubernetes-burrow.agent-platform.svc.cluster.local:8443/mcp
       timeout: 30
       auth:
         mode: exchange
         provider: burrow
-    - cluster: burrow
+    burrow-mcp-prometheus:
+      cluster: burrow
       group: prometheus
       url: https://mcp-prometheus-burrow.agent-platform.svc.cluster.local:8443/mcp
       timeout: 30
       auth:
         mode: exchange
         provider: burrow
-    - cluster: burrow
+    burrow-mcp-capi:
+      cluster: burrow
       group: capi
       url: https://mcp-capi-burrow.agent-platform.svc.cluster.local:8443/mcp
       timeout: 30
       auth:
         mode: exchange
         provider: burrow
-    - cluster: marmot
+    marmot-mcp-kubernetes:
+      cluster: marmot
       group: kubernetes
       url: https://mcp-kubernetes.marmot.example.io/mcp
       timeout: 30
       auth:
         mode: exchange
         provider: marmot
-    - cluster: marmot
+    marmot-mcp-prometheus:
+      cluster: marmot
       group: prometheus
       url: https://mcp-prometheus.marmot.example.io/mcp
       timeout: 30
       auth:
         mode: exchange
         provider: marmot
-    - cluster: marmot
+    marmot-mcp-capi:
+      cluster: marmot
       group: capi
       url: https://mcp-capi.marmot.example.io/mcp
       timeout: 30

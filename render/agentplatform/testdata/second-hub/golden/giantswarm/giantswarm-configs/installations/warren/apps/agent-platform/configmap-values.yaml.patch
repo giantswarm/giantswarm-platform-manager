@@ -159,61 +159,49 @@ agent-platform-mcps:
         name: vole-token-exchange-credentials
         clientIdKey: client-id
         clientSecretKey: client-secret
-  mcpServers:
-    - cluster: warren
-      group: kubernetes
-      url: http://mcp-kubernetes.mcp-kubernetes.svc:8080/mcp
-      timeout: 30
-      auth:
-        mode: forward
-    - cluster: warren
-      group: prometheus
-      url: http://mcp-prometheus.mcp-prometheus.svc:8080/mcp
-      timeout: 30
-      auth:
-        mode: forward
-    - cluster: warren
-      group: capi
-      url: http://mcp-capi.mcp-capi.svc:8080/mcp
-      timeout: 30
-      auth:
-        mode: forward
-    - cluster: marmot
+  mcpServersByName:
+    marmot-mcp-kubernetes:
+      cluster: marmot
       group: kubernetes
       url: https://mcp-kubernetes.marmot.example.io/mcp
       timeout: 30
       auth:
         mode: exchange
         provider: marmot
-    - cluster: marmot
+    marmot-mcp-prometheus:
+      cluster: marmot
       group: prometheus
       url: https://mcp-prometheus.marmot.example.io/mcp
       timeout: 30
       auth:
         mode: exchange
         provider: marmot
-    - cluster: marmot
+    marmot-mcp-capi:
+      cluster: marmot
       group: capi
       url: https://mcp-capi.marmot.example.io/mcp
       timeout: 30
       auth:
         mode: exchange
         provider: marmot
-    - cluster: vole
+    vole-mcp-kubernetes:
+      cluster: vole
       group: kubernetes
       url: https://mcp-kubernetes.vole.example.io/mcp
       timeout: 30
       auth:
         mode: exchange
         provider: vole
-    - cluster: vole
+    vole-mcp-prometheus:
+      cluster: vole
       group: prometheus
       url: https://mcp-prometheus.vole.example.io/mcp
       timeout: 30
       auth:
         mode: exchange
         provider: vole
-    - cluster: vole
+    vole-mcp-capi:
+      cluster: vole
       group: capi
       url: https://mcp-capi.vole.example.io/mcp
       timeout: 30

@@ -198,3 +198,65 @@ func TestBuildRecordsTheJoinOfThePlatformPatch(t *testing.T) {
 		}
 	}
 }
+
+func TestJoinServerMapMigration(t *testing.T) {
+	const list = "agent-platform-mcps:\n  mcpServers:\n    - url: https://one.example/mcp\n"
+	const named = "agent-platform-mcps:\n  mcpServersByName:\n    one:\n      url: https://one.example/mcp\n"
+	p := &Installation{Name: birchName}
+	p.join(list, named, false)
+	if p.Join != nil {
+		t.Fatalf("server moved into the map was reported as removed: %+v", p.Join)
+	}
+	p.join(named, "agent-platform-mcps: {}", false)
+	if p.Join == nil || len(p.Join.Servers) != 1 || p.Join.Servers[0].URL != "https://one.example/mcp" {
+		t.Fatalf("expected removed named server: %+v", p.Join)
+	}
+}
+
+func TestJoinHubMapKeepsSharedDefaults(t *testing.T) {
+	current := strings.Replace(formerHubPatch, "group: kubernetes\n      url: http", "group: kubernetes\n      timeout: 30\n      auth: {mode: forward}\n      url: http", 1)
+	rendered := strings.Split(current, "  mcpServers:")[0] + "  mcpServersByName:\n    rowan-mcp-kubernetes:\n      url: https://mcp-kubernetes.rowan.acme.test/mcp\n"
+	p := &Installation{Name: birchName}
+	p.join(current, rendered, false)
+	if p.Join == nil || len(p.Join.Servers) != 1 || !strings.Contains(p.Join.Servers[0].URL, "mcp-timescale") {
+		t.Fatalf("expected only the custom service to be reported: %+v", p.Join)
+	}
+}
+
+func TestJoinDistinguishesRegistrationsAtTheSameURL(t *testing.T) {
+	const registered = "      cluster: birch\n      group: kubernetes\n      url: http://backend.default.svc/mcp\n"
+	const servers = "agent-platform-mcps:\n  mcpServersByName:\n"
+	current := servers + "    first:\n" + registered + "    second:\n      namespace: monitoring\n" + registered
+	rendered := servers + "    first:\n" + registered + "    second:\n      namespace: different\n" + registered
+	installation := &Installation{Name: birchName}
+	installation.join(current, rendered, false)
+	if installation.Join == nil || len(installation.Join.Servers) != 1 {
+		t.Fatalf("want one removed registration, got %+v", installation.Join)
+	}
+	removed := installation.Join.Servers[0]
+	if removed.Name != "second" || removed.Namespace != "monitoring" || !removed.Own || installation.JoinRefusal() == "" {
+		t.Fatalf("missing refusal for monitoring/second: %+v", removed)
+	}
+}
+
+func TestJoinPreservesRegistrationsAtTheirChartNamespace(t *testing.T) {
+	const values = "components:\n  agent-platform-mcps:\n    targetNamespace: tools\nagent-platform-mcps:\n"
+	const registration = "      cluster: birch\n      group: kubernetes\n      url: https://backend.example.test/mcp\n"
+	current := values + "  mcpServers:\n    - name: shared\n      namespace: tools\n" + registration
+	rendered := values + "  mcpServersByName:\n    shared:\n" + registration
+	installation := &Installation{Name: birchName}
+	installation.join(current, rendered, false)
+	if installation.Join != nil {
+		t.Fatalf("the tools/shared registration is still present: %+v", installation.Join)
+	}
+}
+
+func TestJoinIgnoresShadowedNamedRegistration(t *testing.T) {
+	const legacy = "agent-platform-mcps:\n  mcpServers:\n    - name: shared\n      url: https://effective.example.test/mcp\n"
+	const shadowed = "  mcpServersByName:\n    shared:\n      url: http://shadowed.default.svc/mcp\n"
+	installation := &Installation{Name: birchName}
+	installation.join(legacy+shadowed, legacy, false)
+	if installation.Join != nil {
+		t.Fatalf("the named registration is shadowed by the list: %+v", installation.Join)
+	}
+}
