@@ -5,8 +5,39 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/stretchr/testify/require"
+
 	"github.com/giantswarm/giantswarm-platform-manager/render"
 )
+
+func TestHubServerRegistrationsRespectChartHolds(t *testing.T) {
+	input, _ := loadInput(t, shapeSecondHub)
+	for _, test := range []struct {
+		name, chartHold, componentHold string
+		named                          bool
+	}{
+		{name: "fourth line without holds", named: true},
+		{name: "meta chart held", chartHold: "4.200.0"},
+		{name: "older MCP chart", componentHold: "0.14.2"},
+		{name: "MCP release candidate", componentHold: "0.15.0-rc.1"},
+		{name: "compatible MCP chart", componentHold: ">=0.15.0 <0.16.0", named: true},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			in, err := Parse(input)
+			require.NoError(t, err)
+			in.Versions.Chart = test.chartHold
+			in.Versions.Components = map[string]string{"agent-platform-mcps": test.componentHold}
+			registrations := in.hubServerRegistrations()
+			if test.named {
+				require.Equal(t, "mcpServersByName", registrations.Key)
+				require.Len(t, registrations.Value, len(in.targetServers()))
+			} else {
+				require.Equal(t, "mcpServers", registrations.Key)
+				require.Len(t, registrations.Value, len(servers)+len(in.targetServers()))
+			}
+		})
+	}
+}
 
 // The registry's hub's broker carries the GitHub grant target with the GitHub
 // issuer, and its broker client is an audience of it; a customer aggregator

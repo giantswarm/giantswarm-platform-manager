@@ -45,3 +45,9 @@ Removing an exchange override restores the default for subsequent exchanges. Rol
 The rollout watch verifies the complete trusted-issuer list from the merged values, including locally preserved settings and omitted permission flags. Actions record its SHA-256 digest alongside the audience identifiers used for live verification. Added issuers, changed token types and added private-address permissions are drift even when the shared definition does not name them.
 
 For an action without that snapshot, `watch_action` reads its installation's values file from the merged PR as the caller and records the digest in status. A shared PR is matched by the installation's exact path. If the action did not change its values file, the watch reads the recorded marker on the default branch. `verify_installation` reuses these records without reading GitHub.
+
+## MCP registration values
+
+On the current 4.x line, each hub writes its target registrations under `agent-platform-mcps.mcpServersByName`. The shared installation template supplies its local registrations. Deploy the agent-platform release containing [named-registration governance](https://github.com/giantswarm/agent-platform/pull/1659) and the MCP chart 0.15.0 or later before rolling out this renderer.
+
+The 3.x line, installations with an explicit meta chart hold, and MCP component holds below 0.15.0 keep the complete `mcpServers` list. Before enabling ID-JAG, verify that the hub patch uses named registrations. A complete list takes precedence over shared registrations at the same namespace and name.

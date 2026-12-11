@@ -252,6 +252,29 @@ func (in *Input) identityProviders() render.Map {
 	return providers
 }
 
+// A legacy values patch replaces the full list, including the shared local registrations.
+func (in *Input) hubServerRegistrations() render.Entry {
+	const component = "agent-platform-mcps"
+	remoteServers := in.targetServers()
+	componentHold := in.Versions.Components[component]
+	if in.Installation.ChartLine != lineFour || in.Versions.Chart != "" || (componentHold != "" && !floorAtLeast(componentHold, "0.15.0")) {
+		registrations := make([]MCPServer, 0, len(servers)+len(remoteServers))
+		for _, server := range servers {
+			registrations = append(registrations, MCPServer{
+				Cluster: in.Installation.Name, Group: server.Group,
+				URL:     "http://" + server.Name + "." + server.Name + ".svc:8080/mcp",
+				Timeout: 30, Auth: MCPAuth{Mode: "forward"},
+			})
+		}
+		return e("mcpServers", append(registrations, remoteServers...))
+	}
+	named := render.Map{}
+	for _, server := range remoteServers {
+		named = append(named, e(server.Cluster+"-mcp-"+server.Group, server))
+	}
+	return e("mcpServersByName", named)
+}
+
 // targetServers are the targets' MCP servers in muster's list, each authenticated
 // by the exchange at its target's provider.
 func (in *Input) targetServers() []MCPServer {

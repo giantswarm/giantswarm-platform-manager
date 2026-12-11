@@ -312,12 +312,7 @@ func (in *Input) configmapPatch() render.Map {
 	targets := in.Installation.Federation.Targets
 	var mcps render.Map
 	if len(targets) > 0 {
-		mcps = append(mcps, e("identityProviders", in.identityProviders()))
-		remoteServers := render.Map{}
-		for _, server := range in.targetServers() {
-			remoteServers = append(remoteServers, e(server.Cluster+"-mcp-"+server.Group, server))
-		}
-		mcps = append(mcps, e("mcpServersByName", remoteServers))
+		mcps = append(mcps, e("identityProviders", in.identityProviders()), in.hubServerRegistrations())
 	}
 	if in.edgeJWTProvider() || in.agentManagerRoute() {
 		// The agentgateway controller fetches the in-cluster Dex's keys for
