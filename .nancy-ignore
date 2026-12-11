@@ -3,3 +3,4 @@ CVE-2026-107325 until=2026-12-28 # go.mongodb.org/mongo-driver@v1.17.10, no v1 f
 CVE-2026-128100 until=2026-12-18 # github.com/hashicorp/vault/api@v1.23.0 since=2026-11-18
 CVE-2026-129934 until=2026-12-28 # go.mongodb.org/mongo-driver@v1.17.10 since=2026-11-28
 CVE-2026-129935 until=2026-12-28 # go.mongodb.org/mongo-driver@v1.17.10 since=2026-11-28
+CVE-2026-148944 until=2026-12-25 # Rekor JAR v0.0.1 is absent from the shipped binaries; upstream fix: sigstore/rekor#3118
