@@ -75,17 +75,6 @@ func dexClientSecret(component, valueName string) render.File {
 	return render.DexClientSecret(component, valueName)
 }
 
-// mcpServerEntry is the server's entry in muster's list, the template's shape.
-func mcpServerEntry(s mcpservers.Server, installation string) MCPServer {
-	return MCPServer{
-		Cluster: installation,
-		Group:   s.Group,
-		URL:     "http://" + s.Name + "." + s.Name + ".svc:8080/mcp",
-		Timeout: 30,
-		Auth:    MCPAuth{Mode: "forward"},
-	}
-}
-
 // The kustomize Kustomization's API version and kind.
 const kustomizationAPIVersion, kustomizationKind = mcpservers.KustomizationAPIVersion, mcpservers.KustomizationKind
 

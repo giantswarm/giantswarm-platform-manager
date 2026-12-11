@@ -198,3 +198,27 @@ func TestBuildRecordsTheJoinOfThePlatformPatch(t *testing.T) {
 		}
 	}
 }
+
+func TestJoinServerMapMigration(t *testing.T) {
+	const list = "agent-platform-mcps:\n  mcpServers:\n    - url: https://one.example/mcp\n"
+	const named = "agent-platform-mcps:\n  mcpServersByName:\n    one:\n      url: https://one.example/mcp\n"
+	p := &Installation{Name: birchName}
+	p.join(list, named, false)
+	if p.Join != nil {
+		t.Fatalf("server moved into the map was reported as removed: %+v", p.Join)
+	}
+	p.join(named, "agent-platform-mcps: {}", false)
+	if p.Join == nil || len(p.Join.Servers) != 1 || p.Join.Servers[0].URL != "https://one.example/mcp" {
+		t.Fatalf("expected removed named server: %+v", p.Join)
+	}
+}
+
+func TestJoinHubMapKeepsSharedDefaults(t *testing.T) {
+	current := strings.Replace(formerHubPatch, "group: kubernetes\n      url: http", "group: kubernetes\n      timeout: 30\n      auth: {mode: forward}\n      url: http", 1)
+	rendered := strings.Split(current, "  mcpServers:")[0] + "  mcpServersByName:\n    rowan-mcp-kubernetes:\n      url: https://mcp-kubernetes.rowan.acme.test/mcp\n"
+	p := &Installation{Name: birchName}
+	p.join(current, rendered, false)
+	if p.Join == nil || len(p.Join.Servers) != 1 || !strings.Contains(p.Join.Servers[0].URL, "mcp-timescale") {
+		t.Fatalf("expected only the custom service to be reported: %+v", p.Join)
+	}
+}

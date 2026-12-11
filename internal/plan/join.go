@@ -8,6 +8,8 @@ import (
 	"strings"
 
 	"gopkg.in/yaml.v3"
+
+	"github.com/giantswarm/giantswarm-platform-manager/render/mcpservers"
 )
 
 // Join is what a reconcile takes off the installation's muster beyond what
@@ -99,7 +101,6 @@ var musterServerPath = []string{"muster", "muster", "oauth", "server"}
 var (
 	brokerTargetsPath     = append(slices.Clone(musterServerPath), "tokenExchangeBroker", "targets")
 	identityProvidersPath = []string{mcpsValuesKey, "identityProviders"}
-	mcpServersPath        = []string{mcpsValuesKey, "mcpServers"}
 	redirectURIsPath      = append(slices.Clone(musterServerPath), "trustedPublicRegistrationRedirectURIs")
 )
 
@@ -115,7 +116,11 @@ func (p *Installation) join(current, rendered string, forced bool) {
 	j := &Join{Forced: forced}
 	j.ExchangeTargets = missingKeys(at(cur, brokerTargetsPath...), at(ren, brokerTargetsPath...))
 	j.IdentityProviders = missingKeys(at(cur, identityProvidersPath...), at(ren, identityProvidersPath...))
-	j.Servers = missingServers(at(cur, mcpServersPath...), at(ren, mcpServersPath...), p.Name)
+	recorded := serverEntries(cur)
+	if at(cur, mcpsValuesKey, "mcpServers") != nil && at(ren, mcpsValuesKey, "mcpServersByName") != nil {
+		recorded = slices.DeleteFunc(recorded, func(server *yaml.Node) bool { return isSharedServer(server, p.Name) })
+	}
+	j.Servers = missingServers(recorded, serverEntries(ren), p.Name)
 	for _, u := range missingScalars(at(cur, redirectURIsPath...), at(ren, redirectURIsPath...)) {
 		j.RedirectURIs = append(j.RedirectURIs, JoinURI{URI: u})
 	}
@@ -172,21 +177,45 @@ func missingScalars(cur, ren *yaml.Node) []string {
 	return out
 }
 
+func isSharedServer(server *yaml.Node, installation string) bool {
+	if server.Kind != yaml.MappingNode || len(server.Content) != 10 || text(entry(server, "cluster")) != installation || text(entry(server, "timeout")) != "30" {
+		return false
+	}
+	auth := entry(server, "auth")
+	if auth == nil || len(auth.Content) != 2 || text(entry(auth, "mode")) != "forward" {
+		return false
+	}
+	for _, shared := range mcpservers.Servers {
+		if text(entry(server, "group")) == shared.Group && text(entry(server, "url")) == "http://"+shared.Name+"."+shared.Name+".svc:8080/mcp" {
+			return true
+		}
+	}
+	return false
+}
+
+func serverEntries(root *yaml.Node) []*yaml.Node {
+	var servers []*yaml.Node
+	if list := at(root, mcpsValuesKey, "mcpServers"); list != nil && list.Kind == yaml.SequenceNode {
+		servers = append(servers, list.Content...)
+	}
+	if named := at(root, mcpsValuesKey, "mcpServersByName"); named != nil && named.Kind == yaml.MappingNode {
+		for i := 1; i < len(named.Content); i += 2 {
+			servers = append(servers, named.Content[i])
+		}
+	}
+	return servers
+}
+
 // missingServers are the entries of muster's server list cur whose URL the
 // list ren lacks, in cur's order, each marked as the installation's own
 // where it runs there.
-func missingServers(cur, ren *yaml.Node, installation string) []JoinServer {
-	if cur == nil || cur.Kind != yaml.SequenceNode {
-		return nil
-	}
+func missingServers(cur, ren []*yaml.Node, installation string) []JoinServer {
 	rendered := map[string]bool{}
-	if ren != nil && ren.Kind == yaml.SequenceNode {
-		for _, item := range ren.Content {
-			rendered[text(entry(item, "url"))] = true
-		}
+	for _, item := range ren {
+		rendered[text(entry(item, "url"))] = true
 	}
 	var out []JoinServer
-	for _, item := range cur.Content {
+	for _, item := range cur {
 		u := text(entry(item, "url"))
 		if u == "" || rendered[u] {
 			continue

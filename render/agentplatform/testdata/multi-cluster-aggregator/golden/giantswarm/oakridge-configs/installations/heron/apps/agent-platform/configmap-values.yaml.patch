@@ -82,61 +82,49 @@ agent-platform-mcps:
         name: plover-token-exchange-credentials
         clientIdKey: client-id
         clientSecretKey: client-secret
-  mcpServers:
-    - cluster: heron
-      group: kubernetes
-      url: http://mcp-kubernetes.mcp-kubernetes.svc:8080/mcp
-      timeout: 30
-      auth:
-        mode: forward
-    - cluster: heron
-      group: prometheus
-      url: http://mcp-prometheus.mcp-prometheus.svc:8080/mcp
-      timeout: 30
-      auth:
-        mode: forward
-    - cluster: heron
-      group: capi
-      url: http://mcp-capi.mcp-capi.svc:8080/mcp
-      timeout: 30
-      auth:
-        mode: forward
-    - cluster: kestrel
+  mcpServersByName:
+    kestrel-mcp-kubernetes:
+      cluster: kestrel
       group: kubernetes
       url: https://mcp-kubernetes.kestrel.oakridge.example/mcp
       timeout: 30
       auth:
         mode: exchange
         provider: kestrel
-    - cluster: kestrel
+    kestrel-mcp-prometheus:
+      cluster: kestrel
       group: prometheus
       url: https://mcp-prometheus.kestrel.oakridge.example/mcp
       timeout: 30
       auth:
         mode: exchange
         provider: kestrel
-    - cluster: kestrel
+    kestrel-mcp-capi:
+      cluster: kestrel
       group: capi
       url: https://mcp-capi.kestrel.oakridge.example/mcp
       timeout: 30
       auth:
         mode: exchange
         provider: kestrel
-    - cluster: plover
+    plover-mcp-kubernetes:
+      cluster: plover
       group: kubernetes
       url: https://mcp-kubernetes.plover.oakridge.example/mcp
       timeout: 30
       auth:
         mode: exchange
         provider: plover
-    - cluster: plover
+    plover-mcp-prometheus:
+      cluster: plover
       group: prometheus
       url: https://mcp-prometheus.plover.oakridge.example/mcp
       timeout: 30
       auth:
         mode: exchange
         provider: plover
-    - cluster: plover
+    plover-mcp-capi:
+      cluster: plover
       group: capi
       url: https://mcp-capi.plover.oakridge.example/mcp
       timeout: 30

@@ -313,13 +313,11 @@ func (in *Input) configmapPatch() render.Map {
 	var mcps render.Map
 	if len(targets) > 0 {
 		mcps = append(mcps, e("identityProviders", in.identityProviders()))
-		// A patch replaces the list as a whole, so the template's own entries come first.
-		list := make([]MCPServer, 0, len(servers)+len(targets)*len(servers))
-		for _, s := range servers {
-			list = append(list, mcpServerEntry(s, in.Installation.Name))
+		remoteServers := render.Map{}
+		for _, server := range in.targetServers() {
+			remoteServers = append(remoteServers, e(server.Cluster+"-mcp-"+server.Group, server))
 		}
-		list = append(list, in.targetServers()...)
-		mcps = append(mcps, e("mcpServers", list))
+		mcps = append(mcps, e("mcpServersByName", remoteServers))
 	}
 	if in.edgeJWTProvider() || in.agentManagerRoute() {
 		// The agentgateway controller fetches the in-cluster Dex's keys for
