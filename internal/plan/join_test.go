@@ -250,3 +250,13 @@ func TestJoinPreservesRegistrationsAtTheirChartNamespace(t *testing.T) {
 		t.Fatalf("the tools/shared registration is still present: %+v", installation.Join)
 	}
 }
+
+func TestJoinIgnoresShadowedNamedRegistration(t *testing.T) {
+	const legacy = "agent-platform-mcps:\n  mcpServers:\n    - name: shared\n      url: https://effective.example.test/mcp\n"
+	const shadowed = "  mcpServersByName:\n    shared:\n      url: http://shadowed.default.svc/mcp\n"
+	installation := &Installation{Name: birchName}
+	installation.join(legacy+shadowed, legacy, false)
+	if installation.Join != nil {
+		t.Fatalf("the named registration is shadowed by the list: %+v", installation.Join)
+	}
+}
