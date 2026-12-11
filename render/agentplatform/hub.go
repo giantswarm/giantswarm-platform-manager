@@ -280,12 +280,20 @@ func (in *Input) hubServerRegistrations() render.Entry {
 func (in *Input) targetServers() []MCPServer {
 	var list []MCPServer
 	for _, t := range in.Installation.Federation.Targets {
+		auth := in.targetTokenExchange(t.Installation)
 		for _, g := range t.groups() {
 			list = append(list, MCPServer{Cluster: t.Installation, Group: g, URL: t.serverURL(g), Timeout: 30,
-				Auth: MCPAuth{Mode: "exchange", Provider: t.Installation}})
+				Auth: auth})
 		}
 	}
 	return list
+}
+
+func (in *Input) targetTokenExchange(provider string) MCPAuth {
+	if floorAtLeast(in.Versions.Components["agent-platform-mcps"], "0.16.0") {
+		return MCPAuth{AuthorizationGrant: "token-exchange", Provider: provider}
+	}
+	return MCPAuth{Mode: "exchange", Provider: provider}
 }
 
 // hubSecrets are the extras Secrets of a broker: the broker client's
