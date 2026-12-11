@@ -222,3 +222,31 @@ func TestJoinHubMapKeepsSharedDefaults(t *testing.T) {
 		t.Fatalf("expected only the custom service to be reported: %+v", p.Join)
 	}
 }
+
+func TestJoinDistinguishesRegistrationsAtTheSameURL(t *testing.T) {
+	const registered = "      cluster: birch\n      group: kubernetes\n      url: http://backend.default.svc/mcp\n"
+	const servers = "agent-platform-mcps:\n  mcpServersByName:\n"
+	current := servers + "    first:\n" + registered + "    second:\n      namespace: monitoring\n" + registered
+	rendered := servers + "    first:\n" + registered + "    second:\n      namespace: different\n" + registered
+	installation := &Installation{Name: birchName}
+	installation.join(current, rendered, false)
+	if installation.Join == nil || len(installation.Join.Servers) != 1 {
+		t.Fatalf("want one removed registration, got %+v", installation.Join)
+	}
+	removed := installation.Join.Servers[0]
+	if removed.Name != "second" || removed.Namespace != "monitoring" || !removed.Own || installation.JoinRefusal() == "" {
+		t.Fatalf("missing refusal for monitoring/second: %+v", removed)
+	}
+}
+
+func TestJoinPreservesRegistrationsAtTheirChartNamespace(t *testing.T) {
+	const values = "components:\n  agent-platform-mcps:\n    targetNamespace: tools\nagent-platform-mcps:\n"
+	const registration = "      cluster: birch\n      group: kubernetes\n      url: https://backend.example.test/mcp\n"
+	current := values + "  mcpServers:\n    - name: shared\n      namespace: tools\n" + registration
+	rendered := values + "  mcpServersByName:\n    shared:\n" + registration
+	installation := &Installation{Name: birchName}
+	installation.join(current, rendered, false)
+	if installation.Join != nil {
+		t.Fatalf("the tools/shared registration is still present: %+v", installation.Join)
+	}
+}

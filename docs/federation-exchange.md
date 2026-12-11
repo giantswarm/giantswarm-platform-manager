@@ -58,3 +58,9 @@ Kubernetes browsing needs its Dex token-exchange credentials and, for
 private installations, its Dex and Kubernetes tunnels. The disable checks
 whether a capability that will stay owns any shared credentials the disable
 would otherwise remove.
+
+## MCP registration values
+
+On the current 4.x line, each hub writes its target registrations under `agent-platform-mcps.mcpServersByName`. The shared installation template supplies its local registrations. Deploy the agent-platform release containing [named-registration governance](https://github.com/giantswarm/agent-platform/pull/1659) and the MCP chart 0.15.0 or later before rolling out this renderer.
+
+The 3.x line, installations with an explicit meta chart hold, and MCP component holds below 0.15.0 keep the complete `mcpServers` list. Before enabling ID-JAG, verify that the hub patch uses named registrations. A complete list takes precedence over shared registrations at the same namespace and name.
