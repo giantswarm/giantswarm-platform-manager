@@ -51,3 +51,5 @@ For an action without that snapshot, `watch_action` reads its installation's val
 On the current 4.x line, each hub writes its target registrations under `agent-platform-mcps.mcpServersByName`. The shared installation template supplies its local registrations. Deploy the agent-platform release containing [named-registration governance](https://github.com/giantswarm/agent-platform/pull/1659) and the MCP chart 0.15.0 or later before rolling out this renderer.
 
 The 3.x line, installations with an explicit meta chart hold, and MCP component holds below 0.15.0 keep the complete `mcpServers` list. Before enabling ID-JAG, verify that the hub patch uses named registrations. A complete list takes precedence over shared registrations at the same namespace and name.
+
+An explicit `versions.components.agent-platform-mcps` hold with a floor of 0.16.0 or later renders each remote as `auth.authorizationGrant: token-exchange`. The provider remains the target installation's Dex. Older holds and installations without a component hold use the compatible `auth.mode: exchange` spelling.

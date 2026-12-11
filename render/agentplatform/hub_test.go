@@ -39,6 +39,32 @@ func TestHubServerRegistrationsRespectChartHolds(t *testing.T) {
 	}
 }
 
+func TestHubTokenExchangeUsesInstalledChartGrant(t *testing.T) {
+	input, _ := loadInput(t, shapeSecondHub)
+	for _, test := range []struct {
+		componentHold string
+		auth          MCPAuth
+	}{
+		{"0.15.0", MCPAuth{Mode: "exchange"}},
+		{"0.16.0-rc.1", MCPAuth{Mode: "exchange"}},
+		{"0.16.0", MCPAuth{AuthorizationGrant: "token-exchange"}},
+		{">=0.16.0 <0.17.0", MCPAuth{AuthorizationGrant: "token-exchange"}},
+	} {
+		t.Run(test.componentHold, func(t *testing.T) {
+			in, err := Parse(input)
+			require.NoError(t, err)
+			in.Versions.Components = map[string]string{"agent-platform-mcps": test.componentHold}
+			servers := in.targetServers()
+			require.NotEmpty(t, servers)
+			for _, server := range servers {
+				expected := test.auth
+				expected.Provider = server.Cluster
+				require.Equal(t, expected, server.Auth)
+			}
+		})
+	}
+}
+
 // The registry's hub's broker carries the GitHub grant target with the GitHub
 // issuer, and its broker client is an audience of it; a customer aggregator
 // brokers for its siblings without the grant target, and an installation that

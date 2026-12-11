@@ -512,8 +512,9 @@ type MCPServer struct {
 
 // MCPAuth is how muster authenticates to a server.
 type MCPAuth struct {
-	Mode     string `json:"mode" yaml:"mode"`
-	Provider string `json:"provider" yaml:"provider,omitempty"`
+	AuthorizationGrant string `json:"authorizationGrant,omitempty" yaml:"authorizationGrant,omitempty"`
+	Mode               string `json:"mode,omitempty" yaml:"mode,omitempty"`
+	Provider           string `json:"provider" yaml:"provider,omitempty"`
 }
 
 // policy is definitions/agent-platform/policy.yaml.
