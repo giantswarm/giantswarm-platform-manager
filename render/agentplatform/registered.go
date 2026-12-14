@@ -217,3 +217,24 @@ func (in *Input) checkConfidentialClients() error {
 	}
 	return nil
 }
+
+// alternativeFloor is the floor of one alternative of a version hold, as the
+// meta chart reads it (agent-platform.semverRangeFloor): the version of its
+// first term that is no upper bound and reads as a version, its >=, >, ^, ~
+// or = taken off, its pre-release kept; a version with build metadata does
+// not read as one there. nil without one.
+func alternativeFloor(alt string) *semverlib.Version {
+	for _, term := range strings.Fields(strings.ReplaceAll(alt, ",", " ")) {
+		if strings.HasPrefix(term, "<") {
+			continue
+		}
+		v := strings.TrimPrefix(term, ">=")
+		for _, p := range []string{">", "^", "~", "=", "v"} {
+			v = strings.TrimPrefix(v, p)
+		}
+		if floor, err := semverlib.StrictNewVersion(v); err == nil && floor.Metadata() == "" {
+			return floor
+		}
+	}
+	return nil
+}

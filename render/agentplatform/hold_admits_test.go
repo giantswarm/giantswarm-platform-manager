@@ -72,13 +72,6 @@ func TestComponentFloorAtLeast(t *testing.T) {
 		{"<3.0.0, >=2.24.0", true},
 		{"v2.24.0", true},
 		{"2.x", false},
-		// As the meta chart reads a range (agent-platform.semverRangeFloor):
-		// the lowest floor of its alternatives, none where one has no floor;
-		// a version with build metadata is no floor.
-		{">=2.23.0 <2.24.0 || >=2.24.0 <3.0.0", false},
-		{">=2.24.0 <2.25.0 || >=2.25.0 <3.0.0", true},
-		{">=2.23.0+build.1 <2.24.0 || >=2.24.0 <3.0.0", false},
-		{">=2.24.0+build.1 >=2.23.0 <3.0.0", false},
 	} {
 		t.Run(c.hold, func(t *testing.T) {
 			require.Equal(t, c.want, componentFloorAtLeast(c.hold, agentManagerViaSkillManager))

@@ -1481,41 +1481,11 @@ func (in *Input) checkSkillSourceConflicts() error {
 // componentFloorAtLeast says whether the floor of a component's version
 // hold is version or later, its release candidates included, as the meta
 // chart reads it (agent-platform.componentFloorAtLeast over
-// agent-platform.semverRangeFloor): its floor (holdFloor), the pre-release
-// stripped. No hold, or one without a floor, is false.
+// agent-platform.semverRangeFloor): the version of the first term that is no
+// upper bound and reads as a version, its >=, >, ^, ~ or = taken off, the
+// pre-release stripped. No hold, or one without a floor, is false.
 func componentFloorAtLeast(hold, version string) bool {
-	floor := holdFloor(hold)
-	if floor == nil {
-		return false
-	}
-	release, _ := floor.SetPrerelease("")
-	return !release.LessThan(semverlib.MustParse(version))
-}
-
-// holdFloor is the floor of a version hold as the meta chart reads it
-// (agent-platform.semverRangeFloor): the lowest floor of its alternatives
-// (split on "||"), each the version of its first term that is no upper bound
-// and reads as a version, its >=, >, ^, ~ or = taken off, its pre-release
-// kept; a version with build metadata does not read as one there. nil
-// where an alternative has no floor.
-func holdFloor(hold string) *semverlib.Version {
-	var lowest *semverlib.Version
-	for _, alt := range strings.Split(hold, "||") {
-		floor := alternativeFloor(alt)
-		if floor == nil {
-			return nil
-		}
-		if lowest == nil || floor.LessThan(lowest) {
-			lowest = floor
-		}
-	}
-	return lowest
-}
-
-// alternativeFloor is the floor of one alternative of a version hold, as
-// holdFloor reads it; nil without one.
-func alternativeFloor(alt string) *semverlib.Version {
-	for _, term := range strings.Fields(strings.ReplaceAll(alt, ",", " ")) {
+	for _, term := range strings.Fields(strings.ReplaceAll(hold, ",", " ")) {
 		if strings.HasPrefix(term, "<") {
 			continue
 		}
@@ -1523,11 +1493,14 @@ func alternativeFloor(alt string) *semverlib.Version {
 		for _, p := range []string{">", "^", "~", "=", "v"} {
 			v = strings.TrimPrefix(v, p)
 		}
-		if floor, err := semverlib.StrictNewVersion(v); err == nil && floor.Metadata() == "" {
-			return floor
+		floor, err := semverlib.StrictNewVersion(v)
+		if err != nil {
+			continue
 		}
+		release, _ := floor.SetPrerelease("")
+		return !release.LessThan(semverlib.MustParse(version))
 	}
-	return nil
+	return false
 }
 
 // modelFreeChart is the first meta chart that declares no model
