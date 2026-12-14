@@ -75,41 +75,103 @@ func TestPrivateHostsRefusals(t *testing.T) {
 
 // A registered server outside muster's namespace is probed there and named in
 // the portal's muster blocks as muster keys it, <namespace>/<name>, its
-// toolPrefix <namespace>_<prefix> (the server's prefix, else its name) always
-// written, as muster names its tools: the board server in the roadmap block,
-// the grant server in the plans block and in gs.github, which the portal
-// signs a person in to and out of. A server that names muster's namespace is
-// probed and named as one that names none.
+// toolPrefix (the server's prefix, else its name) always written as muster
+// names its tools: the board server in the roadmap block, the grant server in
+// the plans block and in gs.github, which the portal signs a person in to and
+// out of. A server of public-agents gets the plain prefix where muster
+// exposes that namespace's servers without the segment, as the meta chart
+// derives muster.platformNamespaces: the organizations on, a meta chart from
+// 4.202.0-rc.3 on, and a muster hold, if any, at 5.78.0 (its release
+// candidates included) or 6.0.0-rc.76 or later. Elsewhere, and for any
+// other namespace, the prefix is <namespace>_<prefix>. A server that names
+// muster's namespace is probed and named as one that names none.
 func TestRegisteredServerOutsideMuster(t *testing.T) {
 	const keyNamespace = "namespace"
+	inPublicAgents := func(server map[string]any) { server[keyNamespace] = publicAgentsNamespace }
+	// organizationsOn puts the installation on the 4 chart line (its cluster
+	// serving pod certificates, which the line needs) with the organizations
+	// on, and holds the meta chart and muster where given.
+	organizationsOn := func(chart, muster string) func(input map[string]any) {
+		return func(input map[string]any) {
+			installation := input["installation"].(map[string]any)
+			installation["chartLine"] = lineFour
+			installation["podCertificateRequest"] = true
+			input[keyOrganizations] = map[string]any{keyEnabled: true}
+			versions := map[string]any{}
+			if chart != "" {
+				versions["chart"] = chart
+			}
+			if muster != "" {
+				versions[keyComponents] = map[string]any{componentMuster: muster}
+			}
+			input[keyVersions] = versions
+		}
+	}
+	board := func(prefix string) []string {
+		return []string{"      muster:\n        installation: otter\n        server: public-agents/otter-mcp-pro\n        toolPrefix: " + prefix + "\n"}
+	}
 	for _, tc := range []struct {
 		name      string
-		server    int // the index in installation.mcpServers: 0 the grant server, 1 the board server
+		setup     func(input map[string]any) // nil: the shape as it is, the 3 line with the organizations off
+		server    int                        // the index in installation.mcpServers: 0 the grant server, 1 the board server
 		change    func(server map[string]any)
 		namespace string
 		muster    []string
 	}{
-		{"the board server names muster's namespace", 1, func(server map[string]any) { server[keyNamespace] = platformNamespace },
+		{"the board server names muster's namespace", nil, 1, func(server map[string]any) { server[keyNamespace] = platformNamespace },
 			platformNamespace, []string{"      muster:\n        installation: otter\n        server: otter-mcp-pro\n        toolPrefix: pro\n"}},
-		{"the board server in public-agents with its own prefix", 1, func(server map[string]any) { server[keyNamespace] = publicAgentsNamespace },
-			publicAgentsNamespace, []string{"      muster:\n        installation: otter\n        server: public-agents/otter-mcp-pro\n        toolPrefix: public-agents_pro\n"}},
-		{"the board server in public-agents without a prefix", 1, func(server map[string]any) {
+		{"the board server in public-agents with its own prefix", nil, 1, inPublicAgents,
+			publicAgentsNamespace, board("public-agents_pro")},
+		{"the board server in public-agents without a prefix", nil, 1, func(server map[string]any) {
 			server[keyNamespace] = publicAgentsNamespace
 			delete(server, "toolPrefix")
-		}, publicAgentsNamespace, []string{"      muster:\n        installation: otter\n        server: public-agents/otter-mcp-pro\n        toolPrefix: public-agents_otter-mcp-pro\n"}},
-		{"the grant server names muster's namespace", 0, func(server map[string]any) { server[keyNamespace] = platformNamespace },
+		}, publicAgentsNamespace, board("public-agents_otter-mcp-pro")},
+		{"the grant server names muster's namespace", nil, 0, func(server map[string]any) { server[keyNamespace] = platformNamespace },
 			platformNamespace, []string{
 				"brokerAudience: github\n        muster:\n          installation: otter\n          server: github\n    plans:\n",
 				"repository: riverbend/team-magazine\n      muster:\n        installation: otter\n        server: github\n    roadmap:\n",
 			}},
-		{"the grant server in public-agents", 0, func(server map[string]any) { server[keyNamespace] = publicAgentsNamespace },
+		{"the grant server in public-agents", nil, 0, inPublicAgents,
 			publicAgentsNamespace, []string{
 				"brokerAudience: github\n        muster:\n          installation: otter\n          server: public-agents/github\n          toolPrefix: public-agents_github\n",
 				"repository: riverbend/team-magazine\n      muster:\n        installation: otter\n        server: public-agents/github\n        toolPrefix: public-agents_github\n",
 			}},
+		{"the grant server in public-agents with the organizations on and no hold", organizationsOn("", ""), 0, inPublicAgents,
+			publicAgentsNamespace, []string{
+				"brokerAudience: github\n        muster:\n          installation: otter\n          server: public-agents/github\n          toolPrefix: github\n",
+				"repository: riverbend/team-magazine\n      muster:\n        installation: otter\n        server: public-agents/github\n        toolPrefix: github\n",
+			}},
+		{"the board server in public-agents with a meta chart before platformNamespaces", organizationsOn("4.202.0-rc.2", ""), 1, inPublicAgents,
+			publicAgentsNamespace, board("public-agents_pro")},
+		{"the board server in public-agents with muster held at 5.78.0", organizationsOn("", ">=5.78.0 <6.0.0"), 1, inPublicAgents,
+			publicAgentsNamespace, board("pro")},
+		{"the board server in public-agents with muster held at 5.78.0-rc.1", organizationsOn("", ">=5.78.0-rc.1 <6.0.0-0"), 1, inPublicAgents,
+			publicAgentsNamespace, board("pro")},
+		{"the board server in public-agents with muster held below 5.78.0", organizationsOn("", ">=5.77.0 <6.0.0"), 1, inPublicAgents,
+			publicAgentsNamespace, board("public-agents_pro")},
+		{"the board server in public-agents with muster held at 6.0.0-rc.76", organizationsOn("", ">=6.0.0-rc.76 <7.0.0-0"), 1, inPublicAgents,
+			publicAgentsNamespace, board("pro")},
+		{"the board server in public-agents with muster held at 6.0.0-rc.75", organizationsOn("", ">=6.0.0-rc.75 <7.0.0-0"), 1, inPublicAgents,
+			publicAgentsNamespace, board("public-agents_pro")},
+		{"the board server in public-agents with muster held at 6.0.0 on release candidates", func(input map[string]any) {
+			organizationsOn("", ">=6.0.0 <7.0.0")(input)
+			// The policy runs release candidates on a giantswarm installation
+			// at the testing stage, the portal it hosts its own.
+			installation := input["installation"].(map[string]any)
+			installation["customer"] = render.OwnerGiantswarm
+			installation["portals"].([]any)[0].(map[string]any)["customer"] = render.OwnerGiantswarm
+			runReleaseCandidates(input)
+		}, 1, inPublicAgents, publicAgentsNamespace, board("public-agents_pro")},
+		{"the board server in an organization namespace with the organizations on", organizationsOn("", ""), 1, func(server map[string]any) { server[keyNamespace] = "org-riverbend-otters" },
+			"org-riverbend-otters", []string{"      muster:\n        installation: otter\n        server: org-riverbend-otters/otter-mcp-pro\n        toolPrefix: org-riverbend-otters_pro\n"}},
+		{"the board server names muster's namespace with the organizations on", organizationsOn("", ""), 1, func(server map[string]any) { server[keyNamespace] = platformNamespace },
+			platformNamespace, []string{"      muster:\n        installation: otter\n        server: otter-mcp-pro\n        toolPrefix: pro\n"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			input, secrets := loadInput(t, shapePortalHive)
+			if tc.setup != nil {
+				tc.setup(input)
+			}
 			server := input["installation"].(map[string]any)["mcpServers"].([]any)[tc.server].(map[string]any)
 			tc.change(server)
 			result, err := Render(input, secrets, render.ModeCommit)
@@ -121,7 +183,15 @@ func TestRegisteredServerOutsideMuster(t *testing.T) {
 				}
 			}
 			require.Equal(t, []string{tc.namespace}, namespaces)
-			fragment := string(result.Tree()[hiveFragment])
+			// The fragment of the customer's repository: riverbend's, or
+			// giantswarm's for the installation the policy runs release
+			// candidates on.
+			path := hiveFragment
+			if customer := input["installation"].(map[string]any)["customer"]; customer != "riverbend" {
+				path = strings.ReplaceAll(hiveFragment, "riverbend", customer.(string))
+			}
+			fragment := string(result.Tree()[path])
+			require.NotEmpty(t, fragment, path)
 			for _, want := range tc.muster {
 				require.Contains(t, fragment, want)
 			}
