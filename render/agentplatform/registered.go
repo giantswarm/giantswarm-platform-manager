@@ -114,7 +114,7 @@ func musterTakesPlatformNamespaces(hold string, widened bool) bool {
 	floor5, _ := semverlib.MustParse(platformNamespacesMuster).SetPrerelease("")
 	floor6 := semverlib.MustParse(platformNamespacesMuster6)
 	for _, alt := range strings.Split(hold, "||") {
-		floor := holdFloor(alt)
+		floor := alternativeFloor(alt)
 		if floor == nil {
 			return false
 		}
