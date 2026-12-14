@@ -1496,7 +1496,8 @@ func componentFloorAtLeast(hold, version string) bool {
 // holdFloor is the floor of a version hold as the meta chart reads it
 // (agent-platform.semverRangeFloor, for one alternative of a range): the
 // version of the first term that is no upper bound and reads as a version,
-// its >=, >, ^, ~ or = taken off, its pre-release kept. nil without one.
+// its >=, >, ^, ~ or = taken off, its pre-release kept. A version with build
+// metadata does not read as one there. nil without one.
 func holdFloor(hold string) *semverlib.Version {
 	for _, term := range strings.Fields(strings.ReplaceAll(hold, ",", " ")) {
 		if strings.HasPrefix(term, "<") {
@@ -1506,7 +1507,7 @@ func holdFloor(hold string) *semverlib.Version {
 		for _, p := range []string{">", "^", "~", "=", "v"} {
 			v = strings.TrimPrefix(v, p)
 		}
-		if floor, err := semverlib.StrictNewVersion(v); err == nil {
+		if floor, err := semverlib.StrictNewVersion(v); err == nil && floor.Metadata() == "" {
 			return floor
 		}
 	}
