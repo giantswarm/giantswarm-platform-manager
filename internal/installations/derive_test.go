@@ -10,6 +10,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/giantswarm/giantswarm-platform-manager/render"
+	"github.com/giantswarm/giantswarm-platform-manager/render/agentplatform"
 )
 
 // The fixture's names: the fleet's hub, an organisation and its aggregator
@@ -88,7 +89,7 @@ func TestPortalRefsListThePlatformInstallations(t *testing.T) {
 		{Name: fixtureSibling, Customer: fixtureCustomer, Repositories: fixtureRepos},
 	}}
 	state := func(enabled bool) []CapabilityState {
-		return []CapabilityState{{Name: AgentPlatform, Enabled: enabled}}
+		return []CapabilityState{{Name: AgentPlatform, Enabled: enabled, State: stateOf(enabled)}}
 	}
 	portals := []Portal{
 		{Host: fixtureHub, Customer: fixtureFleet, Installations: []string{fixtureHub, fixtureAggregator, fixtureSibling}, HandKept: true},
@@ -110,10 +111,10 @@ func TestPortalRefsListThePlatformInstallations(t *testing.T) {
 	host := []PortalInstallation{{Name: fixtureAggregator, BaseDomain: lindenDomain}}
 	for _, rep := range []Report{linden, rowanberry} {
 		require.Len(t, rep.Portals, 2)
-		require.Equal(t, map[string]PortalAgentPlatform{
-			fixtureHub:        {Enabled: false},
-			fixtureAggregator: {Enabled: true},
-			fixtureSibling:    {Enabled: false},
+		require.Equal(t, map[string]agentplatform.PortalInstallationRouting{
+			fixtureHub:        {},
+			fixtureAggregator: {MusterEnabled: true, KagentEnabled: true},
+			fixtureSibling:    {},
 		}, rep.Portals[0].AgentPlatform)
 		if rep.Portals[0].Installations != nil || !slices.Equal(rep.Portals[1].Installations, host) {
 			t.Errorf("%s: the hand-kept portal lists none, the rendered one its host alone: %+v", rep.Name, rep.Portals)

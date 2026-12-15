@@ -101,25 +101,20 @@ type FederatedInstallation struct {
 // platform on record, the host among them, on a portal the customer-portal
 // definition renders: the Component lists every one of them, whichever
 // installation's plan renders it. A hand-kept portal carries its own section
-// for the installations it proxies, so its list is not read.
+// for the installations it proxies. AgentPlatform holds the routing settings
+// for all installations the portal lists.
 type PortalRef struct {
-	Installation   string                         `json:"installation"`
-	Customer       string                         `json:"customer"`
-	Domain         string                         `json:"domain"`
-	ClientID       string                         `json:"clientId,omitempty"`
-	HandKept       bool                           `json:"handKept,omitempty"`
-	GrafanaWired   bool                           `json:"grafanaWired,omitempty"`
-	HandKeptChat   bool                           `json:"handKeptChat,omitempty"`
-	ChartLine      string                         `json:"chartLine,omitempty"`
-	ServiceAccount string                         `json:"serviceAccount,omitempty"`
-	Installations  []PortalInstallation           `json:"installations,omitempty"`
-	AgentPlatform  map[string]PortalAgentPlatform `json:"agentPlatform,omitempty"`
-}
-
-// PortalAgentPlatform describes the platform endpoint for an installation on a portal.
-type PortalAgentPlatform struct {
-	Enabled bool `json:"enabled"`
-	Tunnel  bool `json:"tunnel,omitempty"`
+	Installation   string                                             `json:"installation"`
+	Customer       string                                             `json:"customer"`
+	Domain         string                                             `json:"domain"`
+	ClientID       string                                             `json:"clientId,omitempty"`
+	HandKept       bool                                               `json:"handKept,omitempty"`
+	GrafanaWired   bool                                               `json:"grafanaWired,omitempty"`
+	HandKeptChat   bool                                               `json:"handKeptChat,omitempty"`
+	ChartLine      string                                             `json:"chartLine,omitempty"`
+	ServiceAccount string                                             `json:"serviceAccount,omitempty"`
+	Installations  []PortalInstallation                               `json:"installations,omitempty"`
+	AgentPlatform  map[string]agentplatform.PortalInstallationRouting `json:"agentPlatform,omitempty"`
 }
 
 // PortalInstallation is an installation a portal shows that runs the agent
@@ -542,10 +537,9 @@ func (r *Registry) derive(ctx context.Context, c *gh.Client, reports []Report, p
 		inst, _ := r.Find(name)
 		inspected, private := byName[name], privateTargets[name]
 		wg.Go(func() {
-			switch {
-			case inspected != nil && len(inspected.Capabilities) > 0:
-				m.enabled = inspected.enabled(AgentPlatform)
-			case inst.Repositories.Known():
+			if state, known := inspectedAgentPlatform(inspected); known {
+				m.enabled = state
+			} else if inst.Repositories.Known() {
 				*m = readMarker(ctx, c, inst, platform)
 			}
 			if private != nil && m.enabled && m.err == nil {
@@ -621,19 +615,28 @@ func (r *Registry) derive(ctx context.Context, c *gh.Client, reports []Report, p
 				if p.Host != rep.Portals[j].Installation {
 					continue
 				}
-				endpoints := make(map[string]PortalAgentPlatform, len(p.Installations))
+				endpoints := make(map[string]agentplatform.PortalInstallationRouting, len(p.Installations))
 				for _, name := range p.Installations {
 					marker := markers[name]
 					if marker.err != nil {
 						continue
 					}
-					endpoint := PortalAgentPlatform{Enabled: marker.enabled}
+					endpoint := agentplatform.PortalInstallationRouting{}
+					if marker.enabled && (name == p.Host || !agentplatform.BrowseOnly(name)) {
+						inst, _ := r.Find(name)
+						kagent, err := agentplatform.KagentEnabled(inst.Customer)
+						if err != nil {
+							rep.fail(fmt.Sprintf("the portal on %s: read kagent policy for %s: %v", p.Host, name, err))
+							continue
+						}
+						endpoint.MusterEnabled, endpoint.KagentEnabled = true, kagent
+					}
 					if target := privateTargets[name]; p.Broker == p.Host && name != p.Host && target != nil {
 						if target.err != nil {
 							rep.fail(fmt.Sprintf("the portal on %s: read private flag for %s: %v", p.Host, name, target.err))
 							continue
 						}
-						endpoint.Tunnel = endpoint.Enabled && target.private
+						endpoint.UseAgentgatewayTunnel = endpoint.MusterEnabled && target.private
 					}
 					endpoints[name] = endpoint
 				}
@@ -752,6 +755,17 @@ func (r *Registry) portalInstallations(p Portal, markers map[string]*markerRead)
 		list = append(list, PortalInstallation{Name: name, BaseDomain: domain})
 	}
 	return list, nil
+}
+
+func inspectedAgentPlatform(report *Report) (enabled, known bool) {
+	if report != nil {
+		for _, capability := range report.Capabilities {
+			if capability.Name == AgentPlatform {
+				return capability.State == StateEnabled, capability.State == StateEnabled || capability.State == StateNotEnabled
+			}
+		}
+	}
+	return false, false
 }
 
 // enabled says whether the capability is on record in this report.

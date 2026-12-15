@@ -227,16 +227,21 @@ func TestPortalFragmentListsThePortalsInstallations(t *testing.T) {
 	}
 }
 
-// fragmentValue is the value of key in m, nil where m has no such entry.
+const (
+	tunnelTarget     = "tunnel-target"
+	musterOnlyTarget = "muster-only"
+	disabledTarget   = "disabled"
+)
+
 func TestPortalAgentPlatformEndpoints(t *testing.T) {
 	input := &Input{Installation: Installation{
 		Name: testPortalHost, Customer: testOrganisation,
 		Portals: []PortalRef{{
 			Installation: testPortalHost, Customer: testOrganisation, HandKept: true,
-			AgentPlatform: map[string]PortalAgentPlatform{
-				"public":   {Enabled: true},
-				"private":  {Enabled: true, Tunnel: true},
-				"disabled": {Enabled: false},
+			AgentPlatform: map[string]PortalInstallationRouting{
+				"public":       {MusterEnabled: true},
+				tunnelTarget:   {MusterEnabled: true, KagentEnabled: true, UseAgentgatewayTunnel: true},
+				disabledTarget: {},
 			},
 		}},
 	}}
@@ -244,21 +249,69 @@ func TestPortalAgentPlatformEndpoints(t *testing.T) {
 		GS struct {
 			Installations map[string]struct {
 				AgentPlatform struct {
-					Enabled    bool   `yaml:"enabled"`
-					GatewayURL string `yaml:"gatewayUrl"`
+					MusterEnabled      bool   `yaml:"musterEnabled"`
+					KagentEnabled      bool   `yaml:"kagentEnabled"`
+					AgentgatewayOrigin string `yaml:"agentgatewayOrigin"`
 				} `yaml:"agentPlatform"`
 			} `yaml:"installations"`
 		} `yaml:"gs"`
 	}{}
 	require.NoError(t, yaml.Unmarshal(render.MustYAML(input.portalAppConfig()), &config))
 	require.Len(t, config.GS.Installations, 3)
-	require.False(t, config.GS.Installations["disabled"].AgentPlatform.Enabled)
-	require.True(t, config.GS.Installations["public"].AgentPlatform.Enabled)
-	require.Empty(t, config.GS.Installations["public"].AgentPlatform.GatewayURL)
-	require.True(t, config.GS.Installations["private"].AgentPlatform.Enabled)
-	require.Equal(t, "https://agentgateway-private.agent-platform.svc.cluster.local:8443", config.GS.Installations["private"].AgentPlatform.GatewayURL)
+	require.False(t, config.GS.Installations[disabledTarget].AgentPlatform.MusterEnabled)
+	require.True(t, config.GS.Installations["public"].AgentPlatform.MusterEnabled)
+	require.False(t, config.GS.Installations["public"].AgentPlatform.KagentEnabled)
+	require.Empty(t, config.GS.Installations["public"].AgentPlatform.AgentgatewayOrigin)
+	require.True(t, config.GS.Installations[tunnelTarget].AgentPlatform.MusterEnabled)
+	require.True(t, config.GS.Installations[tunnelTarget].AgentPlatform.KagentEnabled)
+	require.Equal(t, "https://agentgateway-tunnel-target.agent-platform.svc.cluster.local:8443", config.GS.Installations[tunnelTarget].AgentPlatform.AgentgatewayOrigin)
 }
 
+func TestManagedPortalInstallationOverridesUseTheTunnel(t *testing.T) {
+	input := &Input{
+		Components: map[string]bool{componentKagent: true},
+		Installation: Installation{
+			Name: testPortalHost, Customer: testOrganisation, BaseDomain: "host.example.test",
+			Portals: []PortalRef{{
+				Installation: testPortalHost, Customer: testOrganisation,
+				Installations: []PortalInstallation{
+					{Name: tunnelTarget, BaseDomain: "private.example.test"},
+					{Name: musterOnlyTarget, BaseDomain: "tools.example.test"},
+					{Name: disabledTarget, BaseDomain: "disabled.example.test"},
+				},
+				AgentPlatform: map[string]PortalInstallationRouting{
+					tunnelTarget:     {MusterEnabled: true, KagentEnabled: true, UseAgentgatewayTunnel: true},
+					musterOnlyTarget: {MusterEnabled: true},
+					disabledTarget:   {},
+				},
+			}},
+		},
+	}
+	var config struct {
+		Muster struct {
+			Installations []map[string]string `yaml:"installations"`
+		}
+		AgentPlatform struct {
+			Kagent struct {
+				Installations map[string]map[string]string `yaml:"installations"`
+			}
+		} `yaml:"agentPlatform"`
+	}
+	require.NoError(t, yaml.Unmarshal(render.MustYAML(input.portalAppConfig()), &config))
+	tunnel := "https://agentgateway-tunnel-target.agent-platform.svc.cluster.local:8443"
+	require.Len(t, config.Muster.Installations, 3)
+	require.Contains(t, config.Muster.Installations, map[string]string{
+		fieldName: tunnelTarget, keyURL: tunnel + "/mcp",
+		"publicUrl": "https://muster.private.example.test", "authProvider": "oidc-tunnel-target",
+	})
+	require.Contains(t, config.Muster.Installations, map[string]string{
+		fieldName: musterOnlyTarget, keyURL: "https://muster.tools.example.test/mcp", "authProvider": "oidc-muster-only",
+	})
+	require.Len(t, config.AgentPlatform.Kagent.Installations, 2)
+	require.Equal(t, tunnel, config.AgentPlatform.Kagent.Installations[tunnelTarget]["apiBaseUrl"])
+}
+
+// fragmentValue is the value of key in m, nil where m has no such entry.
 func fragmentValue(m render.Map, key string) any {
 	for _, entry := range m {
 		if entry.Key == key {
