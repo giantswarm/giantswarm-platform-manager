@@ -59,8 +59,8 @@ func helmReleaseReading(refs []any, inline map[string]any, status, configDigest 
 	return map[string]any{
 		keySpec: map[string]any{"valuesFrom": refs, valuesKey: inline},
 		keyStatus: map[string]any{"history": []any{
-			map[string]any{"version": float64(11), keyStatus: status, "configDigest": configDigest, "lastDeployed": "2026-12-15T18:27:47Z"},
-			map[string]any{"version": float64(10), keyStatus: releaseSuperseded, "configDigest": "sha256:0", "lastDeployed": "2026-12-15T17:00:00Z"},
+			map[string]any{keyVersion: float64(11), keyStatus: status, "configDigest": configDigest, "lastDeployed": "2026-12-15T18:27:47Z"},
+			map[string]any{keyVersion: float64(10), keyStatus: releaseSuperseded, "configDigest": "sha256:0", "lastDeployed": "2026-12-15T17:00:00Z"},
 		}},
 	}
 }
@@ -82,7 +82,7 @@ func objectKey(resource, name string) string { return resource + "/" + testNames
 // helm-controller would find it in sync: the digest Flux composes and records
 // for those values.
 func TestCarriesValuesIsHelmControllersSyncTest(t *testing.T) {
-	ref := map[string]any{kindPath: kindConfigMap, keyName: composedBase, "valuesKey": composedValuesKey}
+	ref := map[string]any{kindPath: kindConfigMap, keyName: composedBase, keyValuesKey: composedValuesKey}
 	fluxRef := meta.ValuesReference{Kind: kindConfigMap, Name: composedBase, ValuesKey: composedValuesKey}
 	inSync := fluxDigest(t, map[string]map[string]string{composedBase: {composedValuesKey: composedValues}}, composedInline, fluxRef)
 	configMap := map[string]any{keyData: map[string]any{composedValuesKey: composedValues}}
@@ -119,7 +119,7 @@ func TestCarriesValuesIsHelmControllersSyncTest(t *testing.T) {
 
 // Without the rollout watch's history the check carries no verdict.
 func TestCarriesValuesOnlyForTheRolloutWatch(t *testing.T) {
-	ref := map[string]any{kindPath: kindConfigMap, keyName: composedBase, "valuesKey": composedValuesKey}
+	ref := map[string]any{kindPath: kindConfigMap, keyName: composedBase, keyValuesKey: composedValuesKey}
 	inSync := fluxDigest(t, map[string]map[string]string{composedBase: {composedValuesKey: composedValues}}, composedInline,
 		meta.ValuesReference{Kind: kindConfigMap, Name: composedBase, ValuesKey: composedValuesKey})
 	x := &executor{opts: LiveOptions{Cluster: &recordingCluster{objects: map[string]map[string]any{

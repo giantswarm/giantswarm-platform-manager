@@ -323,6 +323,25 @@ type InstallationRollout struct {
 	// the merged ones: a release deployed well after that was made from
 	// them, which proves the merge without the release that ran at it.
 	ValuesSeen []ValuesSeen `json:"valuesSeen,omitempty"`
+	// FluxChecks are, per HelmRelease, helm-controller's last finished check
+	// a watch read, with the versions of the values sources around that read:
+	// a later finished check, found with the same versions, started after it
+	// and composed the values those sources hold.
+	FluxChecks []FluxCheckSeen `json:"fluxChecks,omitempty"`
+}
+
+// FluxCheckSeen is helm-controller's last finished check of a HelmRelease
+// (Release, as "namespace/name") as a watch read it: when helm-controller
+// wrote the status at its end (Written, its managed-fields time), the
+// HelmRelease's generation, the digest of its status but the composed
+// values' digest (Status) and the resourceVersions of its valuesFrom sources
+// (Sources), as verify.FluxCheck holds them.
+type FluxCheckSeen struct {
+	Release    string `json:"release"`
+	Sources    string `json:"sources"`
+	Generation int64  `json:"generation"`
+	Status     string `json:"status"`
+	Written    string `json:"written"`
 }
 
 // ValuesSeen is when a watch first read the values a HelmRelease (Release,

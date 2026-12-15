@@ -1193,6 +1193,188 @@ func TestWatchActionAsksNoReleaseOfAMergeTheRunningReleaseCarries(t *testing.T) 
 	}
 }
 
+// The meta chart's HelmRelease as konfigure's Flux renders it: its values
+// from the ConfigMap and from an optional Secret, whose values the person may
+// not read. konfigureSecret is that Secret.
+const (
+	konfigureSecret = "agent-platform-konfiguration"
+	kindSecret      = "Secret"
+	managerKey      = "manager"
+	operationKey    = "operation"
+)
+
+// readTheKonfigureSecret has the meta chart's HelmRelease read konfigure's
+// Secret too, as it does on an installation, and leaves it no larger than it
+// is there: its managed fields helm-controller's write of the status alone,
+// at written, and no last-applied configuration. helm-controller's last check
+// composed the values of the newest release (lastAttemptedConfigDigest).
+func readTheKonfigureSecret(t *testing.T, inst *fakeInstallation, written string) {
+	t.Helper()
+	inst.put(kindSecret, fluxNamespace, konfigureSecret, map[string]any{dataKey: map[string]any{"secret-values.yaml": "********"}})
+	inst.edit(helmReleaseKind, fluxNamespace, platformRelease, func(obj map[string]any) {
+		spec := obj[specKey].(map[string]any)
+		spec["valuesFrom"] = append(spec["valuesFrom"].([]any), map[string]any{kindKey: kindSecret, nameKey: konfigureSecret, "valuesKey": "secret-values.yaml", "optional": true})
+		meta := obj[metadataKey].(map[string]any)
+		delete(meta, "annotations")
+		meta[managedFieldsKey] = []any{map[string]any{managerKey: "helm-controller", operationKey: "Update", "subresource": statusKey, "time": written}}
+		status := obj[statusKey].(map[string]any)
+		status["lastAttemptedConfigDigest"] = newestRelease(obj)["configDigest"]
+	})
+}
+
+// newestRelease is the newest entry of a HelmRelease's history.
+func newestRelease(obj map[string]any) map[string]any {
+	var newest map[string]any
+	for _, h := range obj[statusKey].(map[string]any)["history"].([]any) {
+		if entry := h.(map[string]any); newest == nil || entry["version"].(int) > newest["version"].(int) {
+			newest = entry
+		}
+	}
+	return newest
+}
+
+// fluxCheckedAt has helm-controller finish another check of the meta chart's
+// HelmRelease at written, composing values of digest: it writes the status,
+// which leaves it as it was but the composed digest.
+func fluxCheckedAt(inst *fakeInstallation, written, digest string) {
+	inst.edit(helmReleaseKind, fluxNamespace, platformRelease, func(obj map[string]any) {
+		obj[metadataKey].(map[string]any)[managedFieldsKey].([]any)[0].(map[string]any)["time"] = written
+		obj[statusKey].(map[string]any)["lastAttemptedConfigDigest"] = digest
+	})
+}
+
+// fluxInSyncStage is a stage whose merge changed the values file but not the
+// values the meta chart's HelmRelease composes, the HelmRelease reading
+// konfigure's Secret, the Konfiguration on the merge: the release from before
+// the merge runs, and helm-controller's last check, at 10:00:00, found it in
+// sync.
+func fluxInSyncStage(t *testing.T) (*stack, actions.Action, *client.Client) {
+	t.Helper()
+	st := newStack(t)
+	a, _ := mergedRowan(t, st)
+	admin := adminLive(t, st)
+	fluxBehind(t, st, st.inst, a, rowan)
+	_, merge := configsMerge(t, &a, rowan)
+	st.inst.applyConfigs(fluxNamespace, konfiguration, merge)
+	readTheKonfigureSecret(t, st.inst, "2026-12-15T10:00:00Z")
+	return st, a, admin
+}
+
+// watchRollingOut watches a's stage of rowan and wants it rolling out on
+// the release from before the merge.
+func watchRollingOut(t *testing.T, admin *client.Client, a actions.Action, step string) actions.Action {
+	t.Helper()
+	w, text, isErr := watchCall(t, admin, a.Name)
+	if isErr || w.State != actions.StateRollingOut {
+		t.Fatalf("%s: %v %s", step, isErr, text)
+	}
+	if msg := stageOf(w.Action, rowan).Message; !strings.Contains(msg, helmReleaseKind+" "+fluxNamespace+"/"+platformRelease+" runs release v10") {
+		t.Fatalf("%s: the stage's message: %q", step, msg)
+	}
+	return *w.Action
+}
+
+// A merge that leaves the values the HelmRelease composes as they were runs
+// no release, and where the HelmRelease reads a Secret its values cannot be
+// composed as the person. helm-controller's own check proves it: the first
+// watch records its last finished check, and once a later check has finished
+// (so started after that watch) with the values sources at the same
+// versions and the newest release in sync, the stage is enabled.
+func TestWatchActionProvesAMergeFluxFindsInSync(t *testing.T) {
+	st, a, admin := fluxInSyncStage(t)
+	got := watchRollingOut(t, admin, a, "the first watch")
+	if seen := stageOf(&got, rowan).FluxChecks; len(seen) != 1 || seen[0].Written != "2026-12-15T10:00:00Z" || !strings.Contains(seen[0].Sources, "Secret/"+konfigureSecret+"=") {
+		t.Fatalf("the check on record: %+v", seen)
+	}
+	watchRollingOut(t, admin, a, "no later check")
+
+	fluxCheckedAt(st.inst, "2026-12-15T10:10:00Z", valuesBefore)
+	w, text, isErr := watchCall(t, admin, a.Name)
+	if isErr || w.State != actions.StateEnabled || w.Action.Status.State != actions.StateEnabled {
+		t.Fatalf("a later check in sync: %v %s", isErr, text)
+	}
+}
+
+// Nothing but a later check that composed the values the sources hold now
+// and found the release in sync proves the merge: a source written after the
+// check on record, a status written by anything but such a check, a check
+// under way, a check that found other values, or the HelmRelease's spec
+// changed each keep the stage rolling out; a source written records the
+// check of the next watch instead, which a later check then proves.
+func TestWatchActionTakesOnlyALaterInSyncFluxCheck(t *testing.T) {
+	for _, c := range []struct {
+		name   string
+		change func(inst *fakeInstallation)
+		// unreconciled says the watch stops before the release: Flux has not
+		// reconciled the HelmRelease's last spec change.
+		unreconciled bool
+	}{
+		{"the Secret written", func(inst *fakeInstallation) {
+			inst.edit(kindSecret, fluxNamespace, konfigureSecret, func(map[string]any) {})
+			fluxCheckedAt(inst, "2026-12-15T10:10:00Z", valuesBefore)
+		}, false},
+		{"the ConfigMap written", func(inst *fakeInstallation) {
+			inst.edit("ConfigMap", fluxNamespace, "agent-platform-konfiguration", func(map[string]any) {})
+			fluxCheckedAt(inst, "2026-12-15T10:10:00Z", valuesBefore)
+		}, false},
+		{"a status write that is no check", func(inst *fakeInstallation) {
+			fluxCheckedAt(inst, "2026-12-15T10:10:00Z", valuesBefore)
+			inst.edit(helmReleaseKind, fluxNamespace, platformRelease, func(obj map[string]any) {
+				obj[statusKey].(map[string]any)["lastHandledReconcileAt"] = "2026-12-15T10:09:00Z"
+			})
+		}, false},
+		{"a check under way", func(inst *fakeInstallation) {
+			fluxCheckedAt(inst, "2026-12-15T10:10:00Z", valuesBefore)
+			inst.edit(helmReleaseKind, fluxNamespace, platformRelease, func(obj map[string]any) {
+				status := obj[statusKey].(map[string]any)
+				status[conditionsKey] = append(status[conditionsKey].([]any), map[string]any{typeKey: "Reconciling", statusKey: statusTrue, message: "Fulfilling prerequisites"})
+			})
+		}, false},
+		{"a check that found other values", func(inst *fakeInstallation) {
+			fluxCheckedAt(inst, "2026-12-15T10:10:00Z", valuesMerged)
+		}, false},
+		{"the spec changed", func(inst *fakeInstallation) {
+			fluxCheckedAt(inst, "2026-12-15T10:10:00Z", valuesBefore)
+			inst.edit(helmReleaseKind, fluxNamespace, platformRelease, func(obj map[string]any) {
+				meta := obj[metadataKey].(map[string]any)
+				meta[generationKey] = meta[generationKey].(int) + 1
+			})
+		}, true},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			st, a, admin := fluxInSyncStage(t)
+			watchRollingOut(t, admin, a, "the first watch")
+			c.change(st.inst)
+			if !c.unreconciled {
+				watchRollingOut(t, admin, a, c.name)
+				return
+			}
+			w, text, isErr := watchCall(t, admin, a.Name)
+			if isErr || w.State != actions.StateRollingOut || !strings.Contains(stageOf(w.Action, rowan).Message, "has not reconciled the last change of the spec") {
+				t.Fatalf("%s: %v %s", c.name, isErr, text)
+			}
+		})
+	}
+}
+
+// A values source written after the check on record makes the next watch
+// record the check it finds, with the sources' new versions: a check after
+// that one proves the merge.
+func TestWatchActionRecordsTheFluxCheckAgainAfterASourceWrite(t *testing.T) {
+	st, a, admin := fluxInSyncStage(t)
+	watchRollingOut(t, admin, a, "the first watch")
+	st.inst.edit(kindSecret, fluxNamespace, konfigureSecret, func(map[string]any) {})
+	fluxCheckedAt(st.inst, "2026-12-15T10:10:00Z", valuesBefore)
+	got := watchRollingOut(t, admin, a, "the Secret written")
+	if seen := stageOf(&got, rowan).FluxChecks; len(seen) != 1 || seen[0].Written != "2026-12-15T10:10:00Z" {
+		t.Fatalf("the check on record: %+v", seen)
+	}
+	fluxCheckedAt(st.inst, "2026-12-15T10:20:00Z", valuesBefore)
+	if w, text, isErr := watchCall(t, admin, a.Name); isErr || w.State != actions.StateEnabled {
+		t.Fatalf("a check after the one recorded again: %v %s", isErr, text)
+	}
+}
+
 // A merge Flux never applies does not keep the stage rolling out for good:
 // past the bound after the last merge, the stage fails on what it waits for,
 // as on a release Flux gave up on, the report naming it; the re-read once
