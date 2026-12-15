@@ -318,6 +318,20 @@ type InstallationRollout struct {
 	// release with the merged values against once Flux's history no longer
 	// keeps them.
 	Baselines []ReleaseBaseline `json:"baselines,omitempty"`
+	// ValuesSeen are, for a merge whose release that ran at it is on record
+	// nowhere, when a watch first read the values the HelmRelease reads as
+	// the merged ones: a release deployed well after that was made from
+	// them, which proves the merge without the release that ran at it.
+	ValuesSeen []ValuesSeen `json:"valuesSeen,omitempty"`
+}
+
+// ValuesSeen is when a watch first read the values a HelmRelease (Release,
+// as "namespace/name") reads as the ones a pull request (PullRequest, as
+// "owner/repo#n") merged.
+type ValuesSeen struct {
+	Release     string    `json:"release"`
+	PullRequest string    `json:"pullRequest"`
+	At          time.Time `json:"at"`
 }
 
 // ReleaseBaseline is the Helm release a HelmRelease (Release, as

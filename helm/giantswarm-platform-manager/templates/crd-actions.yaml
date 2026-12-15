@@ -293,6 +293,16 @@ spec:
                                 version: {type: integer}
                                 configDigest: {type: string}
                                 deployed: {type: string, format: date-time}
+                          valuesSeen:
+                            description: For a merge whose release that ran at it is on record nowhere, when a watch first read the values the HelmRelease reads as the merged ones; a release deployed well after that proves the merge.
+                            type: array
+                            items:
+                              type: object
+                              required: [release, pullRequest, at]
+                              properties:
+                                release: {type: string}
+                                pullRequest: {type: string}
+                                at: {type: string, format: date-time}
                 probes:
                   type: array
                   items:

@@ -505,6 +505,14 @@ func (f *fakeInstallation) forbid(kind, namespace, name string) {
 	f.forbidden[objectKey(kind, namespace, name)] = true
 }
 
+// allow has the apiserver let every person read object kind namespace/name
+// again after forbid.
+func (f *fakeInstallation) allow(kind, namespace, name string) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	delete(f.forbidden, objectKey(kind, namespace, name))
+}
+
 // isForbidden says whether no person may read object kind namespace/name.
 func (f *fakeInstallation) isForbidden(kind, namespace, name string) bool {
 	f.mu.Lock()
