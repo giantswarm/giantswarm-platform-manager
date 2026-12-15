@@ -414,12 +414,20 @@ func hostOf(raw string) string {
 	return u.Hostname()
 }
 
-// tunnelled says whether an installation is reached through Teleport: a
-// portal on record reaches its Kubernetes API through the tunnel on the
-// portal's host. That is the record's private flag — its own MCP servers
-// reach Dex on private addresses, and a hub brokers for it through the tunnel.
+// tunnelled says whether a portal on record reaches the installation's
+// Kubernetes API through the tunnel on the portal's host.
 func tunnelled(portals []Portal, name string) bool {
 	return slices.ContainsFunc(portals, func(p Portal) bool { return slices.Contains(p.Tunnelled, name) })
+}
+
+// publicButTunnelled refuses a record that is not private while a portal
+// reaches the installation through its tunnel: rendered as public, the hub
+// would drop the tunnel the portal runs on.
+func publicButTunnelled(portals []Portal, rec *Record) error {
+	if rec.Private || !tunnelled(portals, rec.Name) {
+		return nil
+	}
+	return fmt.Errorf("a portal on record reaches %s through its Teleport tunnel, but %s does not set managementCluster.private: true", rec.Name, ConfigPatchPath(rec.Name))
 }
 
 // Portals reads every portal that may list one of insts, in parallel. A host
@@ -451,12 +459,12 @@ func (r *Registry) Portals(ctx context.Context, c *gh.Client, insts []Installati
 }
 
 // derive fills the report's portal and federation facts from the portals on
-// record, and the record's private flag: whether a portal reaches the
-// installation through the tunnel. A target's private flag is the same fact,
-// its platformProxied flag whether a portal this installation brokers for
-// proxies the target's agent platform, its hubs the installations of this
-// organisation that broker into it; a target not among the reports has its
-// record read for its base domain. A hub's broker client id is read back from
+// record, and refuses a record whose private flag a portal's tunnel to the
+// installation contradicts (publicButTunnelled). A target's private flag is
+// its record's, refused alike, its platformProxied flag whether a portal this
+// installation brokers for proxies the target's agent platform, its hubs the
+// installations of this organisation that broker into it; a target not among
+// the reports has its record read for its base domain. A hub's broker client id is read back from
 // its patch. A rendered portal that lists the installation gets the
 // installations it shows that run the agent platform (portalInstallations),
 // from their markers. The installation's own hubs are derived alike, each
@@ -525,13 +533,15 @@ func (r *Registry) derive(ctx context.Context, c *gh.Client, reports []Report, p
 		}
 		targets := rep.derivePortals(portals)
 		rep.Federation.RegistryHub = r.Hub
-		rep.Record.Private = tunnelled(portals, rep.Name)
+		if err := publicButTunnelled(portals, rep.Record); err != nil {
+			rep.fail(err.Error())
+		}
 		res := &results[i]
 		res.targets, res.found, res.errs = targets, make([]FederatedTarget, len(targets)), make([]error, len(targets))
 		for j, name := range targets {
 			hubs := r.organisationHubs(hubsOf(portals, name), rep.Customer)
 			wg.Go(func() {
-				res.found[j], res.errs[j] = r.target(ctx, c, name, byName[name], tunnelled(portals, name), proxied(portals, rep.Name, name), hubs)
+				res.found[j], res.errs[j] = r.target(ctx, c, name, byName[name], portals, proxied(portals, rep.Name, name), hubs)
 			})
 		}
 		hubs := rep.Federation.Hubs
@@ -775,18 +785,21 @@ func (r *Report) fail(msg string) {
 }
 
 // target is a federated target's facts: the registry's base domain (the
-// record's, read where the target was not inspected), whether it is reached
-// through the tunnel, whether the hub's portal proxies its agent platform,
-// the hubs of the hub's organisation that broker into it (organisationHubs),
+// record's, read where the target was not inspected), its record's private
+// flag (refused by publicButTunnelled), whether the hub's portal proxies its
+// agent platform, the hubs of the hub's organisation that broker into it (organisationHubs),
 // the MCP servers it runs and whether it runs the agent platform (its
 // marker).
-func (r *Registry) target(ctx context.Context, c *gh.Client, name string, inspected *Report, private, proxied bool, hubs []string) (FederatedTarget, error) {
+func (r *Registry) target(ctx context.Context, c *gh.Client, name string, inspected *Report, portals []Portal, proxied bool, hubs []string) (FederatedTarget, error) {
 	inst, ok := r.Find(name)
 	if !ok {
 		return FederatedTarget{}, errors.New("not in the registry")
 	}
 	rec, err := r.recordOf(ctx, c, inst, inspected)
 	if err != nil {
+		return FederatedTarget{}, err
+	}
+	if err := publicButTunnelled(portals, rec); err != nil {
 		return FederatedTarget{}, err
 	}
 	servers, err := targetServers(ctx, c, inst)
@@ -798,7 +811,7 @@ func (r *Registry) target(ctx context.Context, c *gh.Client, name string, inspec
 	if marker.err != nil {
 		return FederatedTarget{}, fmt.Errorf("%s: %w", platform.EnabledMarker(name), marker.err)
 	}
-	return FederatedTarget{Installation: name, BaseDomain: rec.BaseDomain, Private: private, PlatformProxied: proxied, Hubs: hubs, Servers: servers,
+	return FederatedTarget{Installation: name, BaseDomain: rec.BaseDomain, Private: rec.Private, PlatformProxied: proxied, Hubs: hubs, Servers: servers,
 		AgentPlatform: marker.enabled, ClusterMCPServers: !marker.enabled && runsClusterMCPServers(servers)}, nil
 }
 

@@ -27,8 +27,7 @@ var fixtureRepos = Repositories{Configs: fixtureConfigs, ManagementClusters: "fl
 
 // The portals on record derive an installation's portals, hubs and targets:
 // a portal lists the installations it signs into; its cluster-token broker
-// is the hub of every other listed installation and brokers for them all. An
-// installation a portal reaches through the tunnel on its host is private.
+// is the hub of every other listed installation and brokers for them all.
 func TestDeriveFromPortals(t *testing.T) {
 	reg := &Registry{Installations: []Installation{
 		{Name: fixtureHub, Customer: fixtureFleet, BaseDomain: aspenDomain, Hub: true},
