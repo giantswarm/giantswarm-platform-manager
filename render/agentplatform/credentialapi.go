@@ -78,6 +78,13 @@ func (in *Input) credentialAPIRedirectURI() string {
 	return "https://" + in.host("credentials") + "/credentials/callback"
 }
 
+// credentialAPIGrants are the grants of credential-api's Dex client: the
+// person's sign-in alone. credential-api asks for no offline_access, so Dex
+// issues it no refresh token, and nothing an installation-wide grant adds.
+func credentialAPIGrants() []string {
+	return []string{a2aAuthorizationCodeGrant}
+}
+
 // credentialAPIValkeyPassword is credential-api's Valkey password.
 func (in *Input) credentialAPIValkeyPassword() render.SecretKey {
 	return in.generated("password", "credential-api-valkey-password", render.Alphanumeric, 32)

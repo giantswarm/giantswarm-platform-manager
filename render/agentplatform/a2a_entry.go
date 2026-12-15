@@ -190,7 +190,11 @@ func (in *Input) a2aDexPatch(patch *render.Map) {
 	}
 	for index := range extra {
 		values := extra[index].Value.(render.Map)
-		values = withA2AEntry(values, "grantTypes", a2aStaffGrants())
+		// A client without grants of its own would take the installation's,
+		// client_credentials included; a client's own grants stand.
+		if mapValue(values, "grantTypes") == nil {
+			values = withA2AEntry(values, "grantTypes", a2aStaffGrants())
+		}
 		connectors := in.A2AEntry.StaffConnectors
 		if hub, ok := hubByClient[extra[index].Key]; ok {
 			connectors = []string{in.HubExchangeConnectors[hub]}
