@@ -74,6 +74,11 @@ postgres:
     podAntiAffinityType: preferred
     nodeSelector:
       karpenter.sh/capacity-type: on-demand
+agentgateway:
+  topologySpreadConstraints:
+    - maxSkew: 1
+      topologyKey: kubernetes.io/hostname
+      whenUnsatisfiable: ScheduleAnyway
 muster:
   resources:
     limits:
@@ -120,6 +125,7 @@ func TestKeepAudiencesCarriesTheKeptKeysFromTheRecord(t *testing.T) {
 		"kagent.harnesses",
 		"postgres.affinity.nodeSelector",
 		"postgres.databases.kagent-v3.name",
+		"agentgateway.topologySpreadConstraints",
 	} {
 		if at(ren, strings.Split(path, ".")...) == nil {
 			t.Errorf("%s: not carried into the render:\n%s", path, out)
@@ -157,6 +163,7 @@ func TestKeepAudiencesCarriesTheKeptKeysFromTheRecord(t *testing.T) {
 		{List: "postgres", Entry: "databases"},
 		{List: controllerPath, Entry: "volumes"},
 		{List: kagentKey, Entry: "harnesses"},
+		{List: "agentgateway", Entry: "topologySpreadConstraints"},
 	}
 	for _, w := range want {
 		if !slices.Contains(kept, w) {
@@ -253,7 +260,7 @@ func TestKeepSubtreesLeavesTheRendersOwnKeyAndAPathThroughAScalar(t *testing.T) 
 }
 
 func TestKeptPlatformKeysReadTheDefinition(t *testing.T) {
-	for _, want := range []string{"muster.muster.oauth.server.trustedIssuers", "muster.muster.oauth.server.dex.connectorId", "muster.muster.oauth.server.providerTokenRefreshThreshold", "kagent.controller.nodeSelector", "postgres.affinity", "postgres.databases", "kagent.controller.volumes", "kagent.harnesses", "components.toolchain-manager", "toolchain-manager", "kagent.controller.sessionToolImageEgressOrigins", "agent-manager.agentChart", "components.default-agent.versionRange", "agentManager.migration"} {
+	for _, want := range []string{"muster.muster.oauth.server.trustedIssuers", "muster.muster.oauth.server.dex.connectorId", "muster.muster.oauth.server.providerTokenRefreshThreshold", "kagent.controller.nodeSelector", "postgres.affinity", "postgres.databases", "kagent.controller.volumes", "kagent.harnesses", "components.toolchain-manager", "toolchain-manager", "kagent.controller.sessionToolImageEgressOrigins", "agent-manager.agentChart", "components.default-agent.versionRange", "agentManager.migration", "agentgateway.topologySpreadConstraints"} {
 		if !slices.Contains(keptPlatformKeys, want) {
 			t.Errorf("the agent-platform definition keeps %s; kept keys: %v", want, keptPlatformKeys)
 		}
@@ -423,4 +430,51 @@ func TestMusterObservabilitySurvivesReconciliation(t *testing.T) {
 			require.ElementsMatch(t, tc.wantKept, kept)
 		})
 	}
+}
+
+// The agentgateway controller's spread set by hand, the chart's node spread
+// restated with a zone constraint beside it, on a render without agentgateway:
+// a reconcile carries the list from the record under an agentgateway mapping
+// created on the way, its comments included, so the render is the record byte
+// for byte and the plan reads it unchanged.
+func TestAgentgatewaySpreadSurvivesReconciliation(t *testing.T) {
+	const rendered = `kagent:
+  providers:
+    anthropic:
+      apiKeySecretRef: kagent-anthropic-key
+muster:
+  muster:
+    oauth:
+      server:
+        existingSecret: muster-oauth
+`
+	record := strings.Replace(rendered, "muster:\n", `# Zone spread; every node here carries topology.kubernetes.io/zone.
+agentgateway:
+  topologySpreadConstraints:
+    # the chart's default node spread
+    - maxSkew: 1
+      topologyKey: kubernetes.io/hostname
+      whenUnsatisfiable: ScheduleAnyway
+      labelSelector:
+        matchLabels:
+          app.kubernetes.io/name: agentgateway
+    - maxSkew: 1
+      topologyKey: topology.kubernetes.io/zone
+      whenUnsatisfiable: ScheduleAnyway
+      labelSelector:
+        matchLabels:
+          app.kubernetes.io/name: agentgateway
+muster:
+`, 1)
+	require.NotEqual(t, rendered, record)
+	out, kept, err := keepAudiences([]byte(rendered), []byte(record))
+	require.NoError(t, err)
+	require.Equal(t, record, string(out))
+	require.Equal(t, []Kept{{List: "agentgateway", Entry: "topologySpreadConstraints"}}, kept)
+	c, _, _ := change(record, nil, string(out))
+	require.Equal(t, ChangeUnchanged, c)
+
+	repeated, _, err := keepAudiences([]byte(rendered), out)
+	require.NoError(t, err)
+	require.Equal(t, string(out), string(repeated))
 }
