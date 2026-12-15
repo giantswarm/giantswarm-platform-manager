@@ -167,6 +167,11 @@ removals:
     reason: >-
       Kept: the shared Substrate worker budget is sized for this installation's actor limits and runtime overhead; it stays until the definition
       renders worker resources from an input or the shared defaults derive that budget
+  - key: configmap:kagent.substrateWorkerPool.template.tolerations
+    kind: kept
+    reason: >-
+      Kept: the Substrate workers tolerate the taint of a NodePool of the installation's own here; they stay until the definition renders the
+      workers' placement from an input
   - key: configmap:muster.muster.oauth.server.dex.connectorId
     kind: kept
     reason: "Kept: muster's Dex login connector is pinned here; the shared defaults pick one connector for every Giant Swarm installation, which this installation's Dex may lack, so the pin stays until they choose per installation · M27"

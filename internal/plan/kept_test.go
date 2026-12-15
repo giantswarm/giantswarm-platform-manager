@@ -260,7 +260,7 @@ func TestKeepSubtreesLeavesTheRendersOwnKeyAndAPathThroughAScalar(t *testing.T) 
 }
 
 func TestKeptPlatformKeysReadTheDefinition(t *testing.T) {
-	for _, want := range []string{"muster.muster.oauth.server.trustedIssuers", "muster.muster.oauth.server.dex.connectorId", "muster.muster.oauth.server.providerTokenRefreshThreshold", "kagent.controller.nodeSelector", "postgres.affinity", "postgres.databases", "kagent.controller.volumes", "kagent.harnesses", "components.toolchain-manager", "toolchain-manager", "kagent.controller.sessionToolImageEgressOrigins", "agent-manager.agentChart", "components.default-agent.versionRange", "agentManager.migration", "agentgateway.topologySpreadConstraints"} {
+	for _, want := range []string{"muster.muster.oauth.server.trustedIssuers", "muster.muster.oauth.server.dex.connectorId", "muster.muster.oauth.server.providerTokenRefreshThreshold", "kagent.controller.nodeSelector", "postgres.affinity", "postgres.databases", "kagent.controller.volumes", "kagent.harnesses", "components.toolchain-manager", "toolchain-manager", "kagent.controller.sessionToolImageEgressOrigins", "agent-manager.agentChart", "components.default-agent.versionRange", "agentManager.migration", "agentgateway.topologySpreadConstraints", "kagent.substrateWorkerPool.template.tolerations"} {
 		if !slices.Contains(keptPlatformKeys, want) {
 			t.Errorf("the agent-platform definition keeps %s; kept keys: %v", want, keptPlatformKeys)
 		}
@@ -314,6 +314,33 @@ func TestWorkerResourceBudgetSurvivesReconciliation(t *testing.T) {
 	require.Contains(t, kept, Kept{List: "kagent.substrateWorkerPool.template", Entry: ListResources})
 	require.Nil(t, at(rendered, kagentKey, workerPoolKey, "image"))
 	require.Nil(t, at(rendered, kagentKey, workerPoolKey, "template", "nodeSelector"))
+
+	repeated, _, err := keepAudiences([]byte(renderedPlatformPatchLean), output)
+	require.NoError(t, err)
+	require.Equal(t, output, repeated)
+}
+
+// The Substrate workers' tolerations are the installation's (the taint of a
+// NodePool of its own): a reconcile carries them from the record, and a
+// second reconcile over its own output changes nothing.
+func TestWorkerTolerationsSurviveReconciliation(t *testing.T) {
+	current := []byte(`kagent:
+  substrateWorkerPool:
+    template:
+      tolerations:
+        - key: giantswarm.io/on-demand
+          operator: Exists
+`)
+	output, kept, err := keepAudiences([]byte(renderedPlatformPatchLean), current)
+	require.NoError(t, err)
+	_, rendered, err := mapping(output)
+	require.NoError(t, err)
+	tolerations := at(rendered, kagentKey, "substrateWorkerPool", "template", "tolerations")
+	require.NotNil(t, tolerations)
+	var got []map[string]string
+	require.NoError(t, tolerations.Decode(&got))
+	require.Equal(t, []map[string]string{{"key": "giantswarm.io/on-demand", "operator": "Exists"}}, got)
+	require.Contains(t, kept, Kept{List: "kagent.substrateWorkerPool.template", Entry: "tolerations"})
 
 	repeated, _, err := keepAudiences([]byte(renderedPlatformPatchLean), output)
 	require.NoError(t, err)
