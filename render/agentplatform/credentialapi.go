@@ -33,10 +33,11 @@ const componentCredentialAPI = "credential-api" // #nosec G101 -- a component's 
 // and where it reads its Secret.
 const credentialAPINamespace = "agent-platform-credential-api"
 
-// credentialAPIChart is the first meta chart that installs credential-api
-// 0.2, whose chart takes podAnnotations; 0.1's closed schema refuses the
-// credentials revision's annotation.
-const credentialAPIChart = "4.188.0-rc.7" // #nosec G101 -- a chart version, not a value
+// credentialAPIChart is the first stable meta chart that installs
+// credential-api 0.2, whose chart takes podAnnotations; 0.1's closed schema
+// refuses the credentials revision's annotation. Stable, so that an
+// installation following stable releases only resolves it.
+const credentialAPIChart = "4.188.0" // #nosec G101 -- a chart version, not a value
 
 // credentialAPIRevisionSecret carries credential-api's credentials revision
 // in the Flux namespace for the credential-api HelmRelease (valuesFrom),
