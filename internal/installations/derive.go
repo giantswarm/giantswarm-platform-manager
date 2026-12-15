@@ -542,7 +542,7 @@ func (r *Registry) derive(ctx context.Context, c *gh.Client, reports []Report, p
 			} else if inst.Repositories.Known() {
 				*m = readMarker(ctx, c, inst, platform)
 			}
-			if private != nil && m.enabled && m.err == nil {
+			if private != nil && m.err == nil && (m.enabled || (inspected != nil && inspected.Record != nil)) {
 				record, err := r.recordOf(ctx, c, inst, inspected)
 				private.err = err
 				private.private = err == nil && record.Private
@@ -618,7 +618,7 @@ func (r *Registry) derive(ctx context.Context, c *gh.Client, reports []Report, p
 				endpoints := make(map[string]agentplatform.PortalInstallationRouting, len(p.Installations))
 				for _, name := range p.Installations {
 					marker := markers[name]
-					if marker.err != nil {
+					if marker == nil || marker.err != nil {
 						continue
 					}
 					endpoint := agentplatform.PortalInstallationRouting{}
@@ -636,7 +636,7 @@ func (r *Registry) derive(ctx context.Context, c *gh.Client, reports []Report, p
 							rep.fail(fmt.Sprintf("the portal on %s: read private flag for %s: %v", p.Host, name, target.err))
 							continue
 						}
-						endpoint.UseAgentgatewayTunnel = endpoint.MusterEnabled && target.private
+						endpoint.UseAgentgatewayTunnel = target.private
 					}
 					endpoints[name] = endpoint
 				}

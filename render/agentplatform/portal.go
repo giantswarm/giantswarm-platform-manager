@@ -332,6 +332,14 @@ func (in *Input) portalAppConfig() render.Map {
 	var routing map[string]PortalInstallationRouting
 	if portal := in.hostedPortal(); portal != nil {
 		routing = portal.AgentPlatform
+		name := in.Installation.Name
+		if own, listed := routing[name]; listed && !in.Installation.AgentPlatform &&
+			(name == portal.Installation || !BrowseOnly(name)) {
+			routing = maps.Clone(routing)
+			own.MusterEnabled = true
+			own.KagentEnabled = in.kagent()
+			routing[name] = own
+		}
 	}
 	platform := render.Map{}
 	if in.kagent() {
@@ -378,7 +386,7 @@ func (in *Input) portalAppConfig() render.Map {
 		for _, name := range slices.Sorted(maps.Keys(routing)) {
 			endpoint := routing[name]
 			config := render.Map{e("musterEnabled", endpoint.MusterEnabled), e("kagentEnabled", endpoint.KagentEnabled)}
-			if endpoint.UseAgentgatewayTunnel {
+			if endpoint.UseAgentgatewayTunnel && (endpoint.MusterEnabled || endpoint.KagentEnabled) {
 				config = append(config, e("agentgatewayOrigin", agentgatewayOrigin(name)))
 			}
 			entries = append(entries, e(name, render.Map{e("agentPlatform", config)}))

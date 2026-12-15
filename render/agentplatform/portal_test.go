@@ -176,6 +176,13 @@ func TestPortalFragmentListsThePortalsInstallations(t *testing.T) {
 		{"the host's plan, every installation on record", input(host, listed(third, host, sibling), false)},
 		{"the sibling's plan, itself not on record yet", input(sibling, listed(host, third), false)},
 	} {
+		siblingOnRecord := tc.in.Installation.Name == host
+		tc.in.Installation.AgentPlatform = siblingOnRecord
+		tc.in.Installation.Portals[0].AgentPlatform = map[string]PortalInstallationRouting{
+			host:    {MusterEnabled: true, KagentEnabled: true},
+			third:   {MusterEnabled: true, KagentEnabled: true},
+			sibling: {MusterEnabled: siblingOnRecord, KagentEnabled: siblingOnRecord},
+		}
 		m := tc.in.portalAppConfig()
 		platform, _ := fragmentValue(m, "agentPlatform").(render.Map)
 		kagent, _ := fragmentValue(platform, "kagent").(render.Map)
