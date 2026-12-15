@@ -71,17 +71,32 @@ func (t *Tools) rolloutWaits(ctx context.Context, def installations.Capability, 
 	if err != nil {
 		return nil, err
 	}
+	checks := liveChecks(res)
+	sources := map[int][]rolloutWait{}
+	followed := false
+	for i, ch := range checks {
+		if ch.Kind != string(render.SourceFollowed) {
+			continue
+		}
+		w, err := sourceWaits(ctx, c, status.PullRequests, merged, ch)
+		if err != nil {
+			return nil, err
+		}
+		sources[i], followed = w, true
+	}
+	applied := followed
+	for _, w := range sources {
+		if len(w) > 0 {
+			applied = false
+		}
+	}
 	var waits []rolloutWait
-	for _, ch := range liveChecks(res) {
+	for i, ch := range checks {
 		switch {
 		case ch.Kind == string(render.SourceFollowed):
-			w, err := sourceWaits(ctx, c, status.PullRequests, merged, ch)
-			if err != nil {
-				return nil, err
-			}
-			waits = append(waits, w...)
+			waits = append(waits, sources[i]...)
 		case ch.Releases != nil:
-			w, err := releaseWaits(ctx, c, def, status.PullRequests, merged, ch, plannedOf(res, ch), st)
+			w, err := releaseWaits(ctx, c, def, status.PullRequests, merged, ch, plannedOf(res, ch), st, applied)
 			if err != nil {
 				return nil, err
 			}
@@ -188,9 +203,15 @@ func sourceWaits(ctx context.Context, c *gh.Client, prs []actions.PullRequest, m
 // HelmRelease through a ConfigMap of its valuesFrom: its generation stays as
 // it was and Flux upgrades it on its interval, so the digest of the newest
 // release is what tells the new values from the old. A pull request that
-// changed no values file asks nothing of the release. planned are ch's
+// changed no values file asks nothing of the release, and neither does one
+// whose values the running release already carries: a merge that changes the
+// file but not the values the HelmRelease composes from it (an override the
+// configs' defaults now set the same way) runs no Helm release. That holds
+// once the Konfiguration applied every merge (applied), the values the
+// HelmRelease reads are the merged ones (readsMerged) and the newest release
+// was deployed with them (verify.Check.CarriesValues). planned are ch's
 // planned differences (plannedOf).
-func releaseWaits(ctx context.Context, c *gh.Client, def installations.Capability, prs []actions.PullRequest, merged []int, ch verify.Check, planned []verify.Difference, st *actions.InstallationRollout) ([]rolloutWait, error) {
+func releaseWaits(ctx context.Context, c *gh.Client, def installations.Capability, prs []actions.PullRequest, merged []int, ch verify.Check, planned []verify.Difference, st *actions.InstallationRollout, applied bool) ([]rolloutWait, error) {
 	object := objectLine(ch)
 	var waits []rolloutWait
 	for _, k := range merged {
@@ -219,7 +240,11 @@ func releaseWaits(ctx context.Context, c *gh.Client, def installations.Capabilit
 			waits = append(waits, rolloutWait{what: fmt.Sprintf("the values %s reads not read: %s", object, orNotRead(ch.Message)), unread: true})
 			continue
 		}
-		if w := releaseWait(object, pr, ch, base, readsMerged(def, ch, planned, after)); w.what != "" {
+		reads := readsMerged(def, ch, planned, after)
+		if applied && reads && ch.CarriesValues {
+			continue
+		}
+		if w := releaseWait(object, pr, ch, base, reads); w.what != "" {
 			waits = append(waits, w)
 		}
 	}
