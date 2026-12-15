@@ -97,7 +97,8 @@ func (t *Tools) rolloutWaits(ctx context.Context, def installations.Capability, 
 		case ch.Kind == string(render.SourceFollowed):
 			waits = append(waits, sources[i]...)
 		case ch.Releases != nil:
-			w, err := releaseWaits(ctx, c, def, status.PullRequests, merged, ch, plannedOf(res, ch), st, applied)
+			inSync := noteFluxCheck(st, objectName(ch.Namespace, ch.Name), ch.FluxCheck)
+			w, err := releaseWaits(ctx, c, def, status.PullRequests, merged, ch, plannedOf(res, ch), st, applied, inSync)
 			if err != nil {
 				return nil, err
 			}
@@ -210,9 +211,11 @@ func sourceWaits(ctx context.Context, c *gh.Client, prs []actions.PullRequest, m
 // configs' defaults now set the same way) runs no Helm release. That holds
 // once the Konfiguration applied every merge (applied), the values the
 // HelmRelease reads are the merged ones (readsMerged) and the newest release
-// was deployed with them (verify.Check.CarriesValues). planned are ch's
-// planned differences (plannedOf).
-func releaseWaits(ctx context.Context, c *gh.Client, def installations.Capability, prs []actions.PullRequest, merged []int, ch verify.Check, planned []verify.Difference, st *actions.InstallationRollout, applied bool) ([]rolloutWait, error) {
+// was deployed with them: by their digest where the values can be composed
+// (verify.Check.CarriesValues), or by helm-controller's own check of them
+// (fluxInSync, noteFluxCheck). planned are ch's planned differences
+// (plannedOf).
+func releaseWaits(ctx context.Context, c *gh.Client, def installations.Capability, prs []actions.PullRequest, merged []int, ch verify.Check, planned []verify.Difference, st *actions.InstallationRollout, applied, fluxInSync bool) ([]rolloutWait, error) {
 	object := objectLine(ch)
 	var waits []rolloutWait
 	for _, k := range merged {
@@ -242,7 +245,7 @@ func releaseWaits(ctx context.Context, c *gh.Client, def installations.Capabilit
 			continue
 		}
 		merged := readsMerged(def, ch, planned, after)
-		if applied && merged && ch.CarriesValues {
+		if applied && merged && (ch.CarriesValues || fluxInSync) {
 			continue
 		}
 		var seen *time.Time
@@ -254,6 +257,37 @@ func releaseWaits(ctx context.Context, c *gh.Client, def installations.Capabilit
 		}
 	}
 	return waits, nil
+}
+
+// noteFluxCheck holds helm-controller's last check of HelmRelease release
+// as this read saw it (fc) against the one stage st holds, and answers
+// whether it proves that the newest release runs the values the HelmRelease
+// reads now: a finished check, not the one on record, with the same
+// generation and source versions, whose composed values have the newest
+// release's digest. helm-controller checks one HelmRelease at a time and
+// marks a check under way (Reconciling) from before it composes the values
+// to after it records them; the check on record was finished and none was
+// under way when it was read, so a later finished check started after that
+// read, from the sources at the versions found then and found again now.
+// The status but the composed digest is as it was on record: a status write
+// of anything but a check that composed the values and found the release in
+// sync (lastHandledReconcileAt after a failed HelmChart step, a condition
+// moving) changes it. No time is compared: only the end of a check changing,
+// and versions and status staying.
+// A finished check, read whole, becomes the one on record.
+func noteFluxCheck(st *actions.InstallationRollout, release string, fc *verify.FluxCheck) bool {
+	if fc == nil || fc.Written == "" || fc.Status == "" || fc.Checking || !fc.Settled {
+		return false
+	}
+	at := slices.IndexFunc(st.FluxChecks, func(s actions.FluxCheckSeen) bool { return s.Release == release })
+	seen := actions.FluxCheckSeen{Release: release, Sources: fc.Sources, Generation: fc.Generation, Status: fc.Status, Written: fc.Written}
+	if at < 0 {
+		st.FluxChecks = append(st.FluxChecks, seen)
+		return false
+	}
+	prev := st.FluxChecks[at]
+	st.FluxChecks[at] = seen
+	return fc.InSync && prev.Sources == fc.Sources && prev.Generation == fc.Generation && prev.Status == fc.Status && prev.Written != fc.Written
 }
 
 // valuesSeenMargin is how long after a watch first read the merged values a
