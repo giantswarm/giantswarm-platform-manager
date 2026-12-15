@@ -376,18 +376,26 @@ type Repositories struct {
 // shows that run the platform on record, which the platform's portal
 // section lists with this installation (portalInstallations).
 type PortalRef struct {
-	Installation  string               `json:"installation"`
-	Customer      string               `json:"customer"`
-	Domain        string               `json:"domain"`
-	ClientID      string               `json:"clientId,omitempty"`
-	ChartLine     string               `json:"chartLine,omitempty"`
-	HandKept      bool                 `json:"handKept,omitempty"`
-	GrafanaWired  bool                 `json:"grafanaWired,omitempty"`
-	HandKeptChat  bool                 `json:"handKeptChat,omitempty"`
-	Installations []PortalInstallation `json:"installations,omitempty"`
+	Installation  string                               `json:"installation"`
+	Customer      string                               `json:"customer"`
+	Domain        string                               `json:"domain"`
+	ClientID      string                               `json:"clientId,omitempty"`
+	ChartLine     string                               `json:"chartLine,omitempty"`
+	HandKept      bool                                 `json:"handKept,omitempty"`
+	GrafanaWired  bool                                 `json:"grafanaWired,omitempty"`
+	HandKeptChat  bool                                 `json:"handKeptChat,omitempty"`
+	Installations []PortalInstallation                 `json:"installations,omitempty"`
+	AgentPlatform map[string]PortalInstallationRouting `json:"agentPlatform,omitempty"`
 	// ServiceAccount is the ServiceAccount the portal's pods run as, where
 	// its values on record name the chart other than its default.
 	ServiceAccount string `json:"serviceAccount,omitempty"`
+}
+
+// PortalInstallationRouting describes the platform routes a portal can derive for an installation.
+type PortalInstallationRouting struct {
+	MusterEnabled         bool `json:"musterEnabled"`
+	KagentEnabled         bool `json:"kagentEnabled"`
+	UseAgentgatewayTunnel bool `json:"useAgentgatewayTunnel,omitempty"`
 }
 
 // PortalInstallation is an installation a portal shows that runs the agent
@@ -1270,6 +1278,16 @@ func (in *Input) exchangeConnector(t Target) string {
 // hasPrivateTarget says whether any federated target is reached through the tunnel.
 func (in *Input) hasPrivateTarget() bool {
 	return slices.ContainsFunc(in.Installation.Federation.Targets, func(t Target) bool { return t.Private })
+}
+
+// KagentEnabled reports whether the component policy deploys kagent for a customer.
+func KagentEnabled(customer string) (bool, error) {
+	policy, err := loadPolicy()
+	if err != nil {
+		return false, err
+	}
+	components, err := policy.components(Installation{Customer: customer})
+	return components[componentKagent], err
 }
 
 func (in *Input) kagent() bool         { return in.Components[componentKagent] }
