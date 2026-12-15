@@ -20,7 +20,10 @@ import (
 	"sync"
 	"time"
 
+	"github.com/fluxcd/pkg/chartutil"
+	"github.com/opencontainers/go-digest"
 	"gopkg.in/yaml.v3"
+	"helm.sh/helm/v4/pkg/chart/common"
 
 	"github.com/giantswarm/giantswarm-platform-manager/definitions"
 	"github.com/giantswarm/giantswarm-platform-manager/internal/installations"
@@ -329,6 +332,13 @@ type Check struct {
 	// (metadata.creationTimestamp), kept for the rollout watch with them: a
 	// HelmRelease created after a merge ran no release at it.
 	Created *time.Time `json:"created,omitempty"`
+	// CarriesValues says the newest release of Releases was deployed with the
+	// values the HelmRelease reads now: helm-controller's own test of a
+	// release in sync with its values (VerifyRelease, fluxcd/pkg/chartutil
+	// VerifyValues against the release's configDigest), so Flux owes it no
+	// upgrade for them. False where the values are composed from what this
+	// read does not hold as helm-controller does: a Secret, a targetPath.
+	CarriesValues bool `json:"carriesValues,omitempty"`
 }
 
 // Release is one entry of a HelmRelease's release history as Flux keeps it
@@ -1542,9 +1552,12 @@ func (x *executor) drift(ctx context.Context, c *Check, p render.Probe) ([]Diffe
 		if x.opts.Rollout {
 			c.Releases, c.Created = releasesOf(obj), createdOf(obj)
 		}
-		live, err := x.helmReleaseValues(ctx, p.Namespace, obj)
+		live, composed, err := x.helmReleaseValues(ctx, p.Namespace, obj)
 		if err != nil {
 			return nil, err
+		}
+		if x.opts.Rollout {
+			c.CarriesValues = carriesValues(c.Releases, composed)
 		}
 		diffs = x.differences(object, "", x.lv.values, live)
 		diffs = append(diffs, x.unrendered(object, "", live, diffs)...)
@@ -1710,13 +1723,19 @@ func WrittenAs(capability string, written map[string]string, d Difference) bool 
 }
 
 // helmReleaseValues are the user values a HelmRelease reads: its valuesFrom
-// ConfigMaps in order, then spec.values on top, flattened.
-func (x *executor) helmReleaseValues(ctx context.Context, namespace string, hr map[string]any) (map[string]string, error) {
+// ConfigMaps in order, then spec.values on top, flattened; and those values
+// composed as helm-controller composes them for its release
+// (fluxcd/pkg/chartutil ChartValuesFromReferences), nil where a source is one
+// this read does not compose: a Secret, a targetPath, a missing key that is
+// not optional.
+func (x *executor) helmReleaseValues(ctx context.Context, namespace string, hr map[string]any) (map[string]string, common.Values, error) {
 	merged := map[string]any{}
+	composed := common.Values{}
 	sources, _ := dig(hr, "spec", "valuesFrom").([]any)
 	for _, s := range sources {
 		src, _ := s.(map[string]any)
 		if kind, _ := src["kind"].(string); kind != "ConfigMap" {
+			composed = nil
 			continue
 		}
 		name, _ := src["name"].(string)
@@ -1726,17 +1745,22 @@ func (x *executor) helmReleaseValues(ctx context.Context, namespace string, hr m
 		}
 		cm, err := x.cluster().Get(ctx, namespace, "ConfigMap", name, Configuration)
 		if err != nil {
-			return nil, fmt.Errorf("valuesFrom ConfigMap %s: %w", name, err)
+			return nil, nil, fmt.Errorf("valuesFrom ConfigMap %s: %w", name, err)
 		}
-		raw, _ := dig(cm, "data", key).(string)
+		raw, present := dig(cm, "data", key).(string)
 		var doc map[string]any
 		if err := yaml.Unmarshal([]byte(raw), &doc); err != nil {
-			return nil, fmt.Errorf("valuesFrom ConfigMap %s key %s: %w", name, key, err)
+			return nil, nil, fmt.Errorf("valuesFrom ConfigMap %s key %s: %w", name, key, err)
 		}
 		deepMerge(merged, doc)
+		composed = composeValues(composed, src, raw, present)
 	}
-	if inline, ok := dig(hr, "spec", "values").(map[string]any); ok {
+	inline, _ := dig(hr, "spec", "values").(map[string]any)
+	if inline != nil {
 		deepMerge(merged, inline)
+	}
+	if composed != nil {
+		composed = chartutil.MergeMaps(composed, inline)
 	}
 	out := map[string]string{}
 	flatten(merged, "", out)
@@ -1751,11 +1775,55 @@ func (x *executor) helmReleaseValues(ctx context.Context, namespace string, hr m
 		}
 		digest, err := plan.ConfigurationDigest(value)
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		out[kept.List] = digest
 	}
-	return out, nil
+	return out, composed, nil
+}
+
+// composeValues lays one valuesFrom ConfigMap source (src, its data raw,
+// present when the key is there) over composed as helm-controller does: read
+// with Helm's ReadValues and merged with chartutil.MergeMaps; an optional
+// source without the key is skipped. Nil once a source is one this read does
+// not compose the same way: a targetPath, a missing key that is not optional,
+// data Helm does not read.
+func composeValues(composed common.Values, src map[string]any, raw string, present bool) common.Values {
+	if composed == nil {
+		return nil
+	}
+	if path, _ := src["targetPath"].(string); path != "" {
+		return nil
+	}
+	if !present {
+		if optional, _ := src["optional"].(bool); optional {
+			return composed
+		}
+		return nil
+	}
+	values, err := common.ReadValues([]byte(raw))
+	if err != nil {
+		return nil
+	}
+	return chartutil.MergeMaps(composed, values)
+}
+
+// releaseDeployed is the status of the Helm release that runs.
+const releaseDeployed = "deployed"
+
+// carriesValues says the newest release of releases was deployed with
+// composed, the values the HelmRelease reads now: helm-controller's
+// VerifyRelease test against the release's configDigest. False without the
+// composed values or a deployed newest release.
+func carriesValues(releases []Release, composed common.Values) bool {
+	if composed == nil || len(releases) == 0 {
+		return false
+	}
+	newest := releases[0]
+	if newest.Status != releaseDeployed || newest.ConfigDigest == "" {
+		return false
+	}
+	return chartutil.VerifyValues(digest.Digest(newest.ConfigDigest), composed)
 }
 
 // deepMerge puts over into base, maps merged key by key, everything else replaced.

@@ -21,9 +21,12 @@ import (
 	"testing"
 	"time"
 
+	"github.com/fluxcd/pkg/chartutil"
 	"github.com/giantswarm/gitops-commit/forge"
 	"github.com/mark3labs/mcp-go/client"
+	"github.com/opencontainers/go-digest"
 	"gopkg.in/yaml.v3"
+	"helm.sh/helm/v4/pkg/chart/common"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
 	"github.com/giantswarm/giantswarm-platform-manager/internal/actions"
@@ -1118,6 +1121,75 @@ func TestWatchActionAsksNoReleaseOfAMergeThatKeepsTheValues(t *testing.T) {
 	w, text, isErr := watchCall(t, admin, a.Name)
 	if isErr || w.State != actions.StateEnabled || w.Action.Status.State != actions.StateEnabled {
 		t.Fatalf("the values kept: %v %s", isErr, text)
+	}
+}
+
+// carryTheValuesRead has the newest release of the meta chart's HelmRelease
+// run with the values it reads now: its configDigest is the one
+// helm-controller records for them, composed and digested as Flux does.
+func carryTheValuesRead(t *testing.T, inst *fakeInstallation) {
+	t.Helper()
+	hr, ok := inst.get(helmReleaseKind, fluxNamespace, platformRelease)
+	if !ok {
+		t.Fatalf("no HelmRelease %s/%s", fluxNamespace, platformRelease)
+	}
+	cm, ok := inst.get("ConfigMap", fluxNamespace, "agent-platform-konfiguration")
+	if !ok {
+		t.Fatal("no values ConfigMap")
+	}
+	raw, _ := cm[dataKey].(map[string]any)[valuesFileKey].(string)
+	values, err := common.ReadValues([]byte(raw))
+	if err != nil {
+		t.Fatal(err)
+	}
+	inline, _ := hr[specKey].(map[string]any)["values"].(map[string]any)
+	// The fake holds Go values; Flux reads the object as JSON.
+	b, err := json.Marshal(inline)
+	if err != nil {
+		t.Fatal(err)
+	}
+	inline = nil
+	if err := json.Unmarshal(b, &inline); err != nil {
+		t.Fatal(err)
+	}
+	carried := chartutil.DigestValues(digest.Canonical, chartutil.MergeMaps(values, inline)).String()
+	inst.edit(helmReleaseKind, fluxNamespace, platformRelease, func(obj map[string]any) {
+		var newest map[string]any
+		for _, h := range obj[statusKey].(map[string]any)["history"].([]any) {
+			if entry := h.(map[string]any); newest == nil || entry["version"].(int) > newest["version"].(int) {
+				newest = entry
+			}
+		}
+		newest["configDigest"] = carried
+	})
+}
+
+// A merge that changes the values file but not the values the HelmRelease
+// composes from it — an override the configs' defaults now set the same way
+// — runs no Helm release either: helm-controller finds the release that ran
+// at the merge in sync with the values. The stage waits for the Konfiguration
+// to apply the merge, then is enabled on the release from before it.
+func TestWatchActionAsksNoReleaseOfAMergeTheRunningReleaseCarries(t *testing.T) {
+	st := newStack(t)
+	a, _ := mergedRowan(t, st)
+	admin := adminLive(t, st)
+	fluxBehind(t, st, st.inst, a, rowan)
+	pr, merge := configsMerge(t, &a, rowan)
+	carryTheValuesRead(t, st.inst)
+
+	w, text, isErr := watchCall(t, admin, a.Name)
+	if isErr || w.State != actions.StateRollingOut {
+		t.Fatalf("before Flux applied the merge: %v %s", isErr, text)
+	}
+	behind := st.ghs.parentOf(pr.Repository, merge)
+	if msg := stageOf(w.Action, rowan).Message; !strings.Contains(msg, fmt.Sprintf("Konfiguration %s/%s applied %s", fluxNamespace, konfiguration, behind[:12])) {
+		t.Fatalf("the stage's message: %q", msg)
+	}
+
+	st.inst.applyConfigs(fluxNamespace, konfiguration, merge)
+	w, text, isErr = watchCall(t, admin, a.Name)
+	if isErr || w.State != actions.StateEnabled || w.Action.Status.State != actions.StateEnabled {
+		t.Fatalf("the merge applied, the release in sync: %v %s", isErr, text)
 	}
 }
 
