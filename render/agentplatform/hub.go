@@ -62,14 +62,12 @@ type tunnelledApp struct {
 }
 
 // tunnelledApps are the target's Dex (the exchange endpoint), each federated
-// group's MCP server, on a target whose agent platform the hub's portal
-// proxies its agentgateway (the kagent API v2 controller's gRPC listener,
-// whose health route is /healthz: GET / gets no HTTP answer there), which the
-// portal reaches through the tunnel, and the API server the broker's tokens
-// are for. No app reaches the target's kagent UI or its oauth2-proxy: the
-// portal speaks to the controller through the agentgateway alone. A
-// browse-only target has no federated group and no proxied platform: its Dex
-// and its API server alone.
+// group's MCP server, its agentgateway where tunnelsAgentgateway says so (the
+// in-cluster listener, whose health route is /healthz: GET / gets no HTTP
+// answer there), and the API server the broker's tokens are for. No app
+// reaches the target's kagent UI or its oauth2-proxy: the portal speaks to
+// the controller through the agentgateway alone. A browse-only target has no
+// federated group and no agentgateway: its Dex and its API server alone.
 func (t Target) tunnelledApps() []tunnelledApp {
 	// Dex runs two proxy pods: every token refresh of a user of the target
 	// passes it, and tunnelport's disruption budget keeps one of them serving
@@ -78,10 +76,19 @@ func (t Target) tunnelledApps() []tunnelledApp {
 	for _, g := range t.groups() {
 		apps = append(apps, tunnelledApp{name: "mcp-" + g, port: 8080})
 	}
-	if t.PlatformProxied {
+	if t.tunnelsAgentgateway() {
 		apps = append(apps, tunnelledApp{name: "agentgateway", port: 8080, probe: "/healthz"})
 	}
 	return append(apps, tunnelledApp{name: "kubernetes", port: 6443})
+}
+
+// tunnelsAgentgateway says whether the hub tunnels to the target's
+// agentgateway: the portal proxies the target's agent platform (the kagent
+// controller's gRPC), or the target runs one, whose agentgateway's in-cluster
+// listener routes / to muster's /mcp, where the portal reaches the target's
+// muster. A browse-only target is reached for browsing alone.
+func (t Target) tunnelsAgentgateway() bool {
+	return t.PlatformProxied || (t.AgentPlatform && !t.BrowseOnly)
 }
 
 // appName is a tunnelled app's name on the hub and on Teleport: <app>-<target>.
@@ -359,7 +366,8 @@ func (in *Input) tunnelExtras(r *render.Result, repo render.Repository, dir stri
 	header := fileHeader + "# One RemoteApp per tunnelled app of every private target: a tbot + ghostunnel Deployment and a\n" +
 		"# Service named <app>-<target> on :" + tunnelPort + ", TLS terminated with the app's SVID. spec.port is the\n" +
 		"# tunnel's loopback port; the upstream port is the Teleport app's, advertised by the target. A target\n" +
-		"# whose agent platform the portal proxies is also tunnelled to its agentgateway.\n"
+		"# that runs the agent platform, or whose agent platform the portal proxies, is also tunnelled to its\n" +
+		"# agentgateway.\n"
 	for _, t := range in.Installation.Federation.Targets {
 		if t.BrowseOnly {
 			header += "# " + t.Installation + " is browse-only (policy federation.browseOnly): no MCP server or agentgateway tunnel.\n"
