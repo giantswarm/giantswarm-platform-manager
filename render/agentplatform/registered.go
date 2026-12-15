@@ -3,6 +3,9 @@ package agentplatform
 import (
 	"fmt"
 	"slices"
+	"strings"
+
+	semverlib "github.com/Masterminds/semver/v3"
 
 	"github.com/giantswarm/giantswarm-platform-manager/render"
 )
@@ -55,10 +58,83 @@ func (s RegisteredServer) namespace() string {
 }
 
 // outsideMuster says whether the server's object is outside muster's
-// namespace (public-agents, once its connectors move there): muster keys
-// such a server <namespace>/<name> and names its tools
-// x_<namespace>_<prefix>_<tool>.
+// namespace (public-agents, once its connectors move there, or an
+// organization's): muster keys such a server <namespace>/<name>, and names
+// its tools x_<namespace>_<prefix>_<tool>, or x_<prefix>_<tool> for a server
+// of public-agents where muster takes it as a platform namespace
+// (exposesPlainPublicAgents).
 func (s RegisteredServer) outsideMuster() bool { return s.namespace() != platformNamespace }
+
+// The releases from which muster exposes the servers of public-agents
+// without the namespace segment, as the meta chart derives it
+// (agent-platform.muster.organizations, giantswarm/agent-platform#1679):
+//   - platformNamespacesChart, the first meta chart that derives
+//     muster.platformNamespaces, its first release candidate with it; its
+//     release, 4.202.0, is also the first whose default muster range starts
+//     at 5.78.0 (">=5.78.0 <6.0.0");
+//   - platformNamespacesMuster, the first muster of the 5.x line that takes
+//     muster.platformNamespaces (giantswarm/muster#2143), read with its
+//     pre-release ignored, as the chart does;
+//   - platformNamespacesMuster6, the first of the 6.x line
+//     (giantswarm/muster#2142), read with its release candidate number: the
+//     6.0.0 release candidates before it refuse the key.
+const (
+	platformNamespacesChart   = "4.202.0-rc.3"
+	platformNamespacesMuster  = "5.78.0-rc.1"
+	platformNamespacesMuster6 = "6.0.0-rc.76"
+)
+
+// exposesPlainPublicAgents says whether this installation's muster exposes
+// the servers of public-agents without the namespace segment, x_<prefix>_<tool>
+// in place of x_public-agents_<prefix>_<tool>, as the meta chart decides it
+// (agent-platform.muster.organizations derives muster.platformNamespaces
+// [public-agents]): the organizations on, a meta chart at or above
+// platformNamespacesChart, and muster's range taking the key — the
+// versions.components.muster hold (musterTakesPlatformNamespaces), else the
+// meta chart's default, which starts at 5.78.0 from that chart on.
+func (in *Input) exposesPlainPublicAgents() bool {
+	if !in.Organizations.Enabled || !holdAdmits(in.Versions.Chart, platformNamespacesChart) {
+		return false
+	}
+	if hold := in.Versions.Components[componentMuster]; hold != "" {
+		return musterTakesPlatformNamespaces(hold, in.ReleaseCandidates)
+	}
+	return true
+}
+
+// musterTakesPlatformNamespaces says whether a muster hold takes
+// muster.platformNamespaces, as the meta chart reads it
+// (agent-platform.muster.takesPlatformNamespaces): the floor of each
+// alternative (split on "||") at or above the release of its line, an
+// alternative without a floor never holding. On the 5.x line the floor's
+// pre-release is ignored; on the 6.x line it counts, and with release
+// candidates (gitops.prereleases, widened) a floor without one is read as
+// its -0, below platformNamespacesMuster6.
+func musterTakesPlatformNamespaces(hold string, widened bool) bool {
+	floor5, _ := semverlib.MustParse(platformNamespacesMuster).SetPrerelease("")
+	floor6 := semverlib.MustParse(platformNamespacesMuster6)
+	for _, alt := range strings.Split(hold, "||") {
+		floor := alternativeFloor(alt)
+		if floor == nil {
+			return false
+		}
+		if floor.Major() < 6 {
+			release, _ := floor.SetPrerelease("")
+			if release.LessThan(&floor5) {
+				return false
+			}
+			continue
+		}
+		if widened && floor.Prerelease() == "" {
+			w, _ := floor.SetPrerelease("0")
+			floor = &w
+		}
+		if floor.LessThan(floor6) {
+			return false
+		}
+	}
+	return true
+}
 
 // RegisteredClient is an MCP client registered on the installation with a
 // stable HTTPS callback: a ConfigMap on record naming its redirect URIs. A
@@ -137,6 +213,27 @@ func (in *Input) checkConfidentialClients() error {
 	for _, c := range in.confidentialClients() {
 		if slices.Contains(platform, c.ClientID) {
 			return refuse(fmt.Sprintf("%s registers the confidential client %q under the id %s, a Dex client the platform renders itself; give the registration a data.clientId of its own", describe("installation.mcpClients"), c.Name, c.ClientID))
+		}
+	}
+	return nil
+}
+
+// alternativeFloor is the floor of one alternative of a version hold, as the
+// meta chart reads it (agent-platform.semverRangeFloor): the version of its
+// first term that is no upper bound and reads as a version, its >=, >, ^, ~
+// or = taken off, its pre-release kept; a version with build metadata does
+// not read as one there. nil without one.
+func alternativeFloor(alt string) *semverlib.Version {
+	for _, term := range strings.Fields(strings.ReplaceAll(alt, ",", " ")) {
+		if strings.HasPrefix(term, "<") {
+			continue
+		}
+		v := strings.TrimPrefix(term, ">=")
+		for _, p := range []string{">", "^", "~", "=", "v"} {
+			v = strings.TrimPrefix(v, p)
+		}
+		if floor, err := semverlib.StrictNewVersion(v); err == nil && floor.Metadata() == "" {
+			return floor
 		}
 	}
 	return nil
