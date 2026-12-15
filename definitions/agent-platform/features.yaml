@@ -26,7 +26,6 @@ features:
       - {id: muster-dex-connector-id, kind: configmap, key: muster.muster.oauth.server.dex.connectorId}
       - {id: muster-dex-identity-check-connectors, kind: configmap, key: muster.muster.oauth.server.dex.identityCheckConnectors}
       - {id: muster-dex-client-id, kind: configmap, key: muster.muster.oauth.server.dex.clientId}
-      - {id: muster-dex-allow-private-ip-oidc, kind: configmap, key: muster.muster.oauth.server.dex.allowPrivateIPOIDC}
       - {id: muster-trusted-audiences, kind: configmap, key: muster.muster.oauth.server.trustedAudiences}
       - {id: muster-trusted-issuers, kind: configmap, key: muster.muster.oauth.server.trustedIssuers}
       - {id: muster-public-registration-redirect-uris, kind: configmap, key: muster.muster.oauth.server.trustedPublicRegistrationRedirectURIs}

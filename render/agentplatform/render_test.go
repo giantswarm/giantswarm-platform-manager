@@ -1313,8 +1313,8 @@ func TestPrivateInstallationLiftsMusterGuards(t *testing.T) {
 			}
 			server := values["muster"].(map[string]any)["muster"].(map[string]any)["oauth"].(map[string]any)["server"].(map[string]any)
 			dex, _ := server["dex"].(map[string]any)
-			if allowed, _ := dex["allowPrivateIPOIDC"].(bool); allowed != private {
-				t.Errorf("dex.allowPrivateIPOIDC %v, want %v", allowed, private)
+			if _, ok := dex["allowPrivateIPOIDC"]; ok {
+				t.Errorf("dex.allowPrivateIPOIDC rendered; the shared default derives it from managementCluster.private")
 			}
 			for _, flag := range flags {
 				if strings.Contains(patch, flag) != private {

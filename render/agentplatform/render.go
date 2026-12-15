@@ -527,22 +527,18 @@ func (in *Input) musterValues() render.Map {
 	if in.IdentityCheckConnectors != nil {
 		dex = append(dex, e("identityCheckConnectors", in.IdentityCheckConnectors))
 	}
-	// Private ingress can coexist with a public management cluster, so the
-	// installation's private flag determines whether Dex is reachable privately.
+	if in.Installation.Private && in.klausGateway() {
+		base := "https://" + in.host("agentgateway")
+		client := render.ClientMetadata{ClientID: base + "/auth/slack/client.json", ClientName: "klaus-gateway", ClientURI: "https://github.com/giantswarm/klaus-gateway", RedirectURIs: []string{base + "/auth/slack/callback"}}
+		server = append(server, e("preRegisteredClientMetadata", []render.Map{client.Map()}))
+	}
+	if len(dex) > 0 {
+		server = append(server, e("dex", dex))
+	}
 	if in.Installation.Private {
-		if in.klausGateway() {
-			base := "https://" + in.host("agentgateway")
-			client := render.ClientMetadata{ClientID: base + "/auth/slack/client.json", ClientName: "klaus-gateway", ClientURI: "https://github.com/giantswarm/klaus-gateway", RedirectURIs: []string{base + "/auth/slack/callback"}}
-			server = append(server, e("preRegisteredClientMetadata", []render.Map{client.Map()}))
-		}
-		dex = append(dex, e("allowPrivateIPOIDC", true))
 		server = append(server,
-			e("dex", dex),
 			e("allowPrivateIPClientMetadataHosts", []string{in.host("agentgateway")}),
 			e("allowPrivateIPRedirectURIs", true))
-	}
-	if !in.Installation.Private && len(dex) > 0 {
-		server = append(server, e("dex", dex))
 	}
 	server = append(server, e("trustedAudiences", in.musterAudiences()))
 	if in.portalGitHub() || in.hasManagerGrantExchange() {
