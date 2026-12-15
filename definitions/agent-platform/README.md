@@ -14,7 +14,7 @@ policy decides once, and what the definition drops. The render library reads it.
 
 ## What the definition derives, from where
 
-The portal fragment sets `gs.installations.<name>.agentPlatform` for installations the portal lists. The platform marker supplies `musterEnabled`, and the component policy supplies `kagentEnabled`. The federation policy excludes browse-only targets from both routes. A private target brokered by the portal host uses its agentgateway tunnel as `agentgatewayOrigin`.
+The portal fragment sets `gs.installations.<name>.agentPlatform` for installations the portal lists. The platform marker supplies `muster.enabled`, and the component policy supplies `kagent.enabled`. These settings control route derivation in Backstage. The federation policy excludes browse-only targets from both routes. For a private target brokered by the portal host, `agentgateway.origin` sets the shared HTTPS origin of its tunnel.
 
 | Value | Source |
 |---|---|

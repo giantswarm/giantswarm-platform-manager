@@ -385,9 +385,12 @@ func (in *Input) portalAppConfig() render.Map {
 		entries := render.Map{}
 		for _, name := range slices.Sorted(maps.Keys(routing)) {
 			endpoint := routing[name]
-			config := render.Map{e("musterEnabled", endpoint.MusterEnabled), e("kagentEnabled", endpoint.KagentEnabled)}
+			config := render.Map{
+				e("muster", render.Map{e("enabled", endpoint.MusterEnabled)}),
+				e("kagent", render.Map{e("enabled", endpoint.KagentEnabled)}),
+			}
 			if endpoint.UseAgentgatewayTunnel && (endpoint.MusterEnabled || endpoint.KagentEnabled) {
-				config = append(config, e("agentgatewayOrigin", agentgatewayOrigin(name)))
+				config = append(config, e("agentgateway", render.Map{e("origin", agentgatewayOrigin(name))}))
 			}
 			entries = append(entries, e(name, render.Map{e("agentPlatform", config)}))
 		}

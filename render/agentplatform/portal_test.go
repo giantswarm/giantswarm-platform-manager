@@ -252,26 +252,29 @@ func TestPortalAgentPlatformEndpoints(t *testing.T) {
 			},
 		}},
 	}}
-	config := struct {
-		GS struct {
-			Installations map[string]struct {
-				AgentPlatform struct {
-					MusterEnabled      bool   `yaml:"musterEnabled"`
-					KagentEnabled      bool   `yaml:"kagentEnabled"`
-					AgentgatewayOrigin string `yaml:"agentgatewayOrigin"`
-				} `yaml:"agentPlatform"`
-			} `yaml:"installations"`
-		} `yaml:"gs"`
-	}{}
-	require.NoError(t, yaml.Unmarshal(render.MustYAML(input.portalAppConfig()), &config))
-	require.Len(t, config.GS.Installations, 3)
-	require.False(t, config.GS.Installations[disabledTarget].AgentPlatform.MusterEnabled)
-	require.True(t, config.GS.Installations["public"].AgentPlatform.MusterEnabled)
-	require.False(t, config.GS.Installations["public"].AgentPlatform.KagentEnabled)
-	require.Empty(t, config.GS.Installations["public"].AgentPlatform.AgentgatewayOrigin)
-	require.True(t, config.GS.Installations[tunnelTarget].AgentPlatform.MusterEnabled)
-	require.True(t, config.GS.Installations[tunnelTarget].AgentPlatform.KagentEnabled)
-	require.Equal(t, "https://agentgateway-tunnel-target.agent-platform.svc.cluster.local:8443", config.GS.Installations[tunnelTarget].AgentPlatform.AgentgatewayOrigin)
+	require.YAMLEq(t, `
+installations:
+  disabled:
+    agentPlatform:
+      muster:
+        enabled: false
+      kagent:
+        enabled: false
+  public:
+    agentPlatform:
+      muster:
+        enabled: true
+      kagent:
+        enabled: false
+  tunnel-target:
+    agentPlatform:
+      muster:
+        enabled: true
+      kagent:
+        enabled: true
+      agentgateway:
+        origin: https://agentgateway-tunnel-target.agent-platform.svc.cluster.local:8443
+`, string(render.MustYAML(fragmentValue(input.portalAppConfig(), "gs"))))
 }
 
 func TestManagedPortalInstallationOverridesUseTheTunnel(t *testing.T) {
