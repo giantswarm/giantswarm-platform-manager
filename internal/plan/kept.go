@@ -61,8 +61,9 @@ func keptPaths(ren *yaml.Node, kept []string, held []definitions.HeldKey) []stri
 
 // keepSubtrees carries into the mapping ren every key path of paths that the
 // mapping cur holds and ren lacks — the node as it is on record, comments
-// included, under mappings created on the way — and records each under the
-// path above it (List) by its last key (Entry). A key carried in, kept or
+// included, under mappings created on the way with the record's keys and
+// their comments — and records each under the path above it (List) by its
+// last key (Entry). A key carried in, kept or
 // created on the way, takes its place in the record's order (insert), so a
 // record the render equals reads back byte for byte whatever order the
 // definition lists its kept keys in. A path ren carries is the definition's:
@@ -89,14 +90,16 @@ func keepSubtrees(ren, cur *yaml.Node, paths []string, kept *[]Kept) {
 
 // mappingAt is the mapping under the key path keys in ren, each mapping on
 // the way that ren lacks created where the record's mapping cur has its key
-// (insert); nil where a key on the way holds a scalar or a list in ren.
+// (insert), with the record's key node and its comments; nil where a key on
+// the way holds a scalar or a list in ren.
 func mappingAt(ren, cur *yaml.Node, keys []string) *yaml.Node {
 	parent := ren
 	for i, k := range keys {
 		next := entry(parent, k)
 		if next == nil {
 			next = &yaml.Node{Kind: yaml.MappingNode, Tag: "!!map"}
-			insert(parent, at(cur, keys[:i]...), keyNode(k), next)
+			onRecord := at(cur, keys[:i]...)
+			insert(parent, onRecord, keyOf(onRecord, k), next)
 		} else if next.Kind != yaml.MappingNode {
 			return nil
 		}

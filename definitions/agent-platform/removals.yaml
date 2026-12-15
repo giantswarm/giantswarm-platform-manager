@@ -141,6 +141,12 @@ removals:
     reason: >-
       Kept: the platform Postgres instances are pinned to on-demand nodes here, since a spot reclaim evicts an instance and its failover restarts the
       kagent controller; it stays until the singletons' placement choice covers the Postgres instances
+  - key: configmap:agentgateway.topologySpreadConstraints
+    kind: kept
+    reason: >-
+      Kept: the agentgateway controller's pods are spread across zones here as well as across nodes, which only an installation whose every node
+      carries the zone label can do, since a zone constraint on a zone-less node switches the node spread off too; it stays until the definition
+      takes the controller's zone spread as an input or the chart can default it
   - key: configmap:postgres.databases
     kind: kept
     reason: >-

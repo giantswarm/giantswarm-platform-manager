@@ -87,16 +87,21 @@ func (in *Input) checkHive() error {
 // portal signs a person in to the server (core_auth_login), out of it
 // (core_auth_logout), and names a tool x_<toolPrefix>_<tool>. A server of
 // muster's namespace is its name, its tool prefix named only where it
-// differs from the name; a server outside it is <namespace>/<name>, its
-// tools x_<namespace>_<prefix>_<tool> (prefix spec.toolPrefix, else the
-// name), so its toolPrefix is always written.
+// differs from the name. A server outside it is <namespace>/<name>, its
+// toolPrefix always written: <prefix> (spec.toolPrefix, else the name) for a
+// server of public-agents where muster exposes that namespace's servers
+// without the segment (exposesPlainPublicAgents), else
+// <namespace>_<prefix>.
 func (in *Input) serverMuster(s *RegisteredServer) render.Map {
 	if s.outsideMuster() {
 		prefix := s.ToolPrefix
 		if prefix == "" {
 			prefix = s.Name
 		}
-		return render.Map{e("installation", in.Installation.Name), e("server", s.namespace()+"/"+s.Name), e("toolPrefix", s.namespace()+"_"+prefix)}
+		if s.namespace() != publicAgentsNamespace || !in.exposesPlainPublicAgents() {
+			prefix = s.namespace() + "_" + prefix
+		}
+		return render.Map{e("installation", in.Installation.Name), e("server", s.namespace()+"/"+s.Name), e("toolPrefix", prefix)}
 	}
 	m := render.Map{e("installation", in.Installation.Name), e("server", s.Name)}
 	if s.ToolPrefix != "" && s.ToolPrefix != s.Name {
