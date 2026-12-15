@@ -7,6 +7,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/stretchr/testify/require"
+
 	"github.com/giantswarm/giantswarm-platform-manager/render"
 )
 
@@ -107,7 +109,13 @@ func TestPortalRefsListThePlatformInstallations(t *testing.T) {
 	}
 	host := []PortalInstallation{{Name: fixtureAggregator, BaseDomain: lindenDomain}}
 	for _, rep := range []Report{linden, rowanberry} {
-		if len(rep.Portals) != 2 || rep.Portals[0].Installations != nil || !slices.Equal(rep.Portals[1].Installations, host) {
+		require.Len(t, rep.Portals, 2)
+		require.Equal(t, map[string]PortalAgentPlatform{
+			fixtureHub:        {Enabled: false},
+			fixtureAggregator: {Enabled: true},
+			fixtureSibling:    {Enabled: false},
+		}, rep.Portals[0].AgentPlatform)
+		if rep.Portals[0].Installations != nil || !slices.Equal(rep.Portals[1].Installations, host) {
 			t.Errorf("%s: the hand-kept portal lists none, the rendered one its host alone: %+v", rep.Name, rep.Portals)
 		}
 	}

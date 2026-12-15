@@ -103,16 +103,23 @@ type FederatedInstallation struct {
 // installation's plan renders it. A hand-kept portal carries its own section
 // for the installations it proxies, so its list is not read.
 type PortalRef struct {
-	Installation   string               `json:"installation"`
-	Customer       string               `json:"customer"`
-	Domain         string               `json:"domain"`
-	ClientID       string               `json:"clientId,omitempty"`
-	HandKept       bool                 `json:"handKept,omitempty"`
-	GrafanaWired   bool                 `json:"grafanaWired,omitempty"`
-	HandKeptChat   bool                 `json:"handKeptChat,omitempty"`
-	ChartLine      string               `json:"chartLine,omitempty"`
-	ServiceAccount string               `json:"serviceAccount,omitempty"`
-	Installations  []PortalInstallation `json:"installations,omitempty"`
+	Installation   string                         `json:"installation"`
+	Customer       string                         `json:"customer"`
+	Domain         string                         `json:"domain"`
+	ClientID       string                         `json:"clientId,omitempty"`
+	HandKept       bool                           `json:"handKept,omitempty"`
+	GrafanaWired   bool                           `json:"grafanaWired,omitempty"`
+	HandKeptChat   bool                           `json:"handKeptChat,omitempty"`
+	ChartLine      string                         `json:"chartLine,omitempty"`
+	ServiceAccount string                         `json:"serviceAccount,omitempty"`
+	Installations  []PortalInstallation           `json:"installations,omitempty"`
+	AgentPlatform  map[string]PortalAgentPlatform `json:"agentPlatform,omitempty"`
+}
+
+// PortalAgentPlatform describes the platform endpoint for an installation on a portal.
+type PortalAgentPlatform struct {
+	Enabled bool `json:"enabled"`
+	Tunnel  bool `json:"tunnel,omitempty"`
 }
 
 // PortalInstallation is an installation a portal shows that runs the agent
@@ -511,19 +518,42 @@ func (r *Registry) derive(ctx context.Context, c *gh.Client, reports []Report, p
 	// configs repository; an installation without repositories on record
 	// reads as not enabled.
 	markers := map[string]*markerRead{}
+	type privateRecord struct {
+		private bool
+		err     error
+	}
+	privateTargets := map[string]*privateRecord{}
+	for _, portal := range portals {
+		if portal.Broker != portal.Host {
+			continue
+		}
+		for _, name := range portal.Installations {
+			if name != portal.Host && !agentplatform.BrowseOnly(name) {
+				privateTargets[name] = &privateRecord{}
+			}
+		}
+	}
 	marker := func(name string) *markerRead {
 		if m, ok := markers[name]; ok {
 			return m
 		}
 		m := &markerRead{}
 		markers[name] = m
-		if inspected := byName[name]; inspected != nil && len(inspected.Capabilities) > 0 {
-			m.enabled = inspected.enabled(AgentPlatform)
-			return m
-		}
-		if inst, _ := r.Find(name); inst.Repositories.Known() {
-			wg.Go(func() { *m = readMarker(ctx, c, inst, platform) })
-		}
+		inst, _ := r.Find(name)
+		inspected, private := byName[name], privateTargets[name]
+		wg.Go(func() {
+			switch {
+			case inspected != nil && len(inspected.Capabilities) > 0:
+				m.enabled = inspected.enabled(AgentPlatform)
+			case inst.Repositories.Known():
+				*m = readMarker(ctx, c, inst, platform)
+			}
+			if private != nil && m.enabled && m.err == nil {
+				record, err := r.recordOf(ctx, c, inst, inspected)
+				private.err = err
+				private.private = err == nil && record.Private
+			}
+		})
 		return m
 	}
 	for i := range reports {
@@ -566,7 +596,7 @@ func (r *Registry) derive(ctx context.Context, c *gh.Client, reports []Report, p
 			}
 		}
 		for _, p := range portals {
-			if p.HandKept || !slices.Contains(p.Installations, rep.Name) {
+			if !slices.Contains(p.Installations, rep.Name) {
 				continue
 			}
 			for _, name := range p.Installations {
@@ -588,15 +618,35 @@ func (r *Registry) derive(ctx context.Context, c *gh.Client, reports []Report, p
 		}
 		for j := range rep.Portals {
 			for _, p := range portals {
-				if p.Host != rep.Portals[j].Installation || p.HandKept {
+				if p.Host != rep.Portals[j].Installation {
 					continue
 				}
-				list, err := r.portalInstallations(p, markers)
-				if err != nil {
-					rep.fail(fmt.Sprintf("the portal on %s: %v", p.Host, err))
-					break
+				endpoints := make(map[string]PortalAgentPlatform, len(p.Installations))
+				for _, name := range p.Installations {
+					marker := markers[name]
+					if marker.err != nil {
+						continue
+					}
+					endpoint := PortalAgentPlatform{Enabled: marker.enabled}
+					if target := privateTargets[name]; p.Broker == p.Host && name != p.Host && target != nil {
+						if target.err != nil {
+							rep.fail(fmt.Sprintf("the portal on %s: read private flag for %s: %v", p.Host, name, target.err))
+							continue
+						}
+						endpoint.Tunnel = endpoint.Enabled && target.private
+					}
+					endpoints[name] = endpoint
 				}
-				rep.Portals[j].Installations = list
+				rep.Portals[j].AgentPlatform = endpoints
+				if !p.HandKept {
+					list, err := r.portalInstallations(p, markers)
+					if err != nil {
+						rep.fail(fmt.Sprintf("the portal on %s: %v", p.Host, err))
+						break
+					}
+					rep.Portals[j].Installations = list
+				}
+				break
 			}
 		}
 		for j, name := range res.targets {

@@ -14,6 +14,8 @@ policy decides once, and what the definition drops. The render library reads it.
 
 ## What the definition derives, from where
 
+The portal fragment sets `gs.installations.<name>.agentPlatform` for installations the portal lists. The platform marker supplies `enabled`. The portal host's broker uses the installation's private flag and the federation browse-only policy to select an agentgateway tunnel for `gatewayUrl`.
+
 | Value | Source |
 |---|---|
 | Every hostname and URL, `global.domain`, the chart range, the managers' OAuth on the 3 line | the record: `config.yaml.patch` and the catalog (`installation.name`, `baseDomain`, `chartLine`, `musterClientId`, `provider`) |

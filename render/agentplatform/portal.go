@@ -3,6 +3,7 @@ package agentplatform
 import (
 	"crypto/sha256"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 
@@ -342,8 +343,25 @@ func (in *Input) portalAppConfig() render.Map {
 		}
 		m = append(m, e("muster", render.Map{e("installations", musters)}))
 	}
+	gs := render.Map{}
+	if portal := in.hostedPortal(); portal != nil && len(portal.AgentPlatform) != 0 {
+		entries := render.Map{}
+		for _, name := range slices.Sorted(maps.Keys(portal.AgentPlatform)) {
+			endpoint := portal.AgentPlatform[name]
+			config := render.Map{e("enabled", endpoint.Enabled)}
+			if endpoint.Enabled && endpoint.Tunnel {
+				gateway := "https://" + render.TunnelHost("agentgateway-"+name, platformNamespace)
+				config = append(config, e("gatewayUrl", gateway))
+			}
+			entries = append(entries, e(name, render.Map{e("agentPlatform", config)}))
+		}
+		gs = append(gs, e("installations", entries))
+	}
 	if in.portalGitHub() {
-		m = append(m, e("gs", in.portalGitHubConfig()))
+		gs = append(gs, in.portalGitHubConfig()...)
+	}
+	if len(gs) != 0 {
+		m = append(m, e("gs", gs))
 	}
 	if in.hive() {
 		m = append(m, in.hiveSection()...)

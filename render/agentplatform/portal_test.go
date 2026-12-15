@@ -12,6 +12,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/stretchr/testify/require"
 	"gopkg.in/yaml.v3"
 
 	"github.com/giantswarm/giantswarm-platform-manager/render"
@@ -227,6 +228,37 @@ func TestPortalFragmentListsThePortalsInstallations(t *testing.T) {
 }
 
 // fragmentValue is the value of key in m, nil where m has no such entry.
+func TestPortalAgentPlatformEndpoints(t *testing.T) {
+	input := &Input{Installation: Installation{
+		Name: testPortalHost, Customer: testOrganisation,
+		Portals: []PortalRef{{
+			Installation: testPortalHost, Customer: testOrganisation, HandKept: true,
+			AgentPlatform: map[string]PortalAgentPlatform{
+				"public":   {Enabled: true},
+				"private":  {Enabled: true, Tunnel: true},
+				"disabled": {Enabled: false},
+			},
+		}},
+	}}
+	config := struct {
+		GS struct {
+			Installations map[string]struct {
+				AgentPlatform struct {
+					Enabled    bool   `yaml:"enabled"`
+					GatewayURL string `yaml:"gatewayUrl"`
+				} `yaml:"agentPlatform"`
+			} `yaml:"installations"`
+		} `yaml:"gs"`
+	}{}
+	require.NoError(t, yaml.Unmarshal(render.MustYAML(input.portalAppConfig()), &config))
+	require.Len(t, config.GS.Installations, 3)
+	require.False(t, config.GS.Installations["disabled"].AgentPlatform.Enabled)
+	require.True(t, config.GS.Installations["public"].AgentPlatform.Enabled)
+	require.Empty(t, config.GS.Installations["public"].AgentPlatform.GatewayURL)
+	require.True(t, config.GS.Installations["private"].AgentPlatform.Enabled)
+	require.Equal(t, "https://agentgateway-private.agent-platform.svc.cluster.local:8443", config.GS.Installations["private"].AgentPlatform.GatewayURL)
+}
+
 func fragmentValue(m render.Map, key string) any {
 	for _, entry := range m {
 		if entry.Key == key {

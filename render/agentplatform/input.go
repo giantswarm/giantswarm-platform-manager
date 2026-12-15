@@ -376,18 +376,25 @@ type Repositories struct {
 // shows that run the platform on record, which the platform's portal
 // section lists with this installation (portalInstallations).
 type PortalRef struct {
-	Installation  string               `json:"installation"`
-	Customer      string               `json:"customer"`
-	Domain        string               `json:"domain"`
-	ClientID      string               `json:"clientId,omitempty"`
-	ChartLine     string               `json:"chartLine,omitempty"`
-	HandKept      bool                 `json:"handKept,omitempty"`
-	GrafanaWired  bool                 `json:"grafanaWired,omitempty"`
-	HandKeptChat  bool                 `json:"handKeptChat,omitempty"`
-	Installations []PortalInstallation `json:"installations,omitempty"`
+	Installation  string                         `json:"installation"`
+	Customer      string                         `json:"customer"`
+	Domain        string                         `json:"domain"`
+	ClientID      string                         `json:"clientId,omitempty"`
+	ChartLine     string                         `json:"chartLine,omitempty"`
+	HandKept      bool                           `json:"handKept,omitempty"`
+	GrafanaWired  bool                           `json:"grafanaWired,omitempty"`
+	HandKeptChat  bool                           `json:"handKeptChat,omitempty"`
+	Installations []PortalInstallation           `json:"installations,omitempty"`
+	AgentPlatform map[string]PortalAgentPlatform `json:"agentPlatform,omitempty"`
 	// ServiceAccount is the ServiceAccount the portal's pods run as, where
 	// its values on record name the chart other than its default.
 	ServiceAccount string `json:"serviceAccount,omitempty"`
+}
+
+// PortalAgentPlatform describes the platform endpoint for an installation on a portal.
+type PortalAgentPlatform struct {
+	Enabled bool `json:"enabled"`
+	Tunnel  bool `json:"tunnel,omitempty"`
 }
 
 // PortalInstallation is an installation a portal shows that runs the agent
