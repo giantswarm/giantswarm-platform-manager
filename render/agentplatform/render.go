@@ -687,7 +687,8 @@ func (in *Input) dexPatch() render.Map {
 	if in.credentialAPI() {
 		extra = append(extra, render.Map{e("id", componentCredentialAPI), e("name", componentCredentialAPI),
 			e("secretRef", dexClientRef(componentCredentialAPI)),
-			e("redirectURIs", []string{in.credentialAPIRedirectURI()})})
+			e("redirectURIs", []string{in.credentialAPIRedirectURI()}),
+			e("grantTypes", credentialAPIGrants())})
 	}
 	extra = append(extra, in.exchange().DexClients()...)
 	for _, t := range in.federationLogins() {
