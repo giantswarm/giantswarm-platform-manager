@@ -359,8 +359,13 @@ func (in *Input) configmapPatch() render.Map {
 		m = append(m, e("networkPolicy", render.Map{e("mcpBackends", in.mcpBackends())}))
 	}
 	if in.singletonsOnDemand() {
+		// The on-demand pool's nodes carry a soft taint; Karpenter sizes a new
+		// node for a pod that does not tolerate it without the pod's soft
+		// scheduling rules. A toleration only admits: where no node carries
+		// the taint it changes nothing.
 		m = append(m, e("scheduling", render.Map{e("singletons", render.Map{
 			e("nodeSelector", render.Map{e(karpenterCapacityType, capacityOnDemand)}),
+			e("tolerations", []render.Map{{e("key", onDemandTaint), e("operator", "Exists")}}),
 		})}))
 	}
 	users := render.Map{e("default", render.Map{e("passwordKey", "valkey-password")})}
@@ -379,6 +384,9 @@ func (in *Input) configmapPatch() render.Map {
 
 // The label Karpenter puts a node's capacity type in, and its on-demand value.
 const karpenterCapacityType, capacityOnDemand = "karpenter.sh/capacity-type", "on-demand"
+
+// onDemandTaint is the taint of the on-demand NodePool's nodes.
+const onDemandTaint = "giantswarm.io/on-demand"
 
 // singletonsOnDemand says whether the stateful singletons are pinned to
 // Karpenter's on-demand capacity (scheduling.singletonsCapacity).
