@@ -6,6 +6,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/giantswarm/giantswarm-platform-manager/internal/actions"
+	"github.com/giantswarm/giantswarm-platform-manager/internal/verify"
 )
 
 // TestStagesWithoutBaselines reads again the stages rolling out whose pull
@@ -35,4 +36,25 @@ func TestStagesWithoutBaselines(t *testing.T) {
 	}}
 	require.Equal(t, []int{0, 1}, stagesWithoutBaselines(a, -1))
 	require.Equal(t, []int{1}, stagesWithoutBaselines(a, 0))
+}
+
+// TestNoteValuesSeen records when a watch first read the merged values,
+// answers that time on every later read of them, keeps it through a read
+// that could not read the values, and drops it when the values read are
+// other ones.
+func TestNoteValuesSeen(t *testing.T) {
+	const release, merge = "flux-giantswarm/agent-platform", commitRepository + "#2"
+	st := &actions.InstallationRollout{Name: rowan}
+	read := verify.Check{Mark: verify.AsDefined}
+
+	first := noteValuesSeen(st, release, merge, read, true)
+	require.NotNil(t, first)
+	at := *first
+	require.Equal(t, at, *noteValuesSeen(st, release, merge, read, true))
+
+	require.Nil(t, noteValuesSeen(st, release, merge, verify.Check{Mark: verify.NotChecked}, false))
+	require.Len(t, st.ValuesSeen, 1)
+
+	require.Nil(t, noteValuesSeen(st, release, merge, verify.Check{Mark: verify.Drifted}, false))
+	require.Empty(t, st.ValuesSeen)
 }

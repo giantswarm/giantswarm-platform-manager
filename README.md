@@ -345,7 +345,11 @@ each merge on the stage (`baselines`), as `merge_action` does for its own merge:
 history before the first watch. A read that is not possible, fails or passes the bound records nothing and
 does not hold up the record. Every later resync reads the histories again, within one shared bound, for
 each stage rolling out whose pull requests are all merged and that still lacks the release of a merge,
-queued stages of a wave merged outside the manager included, until the stage is decided. A pull
+queued stages of a wave merged outside the manager included, until the stage is decided. When Flux
+dropped that release before any read (two releases in between), the first watch that reads the merged values
+as the ones the HelmRelease reads records when (`valuesSeen`), and a release deployed more than a minute
+after that proves the merge: Flux made it from values that were already the merged ones. A stage failed
+past the bound recovers to enabled on that release. A pull
 request closed unmerged moves the action to *failed*, naming it and any pull request left open
 (`deny_action` closes them).
 When the fileset an action wrote is gone from the repositories' default branch again — the marker absent

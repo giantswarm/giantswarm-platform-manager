@@ -1855,6 +1855,57 @@ func TestResyncReadsTheReleaseThatRanAtTheMergeAgain(t *testing.T) {
 	}
 }
 
+// Pull requests merged on GitHub, outside merge_action, and Flux makes two
+// releases before the manager can read the history (giantswarm-platform-manager#1112):
+// the release that ran at the merge is on record nowhere. The first watch that
+// reads the merged values as the ones the HelmRelease reads records when, and
+// the stage waits for a release deployed well after it; past the bound it
+// fails. A release inside the margin proves nothing; the next one past it was
+// made from the merged values, and the stage recovers to enabled.
+func TestWatchActionRecoversAnOutsideMergeWhoseReleaseFluxDropped(t *testing.T) {
+	st := newStack(t)
+	a, admin := mergedOutsideAsAdmin(t, st, func() {
+		st.inst.forbid(helmReleaseKind, fluxNamespace, platformRelease)
+	})
+	st.inst.allow(helmReleaseKind, fluxNamespace, platformRelease)
+	st.inst.release(fluxNamespace, platformRelease, valuesBefore)
+	st.inst.release(fluxNamespace, platformRelease, valuesBefore)
+	pr, merge := configsMerge(t, &a, rowan)
+	st.inst.followConfigs(fluxNamespace, pr.Repository)
+	st.inst.applyConfigs(fluxNamespace, konfiguration, merge)
+
+	w, text, isErr := watchCall(t, admin, a.Name)
+	if isErr || !w.Ready || w.State != actions.StateRollingOut {
+		t.Fatalf("the release that ran at the merge dropped: %v %s", isErr, text)
+	}
+	stage := stageOf(w.Action, rowan)
+	if len(stage.Baselines) != 0 || len(stage.ValuesSeen) != 1 || !strings.Contains(stage.Message, "it reads the merged values since ") {
+		t.Fatalf("the stage: %+v", stage)
+	}
+	seen := stage.ValuesSeen[0].At
+
+	pastTheBound(t, st, w.Action)
+	w, text, isErr = watchCall(t, admin, a.Name)
+	if isErr || w.State != actions.StateFailed || w.Action.Status.State != actions.StateFailed {
+		t.Fatalf("past the bound: %v %s", isErr, text)
+	}
+	if got := stageOf(w.Action, rowan).ValuesSeen; len(got) != 1 || !got[0].At.Equal(seen) {
+		t.Fatalf("the values seen moved: %+v", got)
+	}
+
+	st.inst.release(fluxNamespace, platformRelease, valuesMerged)
+	w, text, isErr = watchCall(t, admin, a.Name)
+	if isErr || w.State != actions.StateFailed {
+		t.Fatalf("a release inside the margin: %v %s", isErr, text)
+	}
+
+	st.inst.releaseAt(fluxNamespace, platformRelease, valuesMerged, seen.Add(2*time.Minute))
+	w, text, isErr = watchCall(t, admin, a.Name)
+	if isErr || w.State != actions.StateEnabled || w.Action.Status.State != actions.StateEnabled || !strings.Contains(w.Report, "Recovered: the stage had failed") {
+		t.Fatalf("a release past the margin: %v %s", isErr, text)
+	}
+}
+
 // A watch that sees the release that ran at the merge records it also when
 // it ends without a decision — GitHub not answering whether the
 // Konfiguration's commit contains the merge — and a refused render after it
