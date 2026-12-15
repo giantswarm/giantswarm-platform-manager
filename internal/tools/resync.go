@@ -185,6 +185,8 @@ func (t *Tools) resync(ctx context.Context, c *gh.Client, id *identity.Identity,
 	// told is the stage an action that needs no review started outside
 	// merge_action: the standup channel hears of it as of a merge.
 	var told *stageMerge
+	// started is the stage this resync started, whose baselines it just read.
+	started := -1
 
 	// A pull request closed unmerged: the action cannot complete.
 	if len(closed) > 0 && !actions.Settled(status.State) && status.State != actions.StateFailed {
@@ -215,6 +217,7 @@ func (t *Tools) resync(ctx context.Context, c *gh.Client, id *identity.Identity,
 				status.Rollout = stages
 				startStage(&status, i)
 				t.recordOutsideBaselines(ctx, a, &status, i)
+				started = i
 				by := mergedBy(status.PullRequests, idx)
 				if status.Approval == nil || status.Approval.Decision == "" {
 					approval := *approvalOf(&status)
@@ -228,6 +231,11 @@ func (t *Tools) resync(ctx context.Context, c *gh.Client, id *identity.Identity,
 			}
 			break
 		}
+		fresh.Status = status
+	}
+
+	if status.Rollout != nil && !actions.Terminal(status.State) {
+		t.recordMissingBaselines(ctx, a, &status, started)
 		fresh.Status = status
 	}
 
@@ -290,6 +298,69 @@ func (t *Tools) recordOutsideBaselines(ctx context.Context, a *actions.Action, s
 		return
 	}
 	recordBaselines(a, *status, st, read)
+}
+
+// recordMissingBaselines records, on every stage of status rolling out
+// (queued ones included) whose pull requests are all merged and that has a
+// merged pull request without the release that ran at its merge on record,
+// the releases that ran at the merges (recordBaselines), but on stage skip,
+// which the resync started and read. A later stage of a wave merged outside
+// merge_action gets them before its first watch, and a stage whose earlier
+// read failed gets another read: Flux drops the release from the history
+// once a later release succeeds after the next one. Every read shares one
+// read's bound (verify.ReadTimeout); a read that is not possible, fails or
+// passes it records nothing, and the next resync reads again while the stage
+// rolls out. The rollout is written on a copy (stagesOf), never on the
+// record's own stages.
+func (t *Tools) recordMissingBaselines(ctx context.Context, a *actions.Action, status *actions.Status, skip int) {
+	current := *a
+	current.Status = *status
+	missing := stagesWithoutBaselines(&current, skip)
+	if len(missing) == 0 {
+		return
+	}
+	rollout := stagesOf(&current)
+	for i := range rollout.Installations {
+		rollout.Installations[i].Baselines = slices.Clone(rollout.Installations[i].Baselines)
+	}
+	readContext, cancel := context.WithTimeout(ctx, verify.ReadTimeout)
+	defer cancel()
+	for _, i := range missing {
+		st := &rollout.Installations[i]
+		read, _, err := t.releaseHistories(readContext, a, st.Name, resyncTool)
+		if err != nil {
+			t.d.Log.Info("action_resync_baseline_skipped", identity.LogAttr(ctx), "action", a.Name, "installation", st.Name, "error", err)
+			continue
+		}
+		recordBaselines(a, *status, st, read)
+	}
+	status.Rollout = rollout
+}
+
+// stagesWithoutBaselines are the stages of a's rollout, but skip, rolling
+// out (queued ones included) with every pull request merged and a merged
+// pull request without the release that ran at its merge on record.
+func stagesWithoutBaselines(a *actions.Action, skip int) []int {
+	var out []int
+	for i, st := range a.Status.Rollout.Installations {
+		if i != skip && st.State == actions.StateRollingOut && allMerged(a, st.Name) && lacksBaseline(a, st) {
+			out = append(out, i)
+		}
+	}
+	return out
+}
+
+// lacksBaseline says whether a merged pull request of stage st has no
+// release that ran at its merge on record.
+func lacksBaseline(a *actions.Action, st actions.InstallationRollout) bool {
+	for _, k := range mergedPRs(a, st.Name) {
+		pr := a.Status.PullRequests[k]
+		merge := fmt.Sprintf("%s#%d", pr.Repository, pr.Number)
+		if !slices.ContainsFunc(st.Baselines, func(b actions.ReleaseBaseline) bool { return b.PullRequest == merge }) {
+			return true
+		}
+	}
+	return false
 }
 
 // revertedStage is one stage whose marker left the default branch again.

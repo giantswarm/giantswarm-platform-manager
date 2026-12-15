@@ -507,8 +507,8 @@ func repositoryOf(url string) string {
 		return ""
 	}
 	owner := parts[len(parts)-2]
-	if i := strings.LastIndex(owner, ":"); i >= 0 {
-		owner = owner[i+1:]
+	if _, after, found := strings.CutLast(owner, ":"); found {
+		owner = after
 	}
 	return owner + "/" + parts[len(parts)-1]
 }

@@ -1828,6 +1828,33 @@ func TestResyncRecordsNothingForAnUnreadHelmRelease(t *testing.T) {
 	}
 }
 
+// A resync whose read of the release histories failed reads them again on
+// the next read of the record while the stage rolls out, before any watch,
+// and records the release that ran at the merge then
+// (giantswarm-platform-manager#1112): a later chart-only release does not
+// make it the baseline.
+func TestResyncReadsTheReleaseThatRanAtTheMergeAgain(t *testing.T) {
+	st := newStack(t)
+	a, admin := mergedOutsideAsAdmin(t, st, func() {
+		st.inst.forbid(helmReleaseKind, fluxNamespace, platformRelease)
+	})
+	if bases := stageOf(&a, rowan).Baselines; len(bases) != 0 {
+		t.Fatalf("the resync recorded baselines of a HelmRelease it could not read: %+v", bases)
+	}
+	st.inst.allow(helmReleaseKind, fluxNamespace, platformRelease)
+	st.inst.release(fluxNamespace, platformRelease, valuesBefore)
+	a = getAction(t, admin, a.Name)
+	bases := stageOf(&a, rowan).Baselines
+	if len(bases) != len(a.StagePullRequests(rowan)) {
+		t.Fatalf("one baseline per merged pull request: %+v", bases)
+	}
+	for _, b := range bases {
+		if b.Release != fluxNamespace+"/"+platformRelease || b.Version != 10 || b.ConfigDigest != valuesBefore {
+			t.Fatalf("the baselines the second resync recorded: %+v", bases)
+		}
+	}
+}
+
 // A watch that sees the release that ran at the merge records it also when
 // it ends without a decision — GitHub not answering whether the
 // Konfiguration's commit contains the merge — and a refused render after it
