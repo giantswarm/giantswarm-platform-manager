@@ -188,3 +188,5 @@ valkey:
       aclUsers:
         default:
           passwordKey: valkey-password
+        skill-manager:
+          passwordKey: skill-manager-password

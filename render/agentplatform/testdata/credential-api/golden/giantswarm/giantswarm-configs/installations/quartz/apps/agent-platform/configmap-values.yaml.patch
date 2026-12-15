@@ -158,3 +158,5 @@ valkey:
           passwordKey: valkey-password
         credential-api:
           permissions: resetchannels -@all ~credential-api:* +get +set +getdel +del
+        skill-manager:
+          passwordKey: skill-manager-password

@@ -375,6 +375,10 @@ func (in *Input) configmapPatch() render.Map {
 		// spec.values win over valuesFrom.
 		users = append(users, e(credentialAPIValkeyUser, render.Map{e("permissions", credentialAPIValkeyPermissions)}))
 	}
+	if in.skillManager() {
+		// The password only: the meta chart gives the declared user its permissions.
+		users = append(users, e(skillManagerValkeyUser, render.Map{e("passwordKey", skillManagerValkeyPasswordKey)}))
+	}
 	m = append(m, e("valkey", render.Map{e("valkey", render.Map{e("auth", render.Map{
 		e("usersExistingSecret", valkeySecret),
 		e("aclUsers", users),
@@ -684,6 +688,9 @@ func (in *Input) dexPatch() render.Map {
 	if in.portalClient() {
 		extra = append(extra, in.portalDexClient())
 	}
+	if in.skillManager() {
+		extra = append(extra, in.skillManagerDexClientEntry())
+	}
 	if in.credentialAPI() {
 		extra = append(extra, render.Map{e("id", componentCredentialAPI), e("name", componentCredentialAPI),
 			e("secretRef", dexClientRef(componentCredentialAPI)),
@@ -946,6 +953,9 @@ func (in *Input) platformExtras(r *render.Result, repo render.Repository, dir st
 		in.generated("oauth-encryption-key", "muster-oauth-encryption-key", render.Base64, 32),
 	}
 	valkeyKeys := []render.SecretKey{in.generated("valkey-password", "muster-valkey-password", render.Alphanumeric, 32)}
+	if in.skillManager() {
+		valkeyKeys = append(valkeyKeys, in.skillManagerValkeyPassword())
+	}
 	revision := in.generatedName("muster-credentials-revision")
 	if in.musterRevision() {
 		oauthKeys = append(oauthKeys, render.GeneratedKey("credentials-revision", revision, render.Alphanumeric, revisionLength))
@@ -961,6 +971,7 @@ func (in *Input) platformExtras(r *render.Result, repo render.Repository, dir st
 			render.GeneratedKey(revisionKey, revision, render.Alphanumeric, revisionLength)))
 	}
 	add(dexClientSecretFile("muster"), dexClientSecret("muster", in.generatedName("muster-dex-client-secret")))
+	in.skillManagerSecrets(add)
 	if in.kagent() {
 		proxyKeys := []render.SecretKey{
 			render.ValueKey("client-id", "kagent"),
