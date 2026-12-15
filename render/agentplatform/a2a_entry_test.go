@@ -283,7 +283,7 @@ func TestA2AEntryKeepsCredentialAPIGrants(t *testing.T) {
 	require.NoError(t, err)
 	clients := mapValue(mapValue(parsed.dexPatch(), "oidc").(render.Map), "extraStaticClients").(render.Map)
 	credentialAPI := mapValue(clients, componentCredentialAPI).(render.Map)
-	require.Equal(t, []string{a2aAuthorizationCodeGrant, "refresh_token"}, mapValue(credentialAPI, "grantTypes"))
+	require.Equal(t, []string{a2aAuthorizationCodeGrant}, mapValue(credentialAPI, "grantTypes"))
 	require.Equal(t, []string{a2aFixtureStaff}, mapValue(credentialAPI, "allowedConnectors"))
 	kagent := mapValue(clients, componentKagent).(render.Map)
 	require.Equal(t, a2aStaffGrants(), mapValue(kagent, "grantTypes"))

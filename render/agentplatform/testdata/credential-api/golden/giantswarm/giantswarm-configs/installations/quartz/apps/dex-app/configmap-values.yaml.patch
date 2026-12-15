@@ -38,4 +38,3 @@ oidc:
         - https://credentials.quartz.example.io/credentials/callback
       grantTypes:
         - authorization_code
-        - refresh_token

@@ -22,8 +22,8 @@ only this map preserves `credentialApi.enabled`.
   and `credential-api.managers`. The meta chart derives the origin, the issuer, the Kubernetes
   audience and the route.
 - The Dex client `credential-api` with the redirect URI
-  `https://credentials.<baseDomain>/credentials/callback` and the grants `authorization_code` and
-  `refresh_token` only, whatever the installation allows its other clients, and `credential-api` in
+  `https://credentials.<baseDomain>/credentials/callback` and the grant `authorization_code` only
+  (credential-api asks for no `offline_access`), whatever the installation allows its other clients, and `credential-api` in
   `dex-k8s-authenticator`'s `trustedPeers`. The sign-in asks Dex for the person's Kubernetes token,
   which credential-api keeps in its server-side session.
 - A user `credential-api` on the platform Valkey (`valkey`) with only its own keys and the
