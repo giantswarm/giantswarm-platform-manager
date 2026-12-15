@@ -90,8 +90,13 @@ func fluxCheckRead(t *testing.T, c Cluster) *FluxCheck {
 // manager's), whether one is under way, whether it settled on the current
 // generation, and whether it composed the newest release's values.
 func TestFluxCheckReadsHelmControllersLastCheck(t *testing.T) {
-	fc := fluxCheckRead(t, &recordingCluster{objects: fluxCheckObjects(fluxCheckRelease(fluxCheckDigest))})
+	cluster := &recordingCluster{objects: fluxCheckObjects(fluxCheckRelease(fluxCheckDigest))}
+	fc := fluxCheckRead(t, cluster)
 	require.NotNil(t, fc)
+	// The HelmRelease and its ConfigMap for the values, then the two sources,
+	// the HelmRelease and the two sources again, whole: the kubernetes tool
+	// keeps resourceVersion in no other shape.
+	require.Equal(t, []Shape{Configuration, Configuration, Manifest, Manifest, Manifest, Manifest, Manifest}, cluster.shapes)
 	require.Equal(t, "ConfigMap/"+fluxCheckValues+"=10,Secret/"+fluxCheckValues+"=11", fc.Sources)
 	require.Equal(t, int64(3), fc.Generation)
 	require.Equal(t, fluxCheckEnd, fc.Written)

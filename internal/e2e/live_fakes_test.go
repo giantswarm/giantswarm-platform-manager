@@ -752,6 +752,7 @@ func shaped(obj map[string]any, output string) map[string]any {
 	if meta, ok := out[metadataKey].(map[string]any); ok {
 		delete(meta, "managedFields")
 		delete(meta, generationKey)
+		delete(meta, resourceVersionKey)
 		if annotations, ok := meta["annotations"].(map[string]any); ok {
 			delete(annotations, lastAppliedAnnotation)
 		}
