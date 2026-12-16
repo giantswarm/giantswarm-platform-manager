@@ -294,6 +294,20 @@
         }
       }
     },
+    "muster": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "sessionCatalogueTTL": {
+          "type": "string",
+          "x-source": "person",
+          "x-readback": {"file": "configmap", "key": "muster.muster.aggregator.sessionCatalogueTTL"},
+          "x-feature": "tool-access",
+          "x-renders": ["configmap:muster.muster.aggregator.sessionCatalogueTTL"],
+          "description": "Maximum time Muster reuses an unchanged session tool catalogue, as a positive Go duration such as 10m. Requires a versions.components.muster hold at 5.79.0-rc.1 or later on the 5.x line, or 6.0.0-rc.80 or later on the 6.x line. Read back from the configmap patch on record. An empty value removes the setting so Muster uses its default."
+        }
+      }
+    },
     "aiChat": {
       "type": "object",
       "additionalProperties": false,

@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/stretchr/testify/require"
 	"gopkg.in/yaml.v3"
 
 	"github.com/giantswarm/giantswarm-platform-manager/internal/gh"
@@ -502,6 +503,16 @@ func TestAgentPlatformReadsBackSingletonsCapacity(t *testing.T) {
 	if want := managerGrantDefaults(map[string]any{inputAgentManagerExchange: false, inputOrganizationsCommit: false, "scheduling.singletonsCapacity": "on-demand"}); !reflect.DeepEqual(got, want) {
 		t.Errorf("read back %v, want %v", got, want)
 	}
+}
+
+func TestAgentPlatformReadsBackMusterSessionCatalogueTTL(t *testing.T) {
+	definition, _ := FindCapability(AgentPlatform)
+	read := files(map[string]string{
+		"acme/configs:" + definition.EnabledMarker(readBackName): "muster:\n  muster:\n    aggregator:\n      sessionCatalogueTTL: 10m\n",
+	})
+	values, err := definition.ReadBack(t.Context(), read, readBackInstallation, readBackName, nil)
+	require.NoError(t, err)
+	require.Equal(t, "10m", values["muster.sessionCatalogueTTL"])
 }
 
 // The agent-platform definition reads the managers' choices back from the
