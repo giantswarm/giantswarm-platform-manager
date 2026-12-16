@@ -36,3 +36,5 @@ oidc:
         key: secret
       redirectURIs:
         - https://credentials.quartz.example.io/credentials/callback
+      grantTypes:
+        - authorization_code

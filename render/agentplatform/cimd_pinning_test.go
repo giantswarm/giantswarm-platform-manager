@@ -42,9 +42,10 @@ func TestPrivateClientPinsPreserveAddressPermissions(t *testing.T) {
 			kubernetes = string(content)
 		}
 	}
-	for _, setting := range []string{"preRegisteredClientMetadata:", privateRedirectPermission, "allowPrivateIPClientMetadataHosts:", "allowPrivateIPOIDC: true"} {
+	for _, setting := range []string{"preRegisteredClientMetadata:", privateRedirectPermission, "allowPrivateIPClientMetadataHosts:"} {
 		require.Contains(t, platform, setting)
 	}
+	require.NotContains(t, platform, "allowPrivateIPOIDC")
 	for _, setting := range []string{"preRegisteredClientMetadata:", "allowPrivateIPs: true", privateRedirectPermission} {
 		require.Contains(t, kubernetes, setting)
 	}

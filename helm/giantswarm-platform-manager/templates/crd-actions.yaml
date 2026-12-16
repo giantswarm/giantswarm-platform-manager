@@ -293,6 +293,28 @@ spec:
                                 version: {type: integer}
                                 configDigest: {type: string}
                                 deployed: {type: string, format: date-time}
+                          valuesSeen:
+                            description: For a merge whose release that ran at it is on record nowhere, when a watch first read the values the HelmRelease reads as the merged ones; a release deployed well after that proves the merge.
+                            type: array
+                            items:
+                              type: object
+                              required: [release, pullRequest, at]
+                              properties:
+                                release: {type: string}
+                                pullRequest: {type: string}
+                                at: {type: string, format: date-time}
+                          fluxChecks:
+                            description: Per HelmRelease, helm-controller's last finished check a watch read, with the resourceVersions of its values sources; a later finished check found with the same versions composed the values they hold.
+                            type: array
+                            items:
+                              type: object
+                              required: [release, sources, generation, status, written]
+                              properties:
+                                release: {type: string}
+                                sources: {type: string}
+                                generation: {type: integer, format: int64}
+                                status: {type: string}
+                                written: {type: string}
                 probes:
                   type: array
                   items:

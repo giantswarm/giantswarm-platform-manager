@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"reflect"
+	"slices"
 	"strings"
 	"time"
 
@@ -71,17 +72,33 @@ func (t *Tools) rolloutWaits(ctx context.Context, def installations.Capability, 
 	if err != nil {
 		return nil, err
 	}
+	checks := liveChecks(res)
+	sources := map[int][]rolloutWait{}
+	followed := false
+	for i, ch := range checks {
+		if ch.Kind != string(render.SourceFollowed) {
+			continue
+		}
+		w, err := sourceWaits(ctx, c, status.PullRequests, merged, ch)
+		if err != nil {
+			return nil, err
+		}
+		sources[i], followed = w, true
+	}
+	applied := followed
+	for _, w := range sources {
+		if len(w) > 0 {
+			applied = false
+		}
+	}
 	var waits []rolloutWait
-	for _, ch := range liveChecks(res) {
+	for i, ch := range checks {
 		switch {
 		case ch.Kind == string(render.SourceFollowed):
-			w, err := sourceWaits(ctx, c, status.PullRequests, merged, ch)
-			if err != nil {
-				return nil, err
-			}
-			waits = append(waits, w...)
+			waits = append(waits, sources[i]...)
 		case ch.Releases != nil:
-			w, err := releaseWaits(ctx, c, def, status.PullRequests, merged, ch, plannedOf(res, ch), st)
+			inSync := noteFluxCheck(st, objectName(ch.Namespace, ch.Name), ch.FluxCheck)
+			w, err := releaseWaits(ctx, c, def, status.PullRequests, merged, ch, plannedOf(res, ch), st, applied, inSync)
 			if err != nil {
 				return nil, err
 			}
@@ -188,9 +205,17 @@ func sourceWaits(ctx context.Context, c *gh.Client, prs []actions.PullRequest, m
 // HelmRelease through a ConfigMap of its valuesFrom: its generation stays as
 // it was and Flux upgrades it on its interval, so the digest of the newest
 // release is what tells the new values from the old. A pull request that
-// changed no values file asks nothing of the release. planned are ch's
-// planned differences (plannedOf).
-func releaseWaits(ctx context.Context, c *gh.Client, def installations.Capability, prs []actions.PullRequest, merged []int, ch verify.Check, planned []verify.Difference, st *actions.InstallationRollout) ([]rolloutWait, error) {
+// changed no values file asks nothing of the release, and neither does one
+// whose values the running release already carries: a merge that changes the
+// file but not the values the HelmRelease composes from it (an override the
+// configs' defaults now set the same way) runs no Helm release. That holds
+// once the Konfiguration applied every merge (applied), the values the
+// HelmRelease reads are the merged ones (readsMerged) and the newest release
+// was deployed with them: by their digest where the values can be composed
+// (verify.Check.CarriesValues), or by helm-controller's own check of them
+// (fluxInSync, noteFluxCheck). planned are ch's planned differences
+// (plannedOf).
+func releaseWaits(ctx context.Context, c *gh.Client, def installations.Capability, prs []actions.PullRequest, merged []int, ch verify.Check, planned []verify.Difference, st *actions.InstallationRollout, applied, fluxInSync bool) ([]rolloutWait, error) {
 	object := objectLine(ch)
 	var waits []rolloutWait
 	for _, k := range merged {
@@ -219,11 +244,76 @@ func releaseWaits(ctx context.Context, c *gh.Client, def installations.Capabilit
 			waits = append(waits, rolloutWait{what: fmt.Sprintf("the values %s reads not read: %s", object, orNotRead(ch.Message)), unread: true})
 			continue
 		}
-		if w := releaseWait(object, pr, ch, base, readsMerged(def, ch, planned, after)); w.what != "" {
+		merged := readsMerged(def, ch, planned, after)
+		if applied && merged && (ch.CarriesValues || fluxInSync) {
+			continue
+		}
+		var seen *time.Time
+		if base == nil {
+			seen = noteValuesSeen(st, release, merge, ch, merged)
+		}
+		if w := releaseWait(object, pr, ch, base, seen, merged); w.what != "" {
 			waits = append(waits, w)
 		}
 	}
 	return waits, nil
+}
+
+// noteFluxCheck holds helm-controller's last check of HelmRelease release
+// as this read saw it (fc) against the one stage st holds, and answers
+// whether it proves that the newest release runs the values the HelmRelease
+// reads now: a finished check, not the one on record, with the same
+// generation and source versions, whose composed values have the newest
+// release's digest. helm-controller checks one HelmRelease at a time and
+// marks a check under way (Reconciling) from before it composes the values
+// to after it records them; the check on record was finished and none was
+// under way when it was read, so a later finished check started after that
+// read, from the sources at the versions found then and found again now.
+// The status but the composed digest is as it was on record: a status write
+// of anything but a check that composed the values and found the release in
+// sync (lastHandledReconcileAt after a failed HelmChart step, a condition
+// moving) changes it. No time is compared: only the end of a check changing,
+// and versions and status staying.
+// A finished check, read whole, becomes the one on record.
+func noteFluxCheck(st *actions.InstallationRollout, release string, fc *verify.FluxCheck) bool {
+	if fc == nil || fc.Written == "" || fc.Status == "" || fc.Checking || !fc.Settled {
+		return false
+	}
+	at := slices.IndexFunc(st.FluxChecks, func(s actions.FluxCheckSeen) bool { return s.Release == release })
+	seen := actions.FluxCheckSeen{Release: release, Sources: fc.Sources, Generation: fc.Generation, Status: fc.Status, Written: fc.Written}
+	if at < 0 {
+		st.FluxChecks = append(st.FluxChecks, seen)
+		return false
+	}
+	prev := st.FluxChecks[at]
+	st.FluxChecks[at] = seen
+	return fc.InSync && prev.Sources == fc.Sources && prev.Generation == fc.Generation && prev.Status == fc.Status && prev.Written != fc.Written
+}
+
+// valuesSeenMargin is how long after a watch first read the merged values a
+// release has to be deployed to have been made from them: helm-controller
+// composes the values seconds before Helm deploys the release, and Flux's
+// times are whole seconds.
+const valuesSeenMargin = time.Minute
+
+// noteValuesSeen keeps on stage st when a watch first read the values
+// release reads as the ones merge merged, for a merge whose release that ran
+// at it is on record nowhere, and answers it: recorded now on the first such
+// read, nil while they are not the merged ones. A read that finds other
+// values drops the record, so a release made from them proves nothing; a
+// read that could not read them keeps it.
+func noteValuesSeen(st *actions.InstallationRollout, release, merge string, ch verify.Check, merged bool) *time.Time {
+	at := slices.IndexFunc(st.ValuesSeen, func(v actions.ValuesSeen) bool { return v.Release == release && v.PullRequest == merge })
+	switch {
+	case merged && at >= 0:
+		return &st.ValuesSeen[at].At
+	case merged:
+		st.ValuesSeen = append(st.ValuesSeen, actions.ValuesSeen{Release: release, PullRequest: merge, At: now().Truncate(time.Second)})
+		return &st.ValuesSeen[len(st.ValuesSeen)-1].At
+	case at >= 0 && ch.Mark != verify.NotChecked:
+		st.ValuesSeen = slices.Delete(st.ValuesSeen, at, at+1)
+	}
+	return nil
 }
 
 // recordBaselines records on stage st, for each of its merged pull requests
@@ -327,7 +417,10 @@ func installedAfter(ch verify.Check, mergedAt time.Time) bool {
 // was deployed after the merge's second, carries values of another digest
 // than base, and the values the HelmRelease reads are the merged ones
 // (readsMerged). Without a base the values that ran at the merge are not
-// known, and nothing proves the newest release's are new. A base of version
+// known: only a release deployed past seen, when a watch first read the
+// merged values as the ones the HelmRelease reads (noteValuesSeen), plus
+// valuesSeenMargin, proves them, since Flux made it from values that were
+// already the merged ones; seen is nil while they are not. A base of version
 // 0 says no release ran at the merge, so there is no digest to tell old
 // values by: the values the HelmRelease reads alone prove it. Another digest
 // alone is no proof either: a release Flux ran after the merge and before
@@ -339,7 +432,7 @@ func installedAfter(ch verify.Check, mergedAt time.Time) bool {
 // before the merged ones were written. Whether the values are the merged
 // ones is merged (readsMerged); values the person may not read wait as
 // unread: the bound does not count them.
-func releaseWait(object string, pr actions.PullRequest, ch verify.Check, base *actions.ReleaseBaseline, merged bool) rolloutWait {
+func releaseWait(object string, pr actions.PullRequest, ch verify.Check, base *actions.ReleaseBaseline, seen *time.Time, merged bool) rolloutWait {
 	newest := ch.Releases[0]
 	var mergedAt time.Time
 	if pr.MergedAt != nil {
@@ -356,6 +449,13 @@ func releaseWait(object string, pr actions.PullRequest, ch verify.Check, base *a
 		return rolloutWait{what: fmt.Sprintf("%s runs release v%d, deployed at %s, before %s", object, newest.Version, newest.Deployed.UTC().Format(time.RFC3339), merge)}
 	}
 	if base == nil {
+		if seen != nil {
+			proof := seen.Add(valuesSeenMargin)
+			if newest.Deployed.After(proof) {
+				return rolloutWait{}
+			}
+			return rolloutWait{what: fmt.Sprintf("%s runs release v%d since %s, and the release that ran at the merge is neither in its history nor on record; it reads the merged values since %s, so a release deployed after %s proves them", object, newest.Version, merge, seen.UTC().Format(time.RFC3339), proof.UTC().Format(time.RFC3339))}
+		}
 		return rolloutWait{what: fmt.Sprintf("%s runs release v%d since %s, and the release that ran at the merge is neither in its history nor on record: whether its values are new is not known", object, newest.Version, merge)}
 	}
 	if base.Version != 0 && newest.ConfigDigest == base.ConfigDigest {
@@ -482,8 +582,8 @@ func repositoryOf(url string) string {
 		return ""
 	}
 	owner := parts[len(parts)-2]
-	if i := strings.LastIndex(owner, ":"); i >= 0 {
-		owner = owner[i+1:]
+	if _, after, found := strings.CutLast(owner, ":"); found {
+		owner = after
 	}
 	return owner + "/" + parts[len(parts)-1]
 }

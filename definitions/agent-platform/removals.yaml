@@ -46,6 +46,13 @@
 # keeps the key from the record as it keeps one of kind kept; once the render lacks it, the key goes for the reason
 # given. It holds a removal that comes with a chart release the installation may not run yet.
 removals:
+  # --- M49 — the shared defaults derive muster's private OIDC discovery from managementCluster.private ---
+  # The record's private flag is managementCluster.private, so the shared default's value is the record's.
+  - key: configmap:muster.muster.oauth.server.dex.allowPrivateIPOIDC
+    kind: template
+    reason: >-
+      Removed: muster's dex.allowPrivateIPOIDC repeats the shared default, which derives it from managementCluster.private, the same flag
+      that marks the installation private · M49
   # --- M48 — the platform Valkey's Secret is named after the Valkey ---
   - key: extras:agent-platform/secrets/muster-valkey-credentials.yaml
     kind: deleted-file
@@ -167,6 +174,11 @@ removals:
     reason: >-
       Kept: the shared Substrate worker budget is sized for this installation's actor limits and runtime overhead; it stays until the definition
       renders worker resources from an input or the shared defaults derive that budget
+  - key: configmap:kagent.substrateWorkerPool.template.tolerations
+    kind: kept
+    reason: >-
+      Kept: the Substrate workers tolerate the taint of a NodePool of the installation's own here; they stay until the definition renders the
+      workers' placement from an input
   - key: configmap:muster.muster.oauth.server.dex.connectorId
     kind: kept
     reason: "Kept: muster's Dex login connector is pinned here; the shared defaults pick one connector for every Giant Swarm installation, which this installation's Dex may lack, so the pin stays until they choose per installation · M27"
