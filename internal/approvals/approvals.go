@@ -1,6 +1,8 @@
 // Package approvals is the manager's client of klaus-gateway's Team review:
 // one review per action, posted to the capability-owning team's channel,
-// and the results posted into the review's thread as the action moves; an
+// and the results posted into the review's thread as the action moves (one
+// that makes a review nobody decided moot closes it, the message shortened
+// to the outcome); an
 // action that needs no review is told to the team's standup channel as a
 // notice, and a change applied on a customer installation to the Account
 // Engineers' channel. The client authenticates with the
@@ -188,6 +190,15 @@ func (c *Client) Result(ctx context.Context, reviewID, text, link string) error 
 		body["link"] = link
 	}
 	return c.do(ctx, "/reviews/"+reviewID+"/results", body, nil)
+}
+
+// Close posts text into the review's thread and closes the review with
+// outcome, one line of plain text: the gateway takes the buttons away and
+// shortens the message to the outcome, for a review nobody decided (one
+// decided already keeps its message). ErrGone when the gateway no longer
+// holds the review.
+func (c *Client) Close(ctx context.Context, reviewID, text, outcome string) error {
+	return c.do(ctx, "/reviews/"+reviewID+"/results", map[string]string{"text": text, "outcome": outcome}, nil)
 }
 
 func (c *Client) do(ctx context.Context, path string, body, out any) error {
