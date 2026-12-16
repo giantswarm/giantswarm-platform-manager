@@ -1595,13 +1595,13 @@ func (x *executor) drift(ctx context.Context, c *Check, p render.Probe) ([]Diffe
 		if x.opts.Rollout {
 			c.Releases, c.Created = releasesOf(obj), createdOf(obj)
 		}
-		live, composed, versions, err := x.helmReleaseValues(ctx, p.Namespace, obj)
+		live, composed, contents, err := x.helmReleaseValues(ctx, p.Namespace, obj)
 		if err != nil {
 			return nil, err
 		}
 		if x.opts.Rollout {
 			c.CarriesValues = carriesValues(c.Releases, composed)
-			c.FluxCheck = x.fluxCheck(ctx, p, obj, versions)
+			c.FluxCheck = x.fluxCheck(ctx, p, obj, contents)
 		}
 		diffs = x.differences(object, "", x.lv.values, live)
 		diffs = append(diffs, x.unrendered(object, "", live, diffs)...)
@@ -1771,15 +1771,15 @@ func WrittenAs(capability string, written map[string]string, d Difference) bool 
 // composed as helm-controller composes them for its release
 // (fluxcd/pkg/chartutil ChartValuesFromReferences), nil where a source is one
 // this read does not compose: a Secret, a targetPath, a missing key that is
-// not optional.
+// not optional; and the digest of each ConfigMap's data, by "ConfigMap/name".
 func (x *executor) helmReleaseValues(ctx context.Context, namespace string, hr map[string]any) (map[string]string, common.Values, map[string]string, error) {
 	merged := map[string]any{}
 	composed := common.Values{}
-	versions := map[string]string{}
+	contents := map[string]string{}
 	sources, _ := dig(hr, "spec", "valuesFrom").([]any)
 	for _, s := range sources {
 		src, _ := s.(map[string]any)
-		if kind, _ := src["kind"].(string); kind != "ConfigMap" {
+		if kind, _ := src["kind"].(string); kind != configMapKind {
 			composed = nil
 			continue
 		}
@@ -1788,12 +1788,13 @@ func (x *executor) helmReleaseValues(ctx context.Context, namespace string, hr m
 		if key == "" {
 			key = "values.yaml"
 		}
-		cm, err := x.cluster().Get(ctx, namespace, "ConfigMap", name, Configuration)
+		cm, err := x.cluster().Get(ctx, namespace, configMapKind, name, Configuration)
 		if err != nil {
 			return nil, nil, nil, fmt.Errorf("valuesFrom ConfigMap %s: %w", name, err)
 		}
-		version, _ := dig(cm, "metadata", "resourceVersion").(string)
-		versions["ConfigMap/"+name] = version
+		if digest, err := plan.ConfigurationDigest(dig(cm, "data")); err == nil {
+			contents["ConfigMap/"+name] = digest
+		}
 		raw, present := dig(cm, "data", key).(string)
 		var doc map[string]any
 		if err := yaml.Unmarshal([]byte(raw), &doc); err != nil {
@@ -1826,7 +1827,7 @@ func (x *executor) helmReleaseValues(ctx context.Context, namespace string, hr m
 		}
 		out[kept.List] = digest
 	}
-	return out, composed, versions, nil
+	return out, composed, contents, nil
 }
 
 // composeValues lays one valuesFrom ConfigMap source (src, its data raw,
@@ -1856,18 +1857,19 @@ func composeValues(composed common.Values, src map[string]any, raw string, prese
 }
 
 // fluxCheck reads helm-controller's last check of HelmRelease p (obj as
-// read for its values, whose ConfigMaps were at versions): the versions of
-// its valuesFrom sources, the HelmRelease whole, the versions again. Nil
-// where a read fails or is refused, or a source changed between the reads,
-// those the values were read at included: such a read proves nothing.
-func (x *executor) fluxCheck(ctx context.Context, p render.Probe, obj map[string]any, versions map[string]string) *FluxCheck {
+// read for its values, whose ConfigMaps held data of digests contents): the
+// versions of its valuesFrom sources, the HelmRelease whole, the versions
+// again. Nil where a read fails or is refused, a source changed between the
+// reads, or a ConfigMap holds other data than the values were read from:
+// such a read proves nothing.
+func (x *executor) fluxCheck(ctx context.Context, p render.Probe, obj map[string]any, contents map[string]string) *FluxCheck {
 	refs, _ := dig(obj, "spec", "valuesFrom").([]any)
-	before, ok := x.sourceVersions(ctx, p.Namespace, refs)
+	before, data, ok := x.sourceVersions(ctx, p.Namespace, refs)
 	if !ok {
 		return nil
 	}
-	for source, version := range versions {
-		if before[source] != version {
+	for source, digest := range contents {
+		if data[source] != digest {
 			return nil
 		}
 	}
@@ -1875,7 +1877,7 @@ func (x *executor) fluxCheck(ctx context.Context, p render.Probe, obj map[string
 	if err != nil {
 		return nil
 	}
-	after, ok := x.sourceVersions(ctx, p.Namespace, refs)
+	after, _, ok := x.sourceVersions(ctx, p.Namespace, refs)
 	if !ok || !maps.Equal(before, after) {
 		return nil
 	}
@@ -1883,32 +1885,42 @@ func (x *executor) fluxCheck(ctx context.Context, p render.Probe, obj map[string
 }
 
 // sourceVersions are the resourceVersions of the valuesFrom sources refs, by
-// "kind/name", "-" for one the installation does not have; false where a
-// read fails or a source is of a kind helm-controller does not read.
-func (x *executor) sourceVersions(ctx context.Context, namespace string, refs []any) (map[string]string, bool) {
-	out := map[string]string{}
+// "kind/name", "-" for one the installation does not have, and the digest of
+// each ConfigMap's data; false where a read fails or a source is of a kind
+// helm-controller does not read. The sources are read whole (Manifest): the
+// kubernetes tool keeps the resourceVersion in no other shape, and masks a
+// Secret's values in every one.
+func (x *executor) sourceVersions(ctx context.Context, namespace string, refs []any) (map[string]string, map[string]string, bool) {
+	versions, data := map[string]string{}, map[string]string{}
 	for _, r := range refs {
 		ref, _ := r.(map[string]any)
 		kind, _ := ref["kind"].(string)
 		name, _ := ref["name"].(string)
-		if kind != "ConfigMap" && kind != "Secret" {
-			return nil, false
+		if kind != configMapKind && kind != "Secret" {
+			return nil, nil, false
 		}
-		obj, err := x.cluster().Get(ctx, namespace, kind, name, Configuration)
+		obj, err := x.cluster().Get(ctx, namespace, kind, name, Manifest)
 		switch {
 		case errors.Is(err, ErrNotFound):
-			out[kind+"/"+name] = "-"
+			versions[kind+"/"+name] = "-"
 			continue
 		case err != nil:
-			return nil, false
+			return nil, nil, false
 		}
 		version, _ := dig(obj, "metadata", "resourceVersion").(string)
 		if version == "" {
-			return nil, false
+			return nil, nil, false
 		}
-		out[kind+"/"+name] = version
+		versions[kind+"/"+name] = version
+		if kind == configMapKind {
+			digest, err := plan.ConfigurationDigest(dig(obj, "data"))
+			if err != nil {
+				return nil, nil, false
+			}
+			data[kind+"/"+name] = digest
+		}
 	}
-	return out, true
+	return versions, data, true
 }
 
 // joinVersions is versions as FluxCheck.Sources: "kind/name=version" sorted,
@@ -1920,6 +1932,9 @@ func joinVersions(versions map[string]string) string {
 	}
 	return strings.Join(out, ",")
 }
+
+// configMapKind is the kind of a ConfigMap, a valuesFrom source.
+const configMapKind = "ConfigMap"
 
 // helmControllerManager is the field manager helm-controller writes a
 // HelmRelease's status as.
