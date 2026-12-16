@@ -82,6 +82,40 @@ func TestPrivatePlatformTargetTunnels(t *testing.T) {
 	}
 }
 
+// A private target is tunnelled to its agentgateway when the portal proxies
+// its agent platform or when it runs one, whose agentgateway serves muster's
+// /mcp to the portal; a browse-only target, and one without the agent
+// platform the portal does not proxy, are not.
+func TestAgentgatewayTunnelledWhereThePlatformRuns(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		target Target
+		want   bool
+	}{
+		{name: "proxied", target: Target{PlatformProxied: true}, want: true},
+		{name: "agent platform", target: Target{AgentPlatform: true}, want: true},
+		{name: "agent platform, browse-only", target: Target{AgentPlatform: true, BrowseOnly: true}, want: false},
+		{name: "MCP servers alone", target: Target{ClusterMCPServers: true}, want: false},
+		{name: "neither", target: Target{}, want: false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			tc.target.Installation, tc.target.Private = "x", true
+			var got bool
+			for _, a := range tc.target.tunnelledApps() {
+				if a.name == "agentgateway" {
+					got = true
+					if a.port != 8080 || a.probe != "/healthz" {
+						t.Errorf("agentgateway tunnel: %+v", a)
+					}
+				}
+			}
+			if got != tc.want {
+				t.Errorf("agentgateway tunnelled = %v, want %v", got, tc.want)
+			}
+		})
+	}
+}
+
 // A target's Dex registers one connector per hub that brokers into it, and
 // only one of an organisation's hubs carries the organisation's plain name:
 // the target's first hub (the registry's, where it is one) names

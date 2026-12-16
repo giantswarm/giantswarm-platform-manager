@@ -11,6 +11,7 @@ import (
 
 const a2aFixtureConnector = "a2a-outside"
 const a2aFixtureApplication = "application"
+const a2aFixtureStaff = "staff"
 const a2aEmailUsernames = "email"
 const a2aFieldBaseDomain = "baseDomain"
 
@@ -23,7 +24,7 @@ func a2aEntryInput(t *testing.T) (map[string]any, map[string]string) {
 	}
 	input["klausGateway"] = map[string]any{"a2aServer": map[string]any{
 		"enabled":           true,
-		"staffConnectors":   []any{"staff"},
+		"staffConnectors":   []any{a2aFixtureStaff},
 		"exchangeSecretRef": map[string]any{fieldName: "a2a-exchange", fieldKey: "client-secret"},
 		"issuers": []any{map[string]any{
 			fieldName: "outside", "issuer": "https://identity.example.com", "audience": a2aFixtureApplication, "connectorId": a2aFixtureConnector,
@@ -84,7 +85,7 @@ func TestA2AEntryWithoutSlack(t *testing.T) {
 	require.Equal(t, []string{a2aExchangeGrant}, dex.OIDC.ExtraStaticClients[a2aExchangeClient].GrantTypes)
 	require.Equal(t, []string{a2aFixtureConnector}, dex.OIDC.ExtraStaticClients[a2aExchangeClient].AllowedConnectors)
 	for _, name := range []string{"gitopsui", "grafana", "gsCLIAuth", "happa", a2aAuthenticatorKey, "mcpCapi", "mcpKubernetes", "mcpPrometheus", "muster"} {
-		require.Equal(t, []string{"staff"}, dex.OIDC.StaticClients[name].AllowedConnectors)
+		require.Equal(t, []string{a2aFixtureStaff}, dex.OIDC.StaticClients[name].AllowedConnectors)
 	}
 	require.Contains(t, dex.OIDC.StaticClients[a2aAuthenticatorKey].TrustedPeers, a2aExchangeClient)
 	connector := mapValue(mapValue(mapValue(mapValue(parsed.dexPatch(), "oidc").(render.Map), "giantswarm").(render.Map), "connectors").(render.Map), a2aFixtureConnector).(render.Map)
@@ -269,4 +270,21 @@ func TestA2AEntryRefusesBroadUsersWithoutViewers(t *testing.T) {
 	input["tenants"].(map[string]any)["platform"].(map[string]any)["users"] = []any{map[string]any{fieldKind: subjectGroup, fieldName: groupAuthenticated}}
 	_, err := Parse(input)
 	require.ErrorContains(t, err, "broad system groups at tenants.platform.users")
+}
+
+// TestA2AEntryKeepsCredentialAPIGrants renders credential-api's Dex client
+// with its own grants beside the A2A entry: only the extra clients without
+// grants of their own take the staff grants.
+func TestA2AEntryKeepsCredentialAPIGrants(t *testing.T) {
+	input, _ := a2aEntryInput(t)
+	input["installation"].(map[string]any)["collectionsStage"] = stageTesting
+	input["credentialApi"] = map[string]any{keyEnabled: true}
+	parsed, err := Parse(input)
+	require.NoError(t, err)
+	clients := mapValue(mapValue(parsed.dexPatch(), "oidc").(render.Map), "extraStaticClients").(render.Map)
+	credentialAPI := mapValue(clients, componentCredentialAPI).(render.Map)
+	require.Equal(t, []string{a2aAuthorizationCodeGrant}, mapValue(credentialAPI, "grantTypes"))
+	require.Equal(t, []string{a2aFixtureStaff}, mapValue(credentialAPI, "allowedConnectors"))
+	kagent := mapValue(clients, componentKagent).(render.Map)
+	require.Equal(t, a2aStaffGrants(), mapValue(kagent, "grantTypes"))
 }

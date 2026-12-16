@@ -12,7 +12,6 @@ package main
 
 import (
 	"context"
-	"errors"
 	"flag"
 	"fmt"
 	"log/slog"
@@ -22,7 +21,6 @@ import (
 	"syscall"
 
 	"github.com/giantswarm/mcp-oauth/oauthconfig"
-	"github.com/giantswarm/mcp-oauth/requeststate"
 	urlelicitationmcpgo "github.com/giantswarm/mcp-toolkit/urlelicitation/mcpgo"
 
 	"github.com/giantswarm/giantswarm-platform-manager/internal/actions"
@@ -192,7 +190,6 @@ func urlElicitor(log *slog.Logger) (*tools.URLElicitor, error) {
 		return nil, nil
 	}
 	return urlelicitationmcpgo.New(sealer,
-		urlelicitationmcpgo.WithExpired(func(err error) bool { return errors.Is(err, requeststate.ErrExpired) }),
 		urlelicitationmcpgo.WithLogger(log),
 	)
 }
