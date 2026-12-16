@@ -1313,8 +1313,8 @@ func TestPrivateInstallationLiftsMusterGuards(t *testing.T) {
 			}
 			server := values["muster"].(map[string]any)["muster"].(map[string]any)["oauth"].(map[string]any)["server"].(map[string]any)
 			dex, _ := server["dex"].(map[string]any)
-			if allowed, _ := dex["allowPrivateIPOIDC"].(bool); allowed != private {
-				t.Errorf("dex.allowPrivateIPOIDC %v, want %v", allowed, private)
+			if _, ok := dex["allowPrivateIPOIDC"]; ok {
+				t.Errorf("dex.allowPrivateIPOIDC rendered; the shared default derives it from managementCluster.private")
 			}
 			for _, flag := range flags {
 				if strings.Contains(patch, flag) != private {
@@ -1945,4 +1945,36 @@ func TestAgentModelsProbe(t *testing.T) {
 // appSecret is the github.app.secretName choice naming a GitHub App's Secret.
 func appSecret(name string) map[string]any {
 	return map[string]any{"app": map[string]any{"secretName": name}}
+}
+
+// Pinned to on-demand capacity, the singletons tolerate the on-demand pool's
+// taint, so Karpenter sizes that pool with their soft scheduling rules kept;
+// on any capacity the render names no placement at all.
+func TestOnDemandSingletonsTolerateThePoolsTaint(t *testing.T) {
+	for _, tc := range []struct {
+		capacity string
+		want     string
+	}{
+		{capacity: capacityOnDemand, want: "scheduling:\n  singletons:\n    nodeSelector:\n      karpenter.sh/capacity-type: on-demand\n    tolerations:\n      - key: giantswarm.io/on-demand\n        operator: Exists\n"},
+		{capacity: "any"},
+	} {
+		t.Run(tc.capacity, func(t *testing.T) {
+			input, secrets := loadInput(t, shapeGiantswarmOwned)
+			input["scheduling"] = map[string]any{keyCapacity: tc.capacity}
+			result, err := Render(input, secrets, render.ModeCommit)
+			if err != nil {
+				t.Fatal(err)
+			}
+			patch := string(result.Tree()["giantswarm/giantswarm-configs/installations/gopher/apps/agent-platform/configmap-values.yaml.patch"])
+			if tc.want == "" {
+				if strings.Contains(patch, "\nscheduling:\n") {
+					t.Errorf("any capacity renders a placement:\n%s", patch)
+				}
+				return
+			}
+			if !strings.Contains(patch, tc.want) {
+				t.Errorf("the patch lacks %q:\n%s", tc.want, patch)
+			}
+		})
+	}
 }

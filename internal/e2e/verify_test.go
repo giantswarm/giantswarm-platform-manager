@@ -686,7 +686,7 @@ func TestVerifyCapabilityFromTheRecord(t *testing.T) {
 // the serving choice: the render from the choice on record, no action.
 func birchByHand(t *testing.T, st *stack, c *client.Client, serving bool) {
 	t.Helper()
-	st.ghs.addFile(acmeConfigs, installations.ConfigPatchPath(birch), "codename: birch\nbase: acme.test\nagentPlatform:\n  kagentApiV2: true\n")
+	st.ghs.addFile(acmeConfigs, installations.ConfigPatchPath(birch), "codename: birch\nbase: acme.test\nmanagementCluster:\n  private: true\nagentPlatform:\n  kagentApiV2: true\n")
 	st.ghs.addFile(acmeMCs, installations.ClusterAppManifestPath(birch), clusterAppManifest(birch, "cluster-aws", "10.3.0", true))
 	putOnRecord(t, st, c, birch, map[string]any{"modelServing": map[string]any{enabledKey: serving}})
 }

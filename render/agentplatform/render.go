@@ -359,8 +359,13 @@ func (in *Input) configmapPatch() render.Map {
 		m = append(m, e("networkPolicy", render.Map{e("mcpBackends", in.mcpBackends())}))
 	}
 	if in.singletonsOnDemand() {
+		// The on-demand pool's nodes carry a soft taint; Karpenter sizes a new
+		// node for a pod that does not tolerate it without the pod's soft
+		// scheduling rules. A toleration only admits: where no node carries
+		// the taint it changes nothing.
 		m = append(m, e("scheduling", render.Map{e("singletons", render.Map{
 			e("nodeSelector", render.Map{e(karpenterCapacityType, capacityOnDemand)}),
+			e("tolerations", []render.Map{{e("key", onDemandTaint), e("operator", "Exists")}}),
 		})}))
 	}
 	users := render.Map{e("default", render.Map{e("passwordKey", "valkey-password")})}
@@ -379,6 +384,9 @@ func (in *Input) configmapPatch() render.Map {
 
 // The label Karpenter puts a node's capacity type in, and its on-demand value.
 const karpenterCapacityType, capacityOnDemand = "karpenter.sh/capacity-type", "on-demand"
+
+// onDemandTaint is the taint of the on-demand NodePool's nodes.
+const onDemandTaint = "giantswarm.io/on-demand"
 
 // singletonsOnDemand says whether the stateful singletons are pinned to
 // Karpenter's on-demand capacity (scheduling.singletonsCapacity).
@@ -519,22 +527,18 @@ func (in *Input) musterValues() render.Map {
 	if in.IdentityCheckConnectors != nil {
 		dex = append(dex, e("identityCheckConnectors", in.IdentityCheckConnectors))
 	}
-	// Private ingress can coexist with a public management cluster, so the
-	// installation's private flag determines whether Dex is reachable privately.
+	if in.Installation.Private && in.klausGateway() {
+		base := "https://" + in.host("agentgateway")
+		client := render.ClientMetadata{ClientID: base + "/auth/slack/client.json", ClientName: "klaus-gateway", ClientURI: "https://github.com/giantswarm/klaus-gateway", RedirectURIs: []string{base + "/auth/slack/callback"}}
+		server = append(server, e("preRegisteredClientMetadata", []render.Map{client.Map()}))
+	}
+	if len(dex) > 0 {
+		server = append(server, e("dex", dex))
+	}
 	if in.Installation.Private {
-		if in.klausGateway() {
-			base := "https://" + in.host("agentgateway")
-			client := render.ClientMetadata{ClientID: base + "/auth/slack/client.json", ClientName: "klaus-gateway", ClientURI: "https://github.com/giantswarm/klaus-gateway", RedirectURIs: []string{base + "/auth/slack/callback"}}
-			server = append(server, e("preRegisteredClientMetadata", []render.Map{client.Map()}))
-		}
-		dex = append(dex, e("allowPrivateIPOIDC", true))
 		server = append(server,
-			e("dex", dex),
 			e("allowPrivateIPClientMetadataHosts", []string{in.host("agentgateway")}),
 			e("allowPrivateIPRedirectURIs", true))
-	}
-	if !in.Installation.Private && len(dex) > 0 {
-		server = append(server, e("dex", dex))
 	}
 	server = append(server, e("trustedAudiences", in.musterAudiences()))
 	if in.portalGitHub() || in.hasManagerGrantExchange() {
@@ -580,6 +584,9 @@ func (in *Input) musterValues() render.Map {
 	}
 	if outbound := in.privateHostsValues(); outbound != nil {
 		muster = append(muster, e("outbound", outbound))
+	}
+	if in.MusterSessionCatalogueTTL != "" {
+		muster = append(muster, e("aggregator", render.Map{e("sessionCatalogueTTL", in.MusterSessionCatalogueTTL)}))
 	}
 	out := render.Map{e("muster", append(muster, e("oauth", oauth)))}
 	rbac := in.connectorAdmins()
@@ -683,7 +690,8 @@ func (in *Input) dexPatch() render.Map {
 	if in.credentialAPI() {
 		extra = append(extra, render.Map{e("id", componentCredentialAPI), e("name", componentCredentialAPI),
 			e("secretRef", dexClientRef(componentCredentialAPI)),
-			e("redirectURIs", []string{in.credentialAPIRedirectURI()})})
+			e("redirectURIs", []string{in.credentialAPIRedirectURI()}),
+			e("grantTypes", credentialAPIGrants())})
 	}
 	extra = append(extra, in.exchange().DexClients()...)
 	for _, t := range in.federationLogins() {
