@@ -93,8 +93,8 @@ spec:
 
 // portalConfig renders the hub's app-config ConfigMap with gs.installations.
 // privateFixture is the installation the hub's portal reaches through the
-// tunnel on the hub (its Kubernetes cluster entry names the tunnel's Service):
-// the record's private flag.
+// tunnel on the hub (its Kubernetes cluster entry names the tunnel's Service);
+// its config.yaml.patch sets managementCluster.private.
 const privateFixture = birch
 
 // hubPortalClientID is the opaque id of the hub portal's Dex client on record;
@@ -264,7 +264,7 @@ func fixtures(g *fakeGitHub) {
 	})
 	g.addRepo(acmeConfigs, map[string]string{
 		installations.ConfigPatchPath(alder):   "codename: alder\nbase: acme.test\n",
-		installations.ConfigPatchPath(birch):   "codename: birch\nbase: acme.test\n",
+		installations.ConfigPatchPath(birch):   "codename: birch\nbase: acme.test\nmanagementCluster:\n  private: true\n",
 		installations.ConfigPatchPath("rowan"): "codename: rowan\nbase: acme.test\nservices:\n  muster:\n    clientId: muster-rowan\ngatewayApi:\n  clusterIssuer: private-example\n",
 		// birch's muster trusts a client on record in that list only; its authenticator trusts a peer on record in that list only.
 		installations.Capabilities()[0].EnabledMarker(birch): "muster:\n  muster:\n    oauth:\n      server:\n        trustedAudiences:\n          - dex-k8s-authenticator\n          - " + birchPortalClientID + "\n",

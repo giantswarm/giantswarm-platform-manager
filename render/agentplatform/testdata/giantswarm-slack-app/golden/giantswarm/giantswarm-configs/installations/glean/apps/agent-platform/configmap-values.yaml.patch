@@ -115,7 +115,6 @@ muster:
           identityCheckConnectors:
             - giantswarm-ad
             - giantswarm-gazelle-oidc
-          allowPrivateIPOIDC: true
         allowPrivateIPClientMetadataHosts:
           - agentgateway.glean.example.io
         allowPrivateIPRedirectURIs: true
