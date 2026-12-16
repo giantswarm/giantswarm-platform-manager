@@ -1196,6 +1196,25 @@
           ],
           "description": "Run credential-api (components.credential-api.enabled, the meta chart 4.188.0 or later, which installs credential-api 0.2). On, the configmap patch turns the component on with the installation's name; Dex gets the client credential-api with the redirect URI https://credentials.<domain>/credentials/callback, trusted by dex-k8s-authenticator so its sign-in asks for the person's Kubernetes token; the platform Valkey gets the ACL user credential-api, limited to its own keys (credential-api:*) and GET, SET, GETDEL and DEL, its password read by the Valkey HelmRelease from the Secret credential-api-valkey in the Flux namespace (valuesFrom), so valkey-credentials is not touched and a change of the password rolls the Valkey; and the extras carry the namespace agent-platform-credential-api with the Secret credential-api (client-secret, session-key, valkey-url with the user credential-api, and its credentials revision, also held by the Secret credential-api-credentials-revision in the Flux namespace, which the credential-api HelmRelease reads into a pod annotation, so a rotation of any of its values rolls the pods). The 4 chart line only, and a meta chart this installation resolves at or above 4.188.0; refused otherwise. Read back from the configmap patch on record, so a reconcile keeps it."
         },
+        "commit": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "recipients": {
+              "title": "Credential commit recipients",
+              "type": "array",
+              "default": [],
+              "uniqueItems": true,
+              "items": {"type": "string", "pattern": "^age1[02-9ac-hj-np-z]{58}$"},
+              "x-source": "person",
+              "x-readback": {"file": "configmap", "key": "credential-api.commit.recipients"},
+              "x-requires": "credentialApi.enabled",
+              "x-feature": "secrets",
+              "x-renders": ["configmap:credential-api.commit.recipients"],
+              "description": "The age public recipients credential-api may encrypt for in commit mode. Use the approved keys from the repository's SOPS rules for credential files. An empty list disables commit mode. The installation's allowlist is read back from the configmap patch on record."
+            }
+          }
+        },
         "managers": {
           "title": "credential-api's managers",
           "type": "object",
