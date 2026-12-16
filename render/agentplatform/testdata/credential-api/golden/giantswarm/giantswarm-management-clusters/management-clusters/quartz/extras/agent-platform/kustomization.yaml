@@ -47,6 +47,16 @@ patches:
       kind: Secret
       name: credential-api-credentials-revision
   - patch: |-
+      apiVersion: v1
+      kind: Secret
+      metadata:
+        name: skill-manager-valkey
+        labels:
+          reconcile.fluxcd.io/watch: Enabled
+    target:
+      kind: Secret
+      name: skill-manager-valkey
+  - patch: |-
       - op: replace
         path: /spec/ref/semver
         value: ">=4.0.0-0 <5.0.0-0"

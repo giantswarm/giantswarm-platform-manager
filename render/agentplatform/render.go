@@ -290,6 +290,10 @@ func (in *Input) configmapPatch() render.Map {
 		components = withValuesFromRefs(components, componentValkey, credentialAPIValkeyRefs())
 		components = withValuesFromRefs(components, componentCredentialAPI, revisionRefs(credentialAPIRevisionSecret, credentialAPIRevisionAnnotation))
 	}
+	if in.skillManager() {
+		components = withValuesFromRefs(components, componentValkey, skillManagerValkeyRefs())
+		components = withValuesFromRefs(components, componentSkillManager, revisionRefs(skillManagerValkeySecret, "podAnnotations.skill-manager-valkey-revision"))
+	}
 	components = in.componentHolds(components)
 	m = append(m, e("components", components))
 
@@ -374,6 +378,9 @@ func (in *Input) configmapPatch() render.Map {
 		// credentialAPIValkeySecret (credentialAPIValkeyRefs), and Flux lets
 		// spec.values win over valuesFrom.
 		users = append(users, e(credentialAPIValkeyUser, render.Map{e("permissions", credentialAPIValkeyPermissions)}))
+	}
+	if in.skillManager() {
+		users = append(users, e(skillManagerValkeyUser, render.Map{e("permissions", "resetchannels -@all")}))
 	}
 	m = append(m, e("valkey", render.Map{e("valkey", render.Map{e("auth", render.Map{
 		e("usersExistingSecret", valkeySecret),
@@ -687,6 +694,9 @@ func (in *Input) dexPatch() render.Map {
 	if in.portalClient() {
 		extra = append(extra, in.portalDexClient())
 	}
+	if in.skillManager() {
+		extra = append(extra, in.skillManagerDexClientEntry())
+	}
 	if in.credentialAPI() {
 		extra = append(extra, render.Map{e("id", componentCredentialAPI), e("name", componentCredentialAPI),
 			e("secretRef", dexClientRef(componentCredentialAPI)),
@@ -912,6 +922,9 @@ func (in *Input) platformExtras(r *render.Result, repo render.Repository, dir st
 		if in.credentialAPI() {
 			watched = append(watched, credentialAPIValkeySecret, credentialAPIRevisionSecret)
 		}
+		if in.skillManager() {
+			watched = append(watched, skillManagerValkeySecret)
+		}
 		for _, name := range watched {
 			k.Patches = append(k.Patches, patch{
 				Patch:  strings.TrimRight(render.WatchPatch(name), "\n"),
@@ -953,7 +966,6 @@ func (in *Input) platformExtras(r *render.Result, repo render.Repository, dir st
 	if in.musterRevision() {
 		oauthKeys = append(oauthKeys, render.GeneratedKey("credentials-revision", revision, render.Alphanumeric, revisionLength))
 		valkeyKeys = append(valkeyKeys, render.GeneratedKey(revisionKey, revision, render.Alphanumeric, revisionLength))
-		// Every value of the two Secrets rolls muster's consumers with the revision.
 		r.Revision(revision, oauthKeys...)
 		r.Revision(revision, valkeyKeys...)
 	}
@@ -964,6 +976,7 @@ func (in *Input) platformExtras(r *render.Result, repo render.Repository, dir st
 			render.GeneratedKey(revisionKey, revision, render.Alphanumeric, revisionLength)))
 	}
 	add(dexClientSecretFile("muster"), dexClientSecret("muster", in.generatedName("muster-dex-client-secret")))
+	in.skillManagerSecrets(r, add)
 	if in.kagent() {
 		proxyKeys := []render.SecretKey{
 			render.ValueKey("client-id", "kagent"),
