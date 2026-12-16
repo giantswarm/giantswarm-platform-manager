@@ -186,6 +186,9 @@ scheduling:
   singletons:
     nodeSelector:
       karpenter.sh/capacity-type: on-demand
+    tolerations:
+      - key: giantswarm.io/on-demand
+        operator: Exists
 valkey:
   valkey:
     auth:

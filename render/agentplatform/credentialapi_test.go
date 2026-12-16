@@ -39,7 +39,6 @@ func TestCredentialAPIRefusals(t *testing.T) {
 	}{
 		{"managers without the switch", func(m map[string]any) { managers(m)[keyEnabled] = false }, inputCredentialAPI},
 		{"a chart hold below the release", func(m map[string]any) { m["versions"] = map[string]any{"chart": "~4.186.0"} }, credentialAPIChart},
-		{"stable releases only", func(m map[string]any) { delete(m["installation"].(map[string]any), "collectionsStage") }, "release candidate"},
 		{"a user that is no ServiceAccount", func(m map[string]any) {
 			managers(m)[keyManagers] = map[string]any{"system:serviceaccount:model-manager": []any{modelPrefix}}
 		}, "system:serviceaccount:model-manager"},
@@ -59,6 +58,12 @@ func TestCredentialAPIRefusals(t *testing.T) {
 		_, err := Render(input, secrets, render.ModeCommit)
 		if !errors.Is(err, ErrInput) || !strings.Contains(err.Error(), "the 4 chart line") {
 			t.Fatalf("got %v, want the 4 chart line's refusal", err)
+		}
+	})
+	t.Run("stable releases only render it", func(t *testing.T) {
+		input := credentialAPIInput(t, func(m map[string]any) { delete(m["installation"].(map[string]any), "collectionsStage") })
+		if _, err := Render(input, nil, render.ModeCommit); err != nil {
+			t.Fatalf("got %v, want credential-api rendered from the stable %s", err, credentialAPIChart)
 		}
 	})
 	for _, c := range cases {
