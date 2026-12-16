@@ -34,9 +34,7 @@ func withSignIns(t *testing.T) func(*tools.Deps) {
 	require.NoError(t, err)
 	sealer, err := requeststate.New(ring)
 	require.NoError(t, err)
-	elicitor, err := urlelicitationmcpgo.New(sealer, urlelicitationmcpgo.WithExpired(func(err error) bool {
-		return errors.Is(err, requeststate.ErrExpired)
-	}))
+	elicitor, err := urlelicitationmcpgo.New(sealer)
 	require.NoError(t, err)
 	return func(d *tools.Deps) { d.URLElicitations = elicitor }
 }
