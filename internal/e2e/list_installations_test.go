@@ -228,7 +228,7 @@ func fixtures(g *fakeGitHub) {
 		resource(hub, "example", "capa", "example.test") + resource(alder, "acme", "capa", "acme.test") + resource(birch, "acme", "capa", "acme.test") +
 		resource("rowan", "acme", "capa", "acme.test") + resource("willow", "umbrella", "capz", "umbrella.test") + resource(maple, "umbrella", "capz", "umbrella.test") + resource("oak", "sealed", "capa", "sealed.test")})
 	g.addRepo(hubMCs, map[string]string{
-		installations.PortalConfigPath(hub):             portalConfig(hub, alder, birch, "rowan", "willow", maple, "oak", "larch"),
+		installations.PortalConfigPath(hub):             strings.Replace(portalConfig(hub, alder, birch, rowan, "willow", maple, "oak", "larch"), "            "+rowan+":\n", "            "+rowan+":\n              agentPlatform:\n                muster: {enabled: false}\n                kagent: {enabled: false}\n", 1),
 		installations.ClusterAppManifestPath(hub):       clusterAppManifest(hub, "cluster-aws", "10.2.0", true),
 		installations.CollectionsKustomizationPath(hub): collectionsKustomization(platformDexApp),
 		extrasKustomizationPath(hub):                    extrasListingEverything,

@@ -58,6 +58,11 @@
                 "name": {"type": "string", "minLength": 1, "description": "The installation's name: its kagent entry and the name and provider of its muster entry derive from it."},
                 "baseDomain": {"type": "string", "minLength": 1, "description": "The installation's base domain: its muster's URL derives from it."}
               }}},
+            "agentPlatform": {"type": "object", "x-source": "registry", "x-feature": "portal", "x-renders": ["backstage:app-config:gs.installations.<name>.agentPlatform"], "description": "Agent Platform endpoints for the installations this portal lists. The platform marker supplies muster availability and component policy supplies kagent availability. Browse-only targets have neither route. Private targets brokered by the portal host use an agentgateway tunnel.", "additionalProperties": {"type": "object", "additionalProperties": false, "required": ["musterEnabled", "kagentEnabled"], "properties": {
+              "musterEnabled": {"type": "boolean", "description": "Renders muster.enabled, which controls derivation of the installation's Muster route in Backstage."},
+              "kagentEnabled": {"type": "boolean", "description": "Renders kagent.enabled, which controls derivation of the installation's kagent route in Backstage."},
+              "useAgentgatewayTunnel": {"type": "boolean", "description": "Renders agentgateway.origin for an eligible target reached through its agentgateway tunnel."}
+            }}},
             "serviceAccount": {"type": "string", "pattern": "^[a-z0-9]([-a-z0-9]*[a-z0-9])?$", "x-source": "registry", "description": "The ServiceAccount the portal's pods run as: the chart's name where the portal's values on record (management-clusters/<host>/extras/backstage/backstage/app-config.yaml, data.values) set one. Absent, the chart's default, backstage. The inline approval binds it (inlineApproval.enabled)."},
             "chartLine": {"type": "string", "x-source": "registry", "description": "The chart line the portal follows: the ref its directory kustomization (management-clusters/<host>/extras/backstage/backstage/kustomization.yaml) patches onto the fleet base's backstage OCIRepository — the customer-portal definition's chart.line (>=A <B, or >=A.B.C-0 following the release candidates) or a tag. Before backstage 1.1.0 the portal's agent-platform plugin composes the agent's HelmRelease itself and reads the agents' Flux identity from agentPlatform.fluxServiceAccountName, which the portal section then names (kagent-flux); from 1.1.0 agents are created through agent-manager and the key is not read. Absent when the kustomization patches no ref: a plan with kagent on an installation whose hosted portal carries none, or one of another form, is refused naming the file."}
             }
@@ -104,7 +109,6 @@
                   "installation": {"type": "string", "minLength": 1},
                   "baseDomain": {"type": "string", "minLength": 1},
                   "private": {"type": "boolean", "description": "The target's record: reached through Teleport, so this hub tunnels to it — a RemoteApp per tunnelled app on this hub and the app's tunnel entry among this hub's entries of teleport-fleet's tunnelport values; the tunnel's bots join by this hub's published service-account issuer (irsa.<base domain> on capa; another provider refuses a private target)."},
-                  "platformProxied": {"type": "boolean", "default": false, "x-source": "registry", "x-feature": "federation", "x-renders": ["extras:agent-platform/tunnelport/remoteapps.yaml (agentgateway-<name>)", "teleport:values:tunnelport.tunnels[agentgateway-<name>]"], "description": "The hub's portal proxies the target's agent platform: the app-config of a portal this installation brokers for lists the target under agentPlatform.kagent.installations, so the portal reaches the target's agentgateway (the kagent API v2 controller's gRPC listener, probed at /healthz) through the tunnel on this hub — a private target with it is tunnelled to it. No tunnel reaches the target's kagent UI or its oauth2-proxy. A private target the portal reaches through the kubernetes tunnel alone gets no agentgateway tunnel."},
                   "hubs": {"type": "array", "default": [], "items": {"type": "string", "minLength": 1}, "x-source": "registry", "x-feature": "federation", "x-renders": ["configmap:muster.muster.oauth.server.tokenExchangeBroker.targets.<name>.connectorId", "configmap:agent-platform-mcps.identityProviders.<name>.connectorId"], "description": "The hubs of this installation's organisation that broker into the target, this installation among them: the cluster-token broker of every portal on record that lists the target, of the installations the registry gives the same owning organisation, the registry's hub first where it is one, then by name. The target's Dex registers one connector per hub, and only one of an organisation's hubs can carry the organisation's plain name (the policy's federation.connector.first, <customer>-simple-oidc): the first hub listed here; every further hub of the same organisation carries its own (federation.connector.further, <customer>-<hub>-oidc). Empty, this installation alone brokers into the target and carries the plain name. A list that does not name this installation is refused at plan time."},
                   "servers": {"type": "array", "items": {"type": "string", "enum": ["kubernetes", "prometheus", "capi"]}, "uniqueItems": true, "x-source": "registry", "x-feature": "federation", "x-renders": ["configmap:agent-platform-mcps.mcpServers", "extras:agent-platform/tunnelport/*", "teleport:values:tunnelport.tunnels[<app>-<name>]"], "description": "The groups of the MCP servers the target runs: every platform server whose extras kustomization (management-clusters/<name>/extras/<server>/kustomization.yaml) the target's management-clusters repository carries. The hub federates these alone — one mcpServers entry each and, for a private target, one tunnelled app each; a server the target does not run is never registered. A target without a management-clusters repository on record is refused."},
                   "agentPlatform": {"type": "boolean", "x-source": "registry", "x-feature": "federation", "x-renders": ["extras:agent-platform/secrets/<name>-token-exchange-credentials.yaml"], "description": "The target runs the agent platform (its enabled marker, installations/<name>/apps/agent-platform/configmap-values.yaml.patch, is in its configs repository), whose render there holds the Dex side of this hub's token-exchange client: the two files share one generated value and are in two installations' plans, so each names the other and a plan that would draw the value on one side alone — creating it, or rotating it — is refused, naming the other side. A target without it and without clusterMcpServers keeps the client in its Dex by hand: the hub draws its side alone and a person puts the value there."},
@@ -286,6 +290,20 @@
           "x-feature": "runtime",
           "x-renders": ["configmap:kagent.controller.sessionIdleTTL"],
           "description": "How long an agent Session lives after its last activity before kagent deletes it, its workspace directory with it (kagent.controller.sessionIdleTTL, a Go duration such as 336h; 0 never deletes one). Running tasks and turns waiting for input never expire. None, the key is not written and the meta chart's default applies (336h, 14 days, since giantswarm/agent-platform#1021). The 4 chart line only, where the fleet policy runs kagent. Read back from the configmap patch on record, so a reconcile keeps it; typed (--input sessions.idleTTL=720h), it replaces it, and an empty one lifts it."
+        }
+      }
+    },
+    "muster": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "sessionCatalogueTTL": {
+          "type": "string",
+          "x-source": "person",
+          "x-readback": {"file": "configmap", "key": "muster.muster.aggregator.sessionCatalogueTTL"},
+          "x-feature": "tool-access",
+          "x-renders": ["configmap:muster.muster.aggregator.sessionCatalogueTTL"],
+          "description": "Maximum time Muster reuses an unchanged session tool catalogue, as a positive Go duration such as 10m. Requires a versions.components.muster hold at 5.79.0-rc.1 or later on the 5.x line, or 6.0.0-rc.80 or later on the 6.x line. Read back from the configmap patch on record. An empty value removes the setting so Muster uses its default."
         }
       }
     },
@@ -1177,6 +1195,25 @@
             "extras:agent-platform/secrets/dex-client-<clientId>-secret.yaml"
           ],
           "description": "Run credential-api (components.credential-api.enabled, the meta chart 4.188.0 or later, which installs credential-api 0.2). On, the configmap patch turns the component on with the installation's name; Dex gets the client credential-api with the redirect URI https://credentials.<domain>/credentials/callback, trusted by dex-k8s-authenticator so its sign-in asks for the person's Kubernetes token; the platform Valkey gets the ACL user credential-api, limited to its own keys (credential-api:*) and GET, SET, GETDEL and DEL, its password read by the Valkey HelmRelease from the Secret credential-api-valkey in the Flux namespace (valuesFrom), so valkey-credentials is not touched and a change of the password rolls the Valkey; and the extras carry the namespace agent-platform-credential-api with the Secret credential-api (client-secret, session-key, valkey-url with the user credential-api, and its credentials revision, also held by the Secret credential-api-credentials-revision in the Flux namespace, which the credential-api HelmRelease reads into a pod annotation, so a rotation of any of its values rolls the pods). The 4 chart line only, and a meta chart this installation resolves at or above 4.188.0; refused otherwise. Read back from the configmap patch on record, so a reconcile keeps it."
+        },
+        "commit": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "recipients": {
+              "title": "Credential commit recipients",
+              "type": "array",
+              "default": [],
+              "uniqueItems": true,
+              "items": {"type": "string", "pattern": "^age1[02-9ac-hj-np-z]{58}$"},
+              "x-source": "person",
+              "x-readback": {"file": "configmap", "key": "credential-api.commit.recipients"},
+              "x-requires": "credentialApi.enabled",
+              "x-feature": "secrets",
+              "x-renders": ["configmap:credential-api.commit.recipients"],
+              "description": "The age public recipients credential-api may encrypt for in commit mode. Use the approved keys from the repository's SOPS rules for credential files. An empty list disables commit mode. The installation's allowlist is read back from the configmap patch on record."
+            }
+          }
         },
         "managers": {
           "title": "credential-api's managers",

@@ -82,17 +82,16 @@ func TestPrivatePlatformTargetTunnels(t *testing.T) {
 	}
 }
 
-// A private target is tunnelled to its agentgateway when the portal proxies
-// its agent platform or when it runs one, whose agentgateway serves muster's
-// /mcp to the portal; a browse-only target, and one without the agent
-// platform the portal does not proxy, are not.
+// A private target is tunnelled to its agentgateway when it runs the agent
+// platform, whose agentgateway serves muster's /mcp and the kagent controller
+// to the portal; a browse-only target, and one without the agent platform,
+// are not.
 func TestAgentgatewayTunnelledWhereThePlatformRuns(t *testing.T) {
 	for _, tc := range []struct {
 		name   string
 		target Target
 		want   bool
 	}{
-		{name: "proxied", target: Target{PlatformProxied: true}, want: true},
 		{name: "agent platform", target: Target{AgentPlatform: true}, want: true},
 		{name: "agent platform, browse-only", target: Target{AgentPlatform: true, BrowseOnly: true}, want: false},
 		{name: "MCP servers alone", target: Target{ClusterMCPServers: true}, want: false},
@@ -379,7 +378,6 @@ func TestBrowseOnlyTargetIsBrowsedAlone(t *testing.T) {
 	input, _ := loadInput(t, shapeHubPrivateTarget)
 	target := input["installation"].(map[string]any)["federation"].(map[string]any)["targets"].([]any)[0].(map[string]any)
 	target["installation"] = "elver"
-	target["platformProxied"] = true
 	in, err := Parse(input)
 	if err != nil {
 		t.Fatal(err)

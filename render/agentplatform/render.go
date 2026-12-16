@@ -592,6 +592,9 @@ func (in *Input) musterValues() render.Map {
 	if outbound := in.privateHostsValues(); outbound != nil {
 		muster = append(muster, e("outbound", outbound))
 	}
+	if in.MusterSessionCatalogueTTL != "" {
+		muster = append(muster, e("aggregator", render.Map{e("sessionCatalogueTTL", in.MusterSessionCatalogueTTL)}))
+	}
 	out := render.Map{e("muster", append(muster, e("oauth", oauth)))}
 	rbac := in.connectorAdmins()
 	comment := "Giant Swarm's connector admins and workflow editors: the admin groups\nbound to muster's mcpserver-editor and workflow-editor Roles (the meta chart\nappends the platform team)."

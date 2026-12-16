@@ -123,7 +123,8 @@ type Input struct {
 	// and its workspace directory live (sessions.idleTTL, the meta chart's
 	// kagent.controller.sessionIdleTTL), a Go duration; empty, the chart's
 	// default.
-	SessionIdleTTL string
+	SessionIdleTTL            string
+	MusterSessionCatalogueTTL string
 	// AIChat is the person's other choice: the portal's AI chat, in the
 	// platform's portal section (portal.go).
 	AIChat AIChat
@@ -376,18 +377,26 @@ type Repositories struct {
 // shows that run the platform on record, which the platform's portal
 // section lists with this installation (portalInstallations).
 type PortalRef struct {
-	Installation  string               `json:"installation"`
-	Customer      string               `json:"customer"`
-	Domain        string               `json:"domain"`
-	ClientID      string               `json:"clientId,omitempty"`
-	ChartLine     string               `json:"chartLine,omitempty"`
-	HandKept      bool                 `json:"handKept,omitempty"`
-	GrafanaWired  bool                 `json:"grafanaWired,omitempty"`
-	HandKeptChat  bool                 `json:"handKeptChat,omitempty"`
-	Installations []PortalInstallation `json:"installations,omitempty"`
+	Installation  string                               `json:"installation"`
+	Customer      string                               `json:"customer"`
+	Domain        string                               `json:"domain"`
+	ClientID      string                               `json:"clientId,omitempty"`
+	ChartLine     string                               `json:"chartLine,omitempty"`
+	HandKept      bool                                 `json:"handKept,omitempty"`
+	GrafanaWired  bool                                 `json:"grafanaWired,omitempty"`
+	HandKeptChat  bool                                 `json:"handKeptChat,omitempty"`
+	Installations []PortalInstallation                 `json:"installations,omitempty"`
+	AgentPlatform map[string]PortalInstallationRouting `json:"agentPlatform,omitempty"`
 	// ServiceAccount is the ServiceAccount the portal's pods run as, where
 	// its values on record name the chart other than its default.
 	ServiceAccount string `json:"serviceAccount,omitempty"`
+}
+
+// PortalInstallationRouting describes the platform routes a portal can derive for an installation.
+type PortalInstallationRouting struct {
+	MusterEnabled         bool `json:"musterEnabled"`
+	KagentEnabled         bool `json:"kagentEnabled"`
+	UseAgentgatewayTunnel bool `json:"useAgentgatewayTunnel,omitempty"`
 }
 
 // PortalInstallation is an installation a portal shows that runs the agent
@@ -420,9 +429,6 @@ type Target struct {
 	Installation string `json:"installation"`
 	BaseDomain   string `json:"baseDomain"`
 	Private      bool   `json:"private"`
-	// PlatformProxied says the hub's portal proxies the target's agent
-	// platform: a private one is then also tunnelled to its agentgateway.
-	PlatformProxied bool `json:"platformProxied"`
 	// Hubs are the hubs of this hub's organisation that broker into the
 	// target, this hub among them, in the registry's order: the first
 	// carries the organisation's plain connector on the target's Dex, every
@@ -651,7 +657,7 @@ func (p *policy) gateway(inst Installation) GatewayPolicy {
 func (p *policy) browseOnly(targets []Target) {
 	for i := range targets {
 		if slices.Contains(p.Federation.BrowseOnly, targets[i].Installation) {
-			targets[i].BrowseOnly, targets[i].Servers, targets[i].PlatformProxied = true, nil, false
+			targets[i].BrowseOnly, targets[i].Servers = true, nil
 		}
 	}
 }
@@ -737,6 +743,9 @@ type document struct {
 	Sessions struct {
 		IdleTTL string `json:"idleTTL"`
 	} `json:"sessions"`
+	Muster struct {
+		SessionCatalogueTTL string `json:"sessionCatalogueTTL"`
+	} `json:"muster"`
 	AIChat AIChat `json:"aiChat"`
 	Skills struct {
 		Repositories []string `json:"repositories"`
@@ -983,6 +992,7 @@ func Parse(raw any) (*Input, error) {
 		AgentManagerSkills: d.AgentManager.Skills, SkillManagerSources: d.SkillManager.Sources, SkillManagerAppSecret: d.SkillManager.GitHub.App.SecretName, DefaultAgent: d.DefaultAgent, AgentManagerTokenExchange: d.AgentManager.GitHub.TokenExchange.Enabled, AgentManagerCredentialUI: d.AgentManager.Credentials.UIURL, Versions: d.Versions, ContextBots: d.KlausGateway.Slack.ContextBotIDs, ContextBotsComment: d.KlausGateway.Slack.ContextBotIDsComment, ContextBotNames: d.KlausGateway.Slack.ContextBotNames, ContextBotNamesComment: d.KlausGateway.Slack.ContextBotNamesComment, SlashCommand: d.KlausGateway.Slack.SlashCommand, SlashCommandComment: d.KlausGateway.Slack.SlashCommandComment, Gateway: pol.gateway(d.Installation), Teleport: pol.Federation.Teleport, SourceInterval: pol.Flux.SourceInterval,
 		ReleaseCandidates: pol.releaseCandidates(d.Installation)}
 	in.ClusterManagerTokenExchange = d.ClusterManager.GitHub.TokenExchange.Enabled
+	in.MusterSessionCatalogueTTL = d.Muster.SessionCatalogueTTL
 	in.A2AEntry = d.KlausGateway.A2AServer
 	slices.SortFunc(in.A2AEntry.Applications, func(left, right A2AApplication) int { return strings.Compare(left.ID, right.ID) })
 	in.ModelManagerTokenExchange = d.ModelManager.GitHub.TokenExchange.Enabled
@@ -1158,6 +1168,9 @@ func (in *Input) checkRecord() error {
 	if in.SessionIdleTTL != "" && !in.kagent() {
 		return refuse(fmt.Sprintf("%s bounds how long kagent keeps an idle Session, and the fleet policy runs no kagent on %s's installations", describe("sessions.idleTTL"), in.Installation.Customer))
 	}
+	if err := in.validateMusterSessionCatalogueTTL(); err != nil {
+		return err
+	}
 	if err := in.checkSkillManagerChart("kagent with the agent-manager", in.kagent() && in.agentManager(),
 		skillManagerChartChoice{in.DefaultAgent.disabled(), "defaultAgent.enabled", "turns off the default agent in kagent", true},
 		skillManagerChartChoice{in.DefaultAgent.ModelConfig != "", "defaultAgent.modelConfig", "names the default agent's ModelConfig in kagent", false}); err != nil {
@@ -1270,6 +1283,16 @@ func (in *Input) exchangeConnector(t Target) string {
 // hasPrivateTarget says whether any federated target is reached through the tunnel.
 func (in *Input) hasPrivateTarget() bool {
 	return slices.ContainsFunc(in.Installation.Federation.Targets, func(t Target) bool { return t.Private })
+}
+
+// KagentEnabled reports whether the component policy deploys kagent for a customer.
+func KagentEnabled(customer string) (bool, error) {
+	policy, err := loadPolicy()
+	if err != nil {
+		return false, err
+	}
+	components, err := policy.components(Installation{Customer: customer})
+	return components[componentKagent], err
 }
 
 func (in *Input) kagent() bool         { return in.Components[componentKagent] }

@@ -12,6 +12,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/stretchr/testify/require"
 	"gopkg.in/yaml.v3"
 
 	"github.com/giantswarm/giantswarm-platform-manager/render"
@@ -175,6 +176,13 @@ func TestPortalFragmentListsThePortalsInstallations(t *testing.T) {
 		{"the host's plan, every installation on record", input(host, listed(third, host, sibling), false)},
 		{"the sibling's plan, itself not on record yet", input(sibling, listed(host, third), false)},
 	} {
+		siblingOnRecord := tc.in.Installation.Name == host
+		tc.in.Installation.AgentPlatform = siblingOnRecord
+		tc.in.Installation.Portals[0].AgentPlatform = map[string]PortalInstallationRouting{
+			host:    {MusterEnabled: true, KagentEnabled: true},
+			third:   {MusterEnabled: true, KagentEnabled: true},
+			sibling: {MusterEnabled: siblingOnRecord, KagentEnabled: siblingOnRecord},
+		}
 		m := tc.in.portalAppConfig()
 		platform, _ := fragmentValue(m, "agentPlatform").(render.Map)
 		kagent, _ := fragmentValue(platform, "kagent").(render.Map)
@@ -224,6 +232,126 @@ func TestPortalFragmentListsThePortalsInstallations(t *testing.T) {
 	if len(entries) != 1 || entries[0].Key != host || fragmentValue(m, "muster") != nil {
 		t.Errorf("hand-kept: agentPlatform.kagent.installations %v, muster %v", entries, fragmentValue(m, "muster"))
 	}
+}
+
+const (
+	tunnelTarget     = "tunnel-target"
+	musterOnlyTarget = "muster-only"
+	disabledTarget   = "disabled"
+)
+
+func TestPortalAgentPlatformEndpoints(t *testing.T) {
+	input := &Input{Installation: Installation{
+		Name: testPortalHost, Customer: testOrganisation,
+		Portals: []PortalRef{{
+			Installation: testPortalHost, Customer: testOrganisation, HandKept: true,
+			AgentPlatform: map[string]PortalInstallationRouting{
+				"public":       {MusterEnabled: true},
+				tunnelTarget:   {MusterEnabled: true, KagentEnabled: true, UseAgentgatewayTunnel: true},
+				disabledTarget: {},
+			},
+		}},
+	}}
+	require.YAMLEq(t, `
+installations:
+  disabled:
+    agentPlatform:
+      muster:
+        enabled: false
+      kagent:
+        enabled: false
+  public:
+    agentPlatform:
+      muster:
+        enabled: true
+      kagent:
+        enabled: false
+  tunnel-target:
+    agentPlatform:
+      muster:
+        enabled: true
+      kagent:
+        enabled: true
+      agentgateway:
+        origin: https://agentgateway-tunnel-target.agent-platform.svc.cluster.local:8443
+`, string(render.MustYAML(fragmentValue(input.portalAppConfig(), "gs"))))
+}
+
+func TestManagedPortalInstallationOverridesUseTheTunnel(t *testing.T) {
+	input := &Input{
+		Components: map[string]bool{componentKagent: true},
+		Installation: Installation{
+			Name: testPortalHost, Customer: testOrganisation, BaseDomain: "host.example.test",
+			Portals: []PortalRef{{
+				Installation: testPortalHost, Customer: testOrganisation,
+				Installations: []PortalInstallation{
+					{Name: tunnelTarget, BaseDomain: "private.example.test"},
+					{Name: musterOnlyTarget, BaseDomain: "tools.example.test"},
+					{Name: disabledTarget, BaseDomain: "disabled.example.test"},
+				},
+				AgentPlatform: map[string]PortalInstallationRouting{
+					tunnelTarget:     {MusterEnabled: true, KagentEnabled: true, UseAgentgatewayTunnel: true},
+					musterOnlyTarget: {MusterEnabled: true},
+					disabledTarget:   {},
+				},
+			}},
+		},
+	}
+	var config struct {
+		Muster struct {
+			Installations []map[string]string `yaml:"installations"`
+		}
+		AgentPlatform struct {
+			Kagent struct {
+				Installations map[string]map[string]string `yaml:"installations"`
+			}
+		} `yaml:"agentPlatform"`
+	}
+	require.NoError(t, yaml.Unmarshal(render.MustYAML(input.portalAppConfig()), &config))
+	tunnel := "https://agentgateway-tunnel-target.agent-platform.svc.cluster.local:8443"
+	require.Len(t, config.Muster.Installations, 3)
+	require.Contains(t, config.Muster.Installations, map[string]string{
+		fieldName: tunnelTarget, keyURL: tunnel + "/mcp",
+		"publicUrl": "https://muster.private.example.test", "authProvider": "oidc-tunnel-target",
+	})
+	require.Contains(t, config.Muster.Installations, map[string]string{
+		fieldName: musterOnlyTarget, keyURL: "https://muster.tools.example.test/mcp", "authProvider": "oidc-muster-only",
+	})
+	require.Len(t, config.AgentPlatform.Kagent.Installations, 2)
+	require.Equal(t, tunnel, config.AgentPlatform.Kagent.Installations[tunnelTarget]["apiBaseUrl"])
+}
+
+// A hand-kept portal's kagent list is the routing's: every installation it
+// routes kagent to, a private one at its tunnel, and none it routes kagent
+// off for, so the portal's own allowlist can go.
+func TestHandKeptPortalKagentListFollowsTheRouting(t *testing.T) {
+	input := &Input{
+		Components: map[string]bool{componentKagent: true},
+		Installation: Installation{
+			Name: testPortalHost, Customer: testOrganisation, BaseDomain: "host.example.test",
+			Portals: []PortalRef{{
+				Installation: testPortalHost, Customer: testOrganisation, HandKept: true,
+				AgentPlatform: map[string]PortalInstallationRouting{
+					testPortalHost:   {MusterEnabled: true, KagentEnabled: true},
+					tunnelTarget:     {MusterEnabled: true, KagentEnabled: true, UseAgentgatewayTunnel: true},
+					musterOnlyTarget: {MusterEnabled: true},
+					disabledTarget:   {},
+				},
+			}},
+		},
+	}
+	var config struct {
+		AgentPlatform struct {
+			Kagent struct {
+				Installations map[string]map[string]string `yaml:"installations"`
+			}
+		} `yaml:"agentPlatform"`
+	}
+	require.NoError(t, yaml.Unmarshal(render.MustYAML(input.portalAppConfig()), &config))
+	require.Equal(t, map[string]map[string]string{
+		testPortalHost: {},
+		tunnelTarget:   {"apiBaseUrl": "https://agentgateway-tunnel-target.agent-platform.svc.cluster.local:8443"},
+	}, config.AgentPlatform.Kagent.Installations)
 }
 
 // fragmentValue is the value of key in m, nil where m has no such entry.

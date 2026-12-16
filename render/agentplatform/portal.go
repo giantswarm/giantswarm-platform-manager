@@ -3,6 +3,7 @@ package agentplatform
 import (
 	"crypto/sha256"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 
@@ -219,8 +220,21 @@ func (in *Input) portalOwnsLists() bool {
 // for an auth.providers key with the mcp- prefix and the platform declares
 // none, so an mcp-* name here would promise a login that is not there and
 // switch the picker to a token muster rejects the day someone declares one.
-func musterEntry(name string, installation PortalInstallation) render.Map {
-	return render.Map{e("name", name), e("url", "https://muster."+installation.BaseDomain+"/mcp"), e("authProvider", render.PortalAuthProvider(installation.Name))}
+func musterEntry(name string, installation PortalInstallation, useTunnel bool) render.Map {
+	publicURL := "https://muster." + installation.BaseDomain
+	url := publicURL + "/mcp"
+	if useTunnel {
+		url = agentgatewayOrigin(installation.Name) + "/mcp"
+	}
+	entry := render.Map{e("name", name), e("url", url), e("authProvider", render.PortalAuthProvider(installation.Name))}
+	if useTunnel {
+		entry = append(entry, e("publicUrl", publicURL))
+	}
+	return entry
+}
+
+func agentgatewayOrigin(name string) string {
+	return "https://" + render.TunnelServiceHost("agentgateway", name)
 }
 
 // own is this installation as a portal lists it.
@@ -264,7 +278,7 @@ func (in *Input) aiChatSection() render.Map {
 		m = render.Map{e("anthropic", render.Map{e("apiKey", anthropicKeyEnv)})}
 	}
 	actions := render.Map{e("name", chatActionsServer), e("url", "https://"+in.hostedPortal().Domain+chatActionsPath), e("useBackstageUserToken", true)}
-	return append(m, e("model", in.AIChat.Model), e("mcp", []render.Map{actions, musterEntry(chatMusterServer, in.chatMuster())}))
+	return append(m, e("model", in.AIChat.Model), e("mcp", []render.Map{actions, musterEntry(chatMusterServer, in.chatMuster(), false)}))
 }
 
 // chatMuster is the muster the chat's server list names: the portal host's,
@@ -293,6 +307,25 @@ func chatActions() render.Map {
 	return render.Map{e("pluginSources", chatActionSources), e("filter", render.Map{e("exclude", excludes)})}
 }
 
+// kagentInstallationNames are the installations the portal's kagent list names:
+// its platform installations but those its routing turns kagent off for,
+// then every other installation the routing turns kagent on for, by name, so
+// the list is the registry's on a hand-kept portal too.
+func kagentInstallationNames(installations []PortalInstallation, routing map[string]PortalInstallationRouting) []string {
+	var names []string
+	for _, i := range installations {
+		if entry, configured := routing[i.Name]; !configured || entry.KagentEnabled {
+			names = append(names, i.Name)
+		}
+	}
+	for _, name := range slices.Sorted(maps.Keys(routing)) {
+		if routing[name].KagentEnabled && !slices.Contains(names, name) {
+			names = append(names, name)
+		}
+	}
+	return names
+}
+
 // portalAppConfig is the platform's app-config fragment: the agent-platform
 // plugin's section (where kagent runs, the agents' Flux identity where the
 // portal's plugin reads it and the portal's installations
@@ -315,14 +348,30 @@ func (in *Input) portalAppConfig() render.Map {
 	}
 	m := render.Map{e("app", append(app, e("portals", portalShell)))}
 	installations := in.portalInstallations()
+	var routing map[string]PortalInstallationRouting
+	if portal := in.hostedPortal(); portal != nil {
+		routing = portal.AgentPlatform
+		name := in.Installation.Name
+		if own, listed := routing[name]; listed && !in.Installation.AgentPlatform &&
+			(name == portal.Installation || !BrowseOnly(name)) {
+			routing = maps.Clone(routing)
+			own.MusterEnabled = true
+			own.KagentEnabled = in.kagent()
+			routing[name] = own
+		}
+	}
 	platform := render.Map{}
 	if in.kagent() {
 		if in.portalReadsFluxServiceAccount() {
 			platform = append(platform, e("fluxServiceAccountName", fluxServiceAccount))
 		}
 		kagent := render.Map{}
-		for _, i := range installations {
-			kagent = append(kagent, e(i.Name, render.Map{}))
+		for _, name := range kagentInstallationNames(installations, routing) {
+			config := render.Map{}
+			if routing[name].UseAgentgatewayTunnel {
+				config = append(config, e("apiBaseUrl", agentgatewayOrigin(name)))
+			}
+			kagent = append(kagent, e(name, config))
 		}
 		platform = append(platform, e("kagent", render.Map{e("installations", kagent)}))
 	}
@@ -338,12 +387,35 @@ func (in *Input) portalAppConfig() render.Map {
 	if in.portalOwnsLists() {
 		musters := make([]render.Map, 0, len(installations))
 		for _, i := range installations {
-			musters = append(musters, musterEntry(i.Name, i))
+			entry, configured := routing[i.Name]
+			if configured && !entry.MusterEnabled {
+				continue
+			}
+			musters = append(musters, musterEntry(i.Name, i, entry.UseAgentgatewayTunnel))
 		}
 		m = append(m, e("muster", render.Map{e("installations", musters)}))
 	}
+	gs := render.Map{}
+	if len(routing) != 0 {
+		entries := render.Map{}
+		for _, name := range slices.Sorted(maps.Keys(routing)) {
+			endpoint := routing[name]
+			config := render.Map{
+				e("muster", render.Map{e("enabled", endpoint.MusterEnabled)}),
+				e("kagent", render.Map{e("enabled", endpoint.KagentEnabled)}),
+			}
+			if endpoint.UseAgentgatewayTunnel && (endpoint.MusterEnabled || endpoint.KagentEnabled) {
+				config = append(config, e("agentgateway", render.Map{e("origin", agentgatewayOrigin(name))}))
+			}
+			entries = append(entries, e(name, render.Map{e("agentPlatform", config)}))
+		}
+		gs = append(gs, e("installations", entries))
+	}
 	if in.portalGitHub() {
-		m = append(m, e("gs", in.portalGitHubConfig()))
+		gs = append(gs, in.portalGitHubConfig()...)
+	}
+	if len(gs) != 0 {
+		m = append(m, e("gs", gs))
 	}
 	if in.hive() {
 		m = append(m, in.hiveSection()...)

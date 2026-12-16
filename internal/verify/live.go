@@ -339,6 +339,49 @@ type Check struct {
 	// upgrade for them. False where the values are composed from what this
 	// read does not hold as helm-controller does: a Secret, a targetPath.
 	CarriesValues bool `json:"carriesValues,omitempty"`
+	// FluxCheck is helm-controller's last check of the HelmRelease of
+	// Releases as one read saw it, kept for the rollout watch: nil where the
+	// read was not made whole (an object refused, too large, or a values
+	// source written during the read).
+	FluxCheck *FluxCheck `json:"fluxCheck,omitempty"`
+}
+
+// FluxCheck is what a HelmRelease says of helm-controller's last check of
+// it, read between two reads of its valuesFrom sources that found the same
+// versions. helm-controller adds the Reconciling condition and writes the
+// status when a check starts, composes the values and records their digest
+// (lastAttemptedConfigDigest) before it decides whether to upgrade, and
+// removes the condition and writes the status when the check ends; it checks
+// one HelmRelease at a time. So a status write without Reconciling is the
+// end of a finished check, and a later one ends a check that started after
+// it.
+type FluxCheck struct {
+	// Sources are the resourceVersions of the HelmRelease's valuesFrom
+	// sources, "kind/name=version" joined by commas, "-" for a source that
+	// is not there; the same before and after the HelmRelease was read.
+	Sources string `json:"sources"`
+	// Generation is the HelmRelease's metadata.generation.
+	Generation int64 `json:"generation"`
+	// Status is the digest of the HelmRelease's status but its
+	// lastAttemptedConfigDigest: a check that composes the values and finds
+	// the release in sync leaves the rest as it was (it adds Reconciling and
+	// removes it), while any other write of the status changes it: a
+	// condition and its transition time, the history, lastHandledReconcileAt.
+	Status string `json:"status"`
+	// Written is when helm-controller last wrote the status
+	// (metadata.managedFields), "" where no such write is recorded. Only its
+	// change between two reads is used, never its order against another
+	// clock.
+	Written string `json:"written,omitempty"`
+	// Checking says a check is under way: the Reconciling condition is there.
+	Checking bool `json:"checking,omitempty"`
+	// Settled says the last check finished on this generation: Ready is True
+	// and observes metadata.generation, and the HelmRelease is not suspended.
+	Settled bool `json:"settled,omitempty"`
+	// InSync says the values helm-controller composed in its last check have
+	// the digest of the newest release, deployed (lastAttemptedConfigDigest
+	// equal to status.history's newest configDigest).
+	InSync bool `json:"inSync,omitempty"`
 }
 
 // Release is one entry of a HelmRelease's release history as Flux keeps it
@@ -1552,12 +1595,13 @@ func (x *executor) drift(ctx context.Context, c *Check, p render.Probe) ([]Diffe
 		if x.opts.Rollout {
 			c.Releases, c.Created = releasesOf(obj), createdOf(obj)
 		}
-		live, composed, err := x.helmReleaseValues(ctx, p.Namespace, obj)
+		live, composed, contents, err := x.helmReleaseValues(ctx, p.Namespace, obj)
 		if err != nil {
 			return nil, err
 		}
 		if x.opts.Rollout {
 			c.CarriesValues = carriesValues(c.Releases, composed)
+			c.FluxCheck = x.fluxCheck(ctx, p, obj, contents)
 		}
 		diffs = x.differences(object, "", x.lv.values, live)
 		diffs = append(diffs, x.unrendered(object, "", live, diffs)...)
@@ -1727,14 +1771,15 @@ func WrittenAs(capability string, written map[string]string, d Difference) bool 
 // composed as helm-controller composes them for its release
 // (fluxcd/pkg/chartutil ChartValuesFromReferences), nil where a source is one
 // this read does not compose: a Secret, a targetPath, a missing key that is
-// not optional.
-func (x *executor) helmReleaseValues(ctx context.Context, namespace string, hr map[string]any) (map[string]string, common.Values, error) {
+// not optional; and the digest of each ConfigMap's data, by "ConfigMap/name".
+func (x *executor) helmReleaseValues(ctx context.Context, namespace string, hr map[string]any) (map[string]string, common.Values, map[string]string, error) {
 	merged := map[string]any{}
 	composed := common.Values{}
+	contents := map[string]string{}
 	sources, _ := dig(hr, "spec", "valuesFrom").([]any)
 	for _, s := range sources {
 		src, _ := s.(map[string]any)
-		if kind, _ := src["kind"].(string); kind != "ConfigMap" {
+		if kind, _ := src["kind"].(string); kind != configMapKind {
 			composed = nil
 			continue
 		}
@@ -1743,14 +1788,17 @@ func (x *executor) helmReleaseValues(ctx context.Context, namespace string, hr m
 		if key == "" {
 			key = "values.yaml"
 		}
-		cm, err := x.cluster().Get(ctx, namespace, "ConfigMap", name, Configuration)
+		cm, err := x.cluster().Get(ctx, namespace, configMapKind, name, Configuration)
 		if err != nil {
-			return nil, nil, fmt.Errorf("valuesFrom ConfigMap %s: %w", name, err)
+			return nil, nil, nil, fmt.Errorf("valuesFrom ConfigMap %s: %w", name, err)
+		}
+		if digest, err := plan.ConfigurationDigest(dig(cm, "data")); err == nil {
+			contents["ConfigMap/"+name] = digest
 		}
 		raw, present := dig(cm, "data", key).(string)
 		var doc map[string]any
 		if err := yaml.Unmarshal([]byte(raw), &doc); err != nil {
-			return nil, nil, fmt.Errorf("valuesFrom ConfigMap %s key %s: %w", name, key, err)
+			return nil, nil, nil, fmt.Errorf("valuesFrom ConfigMap %s key %s: %w", name, key, err)
 		}
 		deepMerge(merged, doc)
 		composed = composeValues(composed, src, raw, present)
@@ -1775,11 +1823,11 @@ func (x *executor) helmReleaseValues(ctx context.Context, namespace string, hr m
 		}
 		digest, err := plan.ConfigurationDigest(value)
 		if err != nil {
-			return nil, nil, err
+			return nil, nil, nil, err
 		}
 		out[kept.List] = digest
 	}
-	return out, composed, nil
+	return out, composed, contents, nil
 }
 
 // composeValues lays one valuesFrom ConfigMap source (src, its data raw,
@@ -1806,6 +1854,124 @@ func composeValues(composed common.Values, src map[string]any, raw string, prese
 		return nil
 	}
 	return chartutil.MergeMaps(composed, values)
+}
+
+// fluxCheck reads helm-controller's last check of HelmRelease p (obj as
+// read for its values, whose ConfigMaps held data of digests contents): the
+// versions of its valuesFrom sources, the HelmRelease whole, the versions
+// again. Nil where a read fails or is refused, a source changed between the
+// reads, or a ConfigMap holds other data than the values were read from:
+// such a read proves nothing.
+func (x *executor) fluxCheck(ctx context.Context, p render.Probe, obj map[string]any, contents map[string]string) *FluxCheck {
+	refs, _ := dig(obj, "spec", "valuesFrom").([]any)
+	before, data, ok := x.sourceVersions(ctx, p.Namespace, refs)
+	if !ok {
+		return nil
+	}
+	for source, digest := range contents {
+		if data[source] != digest {
+			return nil
+		}
+	}
+	hr, err := x.cluster().Get(ctx, p.Namespace, p.Resource, p.Name, Manifest)
+	if err != nil {
+		return nil
+	}
+	after, _, ok := x.sourceVersions(ctx, p.Namespace, refs)
+	if !ok || !maps.Equal(before, after) {
+		return nil
+	}
+	return fluxCheckOf(hr, joinVersions(before))
+}
+
+// sourceVersions are the resourceVersions of the valuesFrom sources refs, by
+// "kind/name", "-" for one the installation does not have, and the digest of
+// each ConfigMap's data; false where a read fails or a source is of a kind
+// helm-controller does not read. The sources are read whole (Manifest): the
+// kubernetes tool keeps the resourceVersion in no other shape, and masks a
+// Secret's values in every one.
+func (x *executor) sourceVersions(ctx context.Context, namespace string, refs []any) (map[string]string, map[string]string, bool) {
+	versions, data := map[string]string{}, map[string]string{}
+	for _, r := range refs {
+		ref, _ := r.(map[string]any)
+		kind, _ := ref["kind"].(string)
+		name, _ := ref["name"].(string)
+		if kind != configMapKind && kind != "Secret" {
+			return nil, nil, false
+		}
+		obj, err := x.cluster().Get(ctx, namespace, kind, name, Manifest)
+		switch {
+		case errors.Is(err, ErrNotFound):
+			versions[kind+"/"+name] = "-"
+			continue
+		case err != nil:
+			return nil, nil, false
+		}
+		version, _ := dig(obj, "metadata", "resourceVersion").(string)
+		if version == "" {
+			return nil, nil, false
+		}
+		versions[kind+"/"+name] = version
+		if kind == configMapKind {
+			digest, err := plan.ConfigurationDigest(dig(obj, "data"))
+			if err != nil {
+				return nil, nil, false
+			}
+			data[kind+"/"+name] = digest
+		}
+	}
+	return versions, data, true
+}
+
+// joinVersions is versions as FluxCheck.Sources: "kind/name=version" sorted,
+// joined by commas.
+func joinVersions(versions map[string]string) string {
+	out := make([]string, 0, len(versions))
+	for _, source := range slices.Sorted(maps.Keys(versions)) {
+		out = append(out, source+"="+versions[source])
+	}
+	return strings.Join(out, ",")
+}
+
+// configMapKind is the kind of a ConfigMap, a valuesFrom source.
+const configMapKind = "ConfigMap"
+
+// helmControllerManager is the field manager helm-controller writes a
+// HelmRelease's status as.
+const helmControllerManager = "helm-controller"
+
+// fluxCheckOf reads helm-controller's last check from HelmRelease hr, read
+// whole, its valuesFrom sources at sources.
+func fluxCheckOf(hr map[string]any, sources string) *FluxCheck {
+	fc := &FluxCheck{Sources: sources}
+	fc.Generation, _ = generationOf(dig(hr, "metadata", "generation"))
+	status, _ := hr["status"].(map[string]any)
+	rest := maps.Clone(status)
+	delete(rest, "lastAttemptedConfigDigest")
+	if digest, err := plan.ConfigurationDigest(rest); err == nil {
+		fc.Status = digest
+	}
+	fields, _ := dig(hr, "metadata", "managedFields").([]any)
+	for _, f := range fields {
+		entry, _ := f.(map[string]any)
+		manager, _ := entry["manager"].(string)
+		subresource, _ := entry["subresource"].(string)
+		at, _ := entry["time"].(string)
+		if manager == helmControllerManager && subresource == "status" && at > fc.Written {
+			fc.Written = at
+		}
+	}
+	_, _, fc.Checking = conditionOf(hr, "Reconciling")
+	suspended, _ := dig(hr, "spec", "suspend").(bool)
+	if ready := conditionEntry(hr, "Ready"); ready != nil && !suspended {
+		status, _ := ready["status"].(string)
+		observed, ok := observedGeneration(hr, ready)
+		fc.Settled = status == "True" && ok && observed == fc.Generation
+	}
+	attempted, _ := dig(hr, "status", "lastAttemptedConfigDigest").(string)
+	releases := releasesOf(hr)
+	fc.InSync = attempted != "" && len(releases) > 0 && releases[0].Status == releaseDeployed && releases[0].ConfigDigest == attempted
+	return fc
 }
 
 // releaseDeployed is the status of the Helm release that runs.
