@@ -307,11 +307,11 @@ func chatActions() render.Map {
 	return render.Map{e("pluginSources", chatActionSources), e("filter", render.Map{e("exclude", excludes)})}
 }
 
-// kagentInstallations are the installations the portal's kagent list names:
+// kagentInstallationNames are the installations the portal's kagent list names:
 // its platform installations but those its routing turns kagent off for,
 // then every other installation the routing turns kagent on for, by name, so
 // the list is the registry's on a hand-kept portal too.
-func kagentInstallations(installations []PortalInstallation, routing map[string]PortalInstallationRouting) []string {
+func kagentInstallationNames(installations []PortalInstallation, routing map[string]PortalInstallationRouting) []string {
 	var names []string
 	for _, i := range installations {
 		if entry, configured := routing[i.Name]; !configured || entry.KagentEnabled {
@@ -366,7 +366,7 @@ func (in *Input) portalAppConfig() render.Map {
 			platform = append(platform, e("fluxServiceAccountName", fluxServiceAccount))
 		}
 		kagent := render.Map{}
-		for _, name := range kagentInstallations(installations, routing) {
+		for _, name := range kagentInstallationNames(installations, routing) {
 			config := render.Map{}
 			if routing[name].UseAgentgatewayTunnel {
 				config = append(config, e("apiBaseUrl", agentgatewayOrigin(name)))

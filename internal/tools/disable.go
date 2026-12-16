@@ -190,7 +190,22 @@ func (t *Tools) disablePlan(ctx context.Context, args map[string]any) (*DisableR
 	if err != nil {
 		return nil, nil, fmt.Errorf("%s: %w", tool, err)
 	}
-	out.References = disableReferences(reg.Hub, r, def.Name, portals, out.Plan, kept)
+	var routingPortals []string
+	if def.Name == installations.AgentPlatform {
+		for _, portal := range portals {
+			if portal.Host == r.Name {
+				continue
+			}
+			active, err := installations.PortalRoutesToAgentPlatform(ctx, byName[portal.Host], r.Name, installations.Reader(read))
+			if err != nil {
+				return nil, nil, fmt.Errorf("%s: read the platform routes on %s: %w", tool, portal.Host, err)
+			}
+			if active {
+				routingPortals = append(routingPortals, portal.Host)
+			}
+		}
+	}
+	out.References = disableReferences(reg.Hub, r, def.Name, routingPortals, out.Plan, kept)
 	out.CommitRefused = disableRefusal(def, r, out)
 	return out, env, nil
 }
@@ -285,11 +300,11 @@ func keptPairings(ctx context.Context, read plan.Reader, remaining []plan.Remain
 // disableReferences name what still depends on capability on r, each a
 // sentence naming the reference: the registry's hub runs the manager and the
 // fleet's federation; a hub's muster brokers into its targets through its
-// own agent platform; a hub's portal routes to the installation's agent platform; a
-// portal hosted on it shows other installations; hubs broker into its MCP
+// own agent platform; a portal routes to the installation's agent platform;
+// a portal hosted on it shows other installations; hubs broker into its MCP
 // servers; a value it shares with another installation leaves with it while
 // no capability that stays carries it.
-func disableReferences(registryHub string, r installations.Report, capability string, portals []installations.Portal, d plan.Disablement, kept map[string]bool) []string {
+func disableReferences(registryHub string, r installations.Report, capability string, routingPortals []string, d plan.Disablement, kept map[string]bool) []string {
 	out := []string{}
 	if r.Name == registryHub {
 		out = append(out, fmt.Sprintf("%s is the registry's hub: the manager, the Dev Portal and the fleet's federation run there", r.Name))
@@ -303,10 +318,8 @@ func disableReferences(registryHub string, r installations.Report, capability st
 			}
 			out = append(out, fmt.Sprintf("%s's muster brokers into %s for the portals that name it their broker: their federation runs through this agent platform", r.Name, strings.Join(targets, ", ")))
 		}
-		for _, p := range portals {
-			if p.Host != r.Name && p.Broker == p.Host && slices.Contains(p.Installations, r.Name) {
-				out = append(out, fmt.Sprintf("the portal on %s routes to %s's agent platform (gs.installations.%s.agentPlatform): reconcile agent-platform on %s to take the route off", p.Host, r.Name, r.Name, p.Host))
-			}
+		for _, host := range routingPortals {
+			out = append(out, fmt.Sprintf("the portal on %s routes to %s's agent platform: withdraw its Muster and kagent routes using federation.browseOnly and remove any explicit endpoint overrides before disabling", host, r.Name))
 		}
 	case installations.CustomerPortal:
 		if r.Hosted != nil && len(r.Hosted.Installations) > 0 {

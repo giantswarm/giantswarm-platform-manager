@@ -71,6 +71,16 @@ The Deny button of the Team review; any member may deny, the actor included, and
 
 ## `disable_capability`
 
+To disable agent-platform on a federated installation that should remain
+visible in Kubernetes, put it in the agent-platform policy's
+`federation.browseOnly` and reconcile the agent-platform configuration that
+renders each affected portal. Remove any hand-maintained Muster or kagent
+entries for the installation and wait for the portal rollout. Check
+`disable_capability` in dry-run mode before committing. Kubernetes browsing
+still needs its Dex token-exchange credentials and, for private installations,
+its Dex and Kubernetes tunnels. The disable still checks whether a capability
+that will stay owns any shared credentials it would otherwise remove.
+
 ```text
 Disable a platform capability on one installation: removes its files through an Action, approved like an enable.
 

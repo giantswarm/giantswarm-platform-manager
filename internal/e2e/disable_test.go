@@ -14,6 +14,7 @@ import (
 
 	"github.com/giantswarm/gitops-commit/forge"
 	"github.com/mark3labs/mcp-go/client"
+	"github.com/stretchr/testify/require"
 
 	"github.com/giantswarm/giantswarm-platform-manager/internal/actions"
 	"github.com/giantswarm/giantswarm-platform-manager/internal/installations"
@@ -66,6 +67,18 @@ func TestDisableCommitsTheRemovalAndReadsNotEnabled(t *testing.T) {
 		t.Fatalf("a dry run without the remote base: %v %s", isErr, text)
 	}
 	st.ghs.addRepo(fleetBasesRepo, platformBaseFiles)
+
+	fragment := "management-clusters/" + hub + "/extras/backstage/agent-platform/app-config.yaml"
+	const routes = "data:\n  app-config.agent-platform.yaml: |\n    gs:\n      installations:\n        " + rowan + ":\n          agentPlatform:\n"
+	st.ghs.addFile(hubMCs, fragment, routes+"            muster: {enabled: true}\n            kagent: {enabled: true}\n")
+	active, text, isErr := disableCall(t, aliceC, map[string]any{tools.ArgInstallation: rowan, tools.ArgDryRun: true})
+	require.False(t, isErr, text)
+	require.Contains(t, active.CommitRefused, "the portal on "+hub+" routes to "+rowan+"'s agent platform")
+	_, text, isErr = disableCall(t, aliceC, map[string]any{tools.ArgInstallation: rowan, tools.ArgMode: string(tools.ModeCommit), tools.ArgReason: "withdraw agent platform"})
+	require.True(t, isErr, text)
+	require.Contains(t, text, "commit refused")
+	require.Len(t, st.remote.PullRequests(), prsBefore)
+	st.ghs.addFile(hubMCs, fragment, routes+"            muster: {enabled: false}\n            kagent: {enabled: false}\n")
 
 	// What a person added under the capability's directory: an MCP client's
 	// ConfigMap and its Dex client's Secret in a hand-written kustomization,

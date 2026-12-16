@@ -32,9 +32,8 @@ import (
 // kustomization patches onto the fleet base's backstage OCIRepository; empty
 // when it patches none), the installations it lists, the installation whose
 // muster brokers its cluster tokens (empty when it brokers none), the
-// installations it reaches through the tunnel on its host, the installations
-// whose agent platform (kagent, agentgateway) it proxies — its app-config's
-// agentPlatform.kagent.installations — whether it is hand-kept: its
+// installations whose Kubernetes APIs it reaches through a tunnel on its
+// host, whether it is hand-kept: its
 // app-config carries a literal app.extensions list of its own where a portal
 // the customer-portal definition renders includes the shared list — and
 // whether its Grafana plugin is wired: its app-config carries the plugin's
@@ -450,6 +449,11 @@ func (r *Registry) Portals(ctx context.Context, c *gh.Client, insts []Installati
 	return portals, failed
 }
 
+type privateFlagRead struct {
+	private bool
+	err     error
+}
+
 // derive fills the report's portal and federation facts from the portals on
 // record, and refuses a record whose private flag a portal's tunnel to the
 // installation contradicts (publicButTunnelled). A target's private flag is
@@ -489,7 +493,7 @@ func (r *Registry) derive(ctx context.Context, c *gh.Client, reports []Report, p
 		// agent-platform marker of each of its entries.
 		hosted   *HostedPortal
 		platform []*markerRead
-		private  []*privateRead
+		private  []*privateFlagRead
 	}
 	platform, _ := FindCapability(AgentPlatform)
 	// teleport-fleet's tunnels, read once and only where an installation
@@ -506,13 +510,13 @@ func (r *Registry) derive(ctx context.Context, c *gh.Client, reports []Report, p
 	// The private flag of every installation a portal shows, read once per
 	// name from its record: what decides whether the portal reaches it
 	// through the hub's tunnels.
-	privates := map[string]*privateRead{}
-	private := func(name string) *privateRead {
-		if p, ok := privates[name]; ok {
+	privateFlags := map[string]*privateFlagRead{}
+	readPrivateFlag := func(name string) *privateFlagRead {
+		if p, ok := privateFlags[name]; ok {
 			return p
 		}
-		p := &privateRead{}
-		privates[name] = p
+		p := &privateFlagRead{}
+		privateFlags[name] = p
 		inst, _ := r.Find(name)
 		inspected := byName[name]
 		wg.Go(func() {
@@ -574,9 +578,9 @@ func (r *Registry) derive(ctx context.Context, c *gh.Client, reports []Report, p
 		res.hosted = r.hostedPortal(portals, rep.Name)
 		if res.hosted != nil {
 			res.platform = make([]*markerRead, len(res.hosted.Installations))
-			res.private = make([]*privateRead, len(res.hosted.Installations))
+			res.private = make([]*privateFlagRead, len(res.hosted.Installations))
 			for j, entry := range res.hosted.Installations {
-				res.platform[j], res.private[j] = marker(entry.Name), private(entry.Name)
+				res.platform[j], res.private[j] = marker(entry.Name), readPrivateFlag(entry.Name)
 			}
 		}
 		for _, p := range portals {
@@ -586,7 +590,7 @@ func (r *Registry) derive(ctx context.Context, c *gh.Client, reports []Report, p
 			for _, name := range p.Installations {
 				marker(name)
 				if p.Broker == p.Host && name != p.Host && !agentplatform.BrowseOnly(name) {
-					private(name)
+					readPrivateFlag(name)
 				}
 			}
 		}
@@ -627,7 +631,9 @@ func (r *Registry) derive(ctx context.Context, c *gh.Client, reports []Report, p
 						}
 						endpoint.MusterEnabled, endpoint.KagentEnabled = true, kagent
 					}
-					if target := privates[name]; p.Broker == p.Host && name != p.Host && target != nil && (marker.enabled || recordInspected(byName[name])) {
+					inspected := byName[name]
+					recordRead := inspected != nil && inspected.Record != nil
+					if target := privateFlags[name]; p.Broker == p.Host && name != p.Host && target != nil && (marker.enabled || recordRead) {
 						if target.err != nil {
 							rep.fail(fmt.Sprintf("the portal on %s: read private flag for %s: %v", p.Host, name, target.err))
 							continue
