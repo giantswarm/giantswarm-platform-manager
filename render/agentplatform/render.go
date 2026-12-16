@@ -290,6 +290,10 @@ func (in *Input) configmapPatch() render.Map {
 		components = withValuesFromRefs(components, componentValkey, credentialAPIValkeyRefs())
 		components = withValuesFromRefs(components, componentCredentialAPI, revisionRefs(credentialAPIRevisionSecret, credentialAPIRevisionAnnotation))
 	}
+	if in.skillManager() {
+		components = withValuesFromRefs(components, componentValkey, skillManagerValkeyRefs())
+		components = withValuesFromRefs(components, componentSkillManager, revisionRefs(skillManagerValkeySecret, "podAnnotations.skill-manager-valkey-revision"))
+	}
 	components = in.componentHolds(components)
 	m = append(m, e("components", components))
 
@@ -376,8 +380,7 @@ func (in *Input) configmapPatch() render.Map {
 		users = append(users, e(credentialAPIValkeyUser, render.Map{e("permissions", credentialAPIValkeyPermissions)}))
 	}
 	if in.skillManager() {
-		// The password only: the meta chart gives the declared user its permissions.
-		users = append(users, e(skillManagerValkeyUser, render.Map{e("passwordKey", skillManagerValkeyPasswordKey)}))
+		users = append(users, e(skillManagerValkeyUser, render.Map{e("permissions", "resetchannels -@all")}))
 	}
 	m = append(m, e("valkey", render.Map{e("valkey", render.Map{e("auth", render.Map{
 		e("usersExistingSecret", valkeySecret),
@@ -953,14 +956,10 @@ func (in *Input) platformExtras(r *render.Result, repo render.Repository, dir st
 		in.generated("oauth-encryption-key", "muster-oauth-encryption-key", render.Base64, 32),
 	}
 	valkeyKeys := []render.SecretKey{in.generated("valkey-password", "muster-valkey-password", render.Alphanumeric, 32)}
-	if in.skillManager() {
-		valkeyKeys = append(valkeyKeys, in.skillManagerValkeyPassword())
-	}
 	revision := in.generatedName("muster-credentials-revision")
 	if in.musterRevision() {
 		oauthKeys = append(oauthKeys, render.GeneratedKey("credentials-revision", revision, render.Alphanumeric, revisionLength))
 		valkeyKeys = append(valkeyKeys, render.GeneratedKey(revisionKey, revision, render.Alphanumeric, revisionLength))
-		// Every value of the two Secrets rolls muster's consumers with the revision.
 		r.Revision(revision, oauthKeys...)
 		r.Revision(revision, valkeyKeys...)
 	}
@@ -971,7 +970,7 @@ func (in *Input) platformExtras(r *render.Result, repo render.Repository, dir st
 			render.GeneratedKey(revisionKey, revision, render.Alphanumeric, revisionLength)))
 	}
 	add(dexClientSecretFile("muster"), dexClientSecret("muster", in.generatedName("muster-dex-client-secret")))
-	in.skillManagerSecrets(add)
+	in.skillManagerSecrets(r, add)
 	if in.kagent() {
 		proxyKeys := []render.SecretKey{
 			render.ValueKey("client-id", "kagent"),
