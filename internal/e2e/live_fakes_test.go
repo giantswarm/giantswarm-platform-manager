@@ -17,6 +17,7 @@ import (
 	"net/http/httptest"
 	"slices"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -146,7 +147,25 @@ type fakeInstallation struct {
 	apis    []apiResource             // what discovery lists
 	// forbidden are the objects no person may read, by objectKey.
 	forbidden map[string]bool
+	// version is the apiserver's last resourceVersion: every write of an
+	// object moves it and stamps the object with it.
+	version int
 }
+
+// written stamps obj with the next resourceVersion, as the apiserver does on
+// every write. The caller holds f.mu.
+func (f *fakeInstallation) written(obj map[string]any) {
+	f.version++
+	meta, _ := obj[metadataKey].(map[string]any)
+	if meta == nil {
+		meta = map[string]any{}
+		obj[metadataKey] = meta
+	}
+	meta[resourceVersionKey] = strconv.Itoa(f.version)
+}
+
+// resourceVersionKey is the apiserver's version of an object.
+const resourceVersionKey = "resourceVersion"
 
 // apiResource is one API resource discovery lists, as mcp-kubernetes's
 // api_resources answers it.
@@ -213,11 +232,13 @@ func (f *fakeInstallation) put(kind, namespace, name string, obj map[string]any)
 		}
 		existing = mergeMaps(existing, obj)
 		existing[metadataKey] = meta
+		f.written(existing)
 		f.objects[key] = existing
 		return
 	}
 	obj[metadataKey] = mergeMaps(meta, obj[metadataKey])
 	obj["kind"] = kind
+	f.written(obj)
 	f.objects[key] = obj
 }
 
@@ -253,6 +274,7 @@ func (f *fakeInstallation) edit(kind, namespace, name string, change func(obj ma
 	defer f.mu.Unlock()
 	if obj, ok := f.objects[objectKey(kind, namespace, name)]; ok {
 		change(obj)
+		f.written(obj)
 	}
 }
 
@@ -505,6 +527,14 @@ func (f *fakeInstallation) forbid(kind, namespace, name string) {
 	f.forbidden[objectKey(kind, namespace, name)] = true
 }
 
+// allow has the apiserver let every person read object kind namespace/name
+// again after forbid.
+func (f *fakeInstallation) allow(kind, namespace, name string) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	delete(f.forbidden, objectKey(kind, namespace, name))
+}
+
 // isForbidden says whether no person may read object kind namespace/name.
 func (f *fakeInstallation) isForbidden(kind, namespace, name string) bool {
 	f.mu.Lock()
@@ -722,6 +752,7 @@ func shaped(obj map[string]any, output string) map[string]any {
 	if meta, ok := out[metadataKey].(map[string]any); ok {
 		delete(meta, "managedFields")
 		delete(meta, generationKey)
+		delete(meta, resourceVersionKey)
 		if annotations, ok := meta["annotations"].(map[string]any); ok {
 			delete(annotations, lastAppliedAnnotation)
 		}

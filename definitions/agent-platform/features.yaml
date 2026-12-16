@@ -26,7 +26,6 @@ features:
       - {id: muster-dex-connector-id, kind: configmap, key: muster.muster.oauth.server.dex.connectorId}
       - {id: muster-dex-identity-check-connectors, kind: configmap, key: muster.muster.oauth.server.dex.identityCheckConnectors}
       - {id: muster-dex-client-id, kind: configmap, key: muster.muster.oauth.server.dex.clientId}
-      - {id: muster-dex-allow-private-ip-oidc, kind: configmap, key: muster.muster.oauth.server.dex.allowPrivateIPOIDC}
       - {id: muster-trusted-audiences, kind: configmap, key: muster.muster.oauth.server.trustedAudiences}
       - {id: muster-trusted-issuers, kind: configmap, key: muster.muster.oauth.server.trustedIssuers}
       - {id: muster-public-registration-redirect-uris, kind: configmap, key: muster.muster.oauth.server.trustedPublicRegistrationRedirectURIs}
@@ -92,6 +91,7 @@ features:
     title: Tool access
     description: muster and the MCP servers of the installation itself, and the agent-manager.
     dimensions:
+      - {id: muster-session-catalogue-ttl, kind: configmap, key: muster.muster.aggregator.sessionCatalogueTTL}
       - {id: agent-manager, kind: configmap, key: components.agent-manager.enabled / agent-manager.oauth}
       - {id: agent-manager-route, kind: configmap, key: "agentManager.route (agent-manager's REST API on the gateway behind its JWT policy, for the credential form's backend; derived from agent-manager.credentials.uiURL)"}
       - {id: live-agent-manager-route-protected, kind: live, key: "https://agentgateway.<domain>/agent-manager/api/v1/info answered 401 by the route's JWT policy, where agent-manager.credentials.uiURL is set"}
@@ -126,6 +126,7 @@ features:
     dimensions:
       - {id: portal-component-files, kind: backstage, key: "agent-platform/ (the Component's kustomization, and its ConfigMaps' apiVersion, kind and metadata)"}
       - {id: portal-extensions, kind: backstage, key: agent-platform/app-config.yaml app.extensions}
+      - {id: portal-agent-platform-endpoints, kind: backstage, key: agent-platform/app-config.yaml gs.installations.<name>.agentPlatform}
       - {id: portal-base-url, kind: backstage, key: agent-platform/app-config.yaml app.baseUrl}
       - {id: portal-shell, kind: backstage, key: "agent-platform/app-config.yaml app.portals (the Agent Platform shell, where backstage 3.x routes the platform's pages)"}
       - {id: portal-muster-installations, kind: backstage, key: agent-platform/app-config.yaml muster.installations}

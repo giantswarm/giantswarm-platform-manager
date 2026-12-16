@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strconv"
 	"strings"
 	"sync"
 
@@ -26,9 +27,10 @@ type Record struct {
 	BaseDomain              string `json:"baseDomain,omitempty"`
 	Customer                string `json:"customer,omitempty"`
 	Provider                string `json:"provider,omitempty"`
-	// Private: reached through Teleport — a portal on record reaches the
-	// installation's Kubernetes API through the tunnel on its host
-	// (kubernetes-<name>.agent-platform.svc.cluster.local); set by derive.
+	// Private is managementCluster.private in config.yaml.patch: the
+	// installation's ingress sits on private addresses, so a hub reaches it
+	// through Teleport (kubernetes-<name>.agent-platform.svc.cluster.local on
+	// the hub's portal).
 	Private bool `json:"private"`
 	// ChartLine is the agent-platform meta chart line: "4" when
 	// agentPlatform.kagentApiV2 is set in config.yaml.patch, else "3".
@@ -108,6 +110,22 @@ type configPatch struct {
 	GatewayAPI struct {
 		ClusterIssuer string `yaml:"clusterIssuer"`
 	} `yaml:"gatewayApi"`
+	ManagementCluster struct {
+		Private patchBool `yaml:"private"`
+	} `yaml:"managementCluster"`
+}
+
+// patchBool is a boolean of config.yaml.patch, which konfigure templates
+// read as text: true and "true" are the same value.
+type patchBool bool
+
+func (b *patchBool) UnmarshalYAML(node *yaml.Node) error {
+	v, err := strconv.ParseBool(node.Value)
+	if err != nil {
+		return fmt.Errorf("line %d: %q is not a boolean", node.Line, node.Value)
+	}
+	*b = patchBool(v)
+	return nil
 }
 
 // CapabilityState is one capability on one installation.
@@ -405,7 +423,7 @@ func (r *Registry) readRecord(ctx context.Context, c *gh.Client, owner, repo str
 		return nil, fmt.Errorf("the facts on record: %s in %s: %w", ConfigPatchPath(inst.Name), inst.Repositories.Configs, err)
 	}
 	rec := &Record{Name: inst.Name, BaseDomain: inst.BaseDomain, Customer: inst.Customer, Provider: inst.Provider,
-		ChartLine: "3", MusterClientID: p.Services.Muster.ClientID, ClusterIssuer: p.GatewayAPI.ClusterIssuer}
+		ChartLine: "3", MusterClientID: p.Services.Muster.ClientID, ClusterIssuer: p.GatewayAPI.ClusterIssuer, Private: bool(p.ManagementCluster.Private)}
 	if rec.MusterClientID == "" || rec.ClusterIssuer == "" {
 		// konfigure overlays the patch on the shared default: an installation
 		// without its own client id or issuer runs on the fleet's.
