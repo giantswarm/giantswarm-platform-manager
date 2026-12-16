@@ -123,7 +123,8 @@ type Input struct {
 	// and its workspace directory live (sessions.idleTTL, the meta chart's
 	// kagent.controller.sessionIdleTTL), a Go duration; empty, the chart's
 	// default.
-	SessionIdleTTL string
+	SessionIdleTTL            string
+	MusterSessionCatalogueTTL string
 	// AIChat is the person's other choice: the portal's AI chat, in the
 	// platform's portal section (portal.go).
 	AIChat AIChat
@@ -745,6 +746,9 @@ type document struct {
 	Sessions struct {
 		IdleTTL string `json:"idleTTL"`
 	} `json:"sessions"`
+	Muster struct {
+		SessionCatalogueTTL string `json:"sessionCatalogueTTL"`
+	} `json:"muster"`
 	AIChat AIChat `json:"aiChat"`
 	Skills struct {
 		Repositories []string `json:"repositories"`
@@ -991,6 +995,7 @@ func Parse(raw any) (*Input, error) {
 		AgentManagerSkills: d.AgentManager.Skills, SkillManagerSources: d.SkillManager.Sources, SkillManagerAppSecret: d.SkillManager.GitHub.App.SecretName, DefaultAgent: d.DefaultAgent, AgentManagerTokenExchange: d.AgentManager.GitHub.TokenExchange.Enabled, AgentManagerCredentialUI: d.AgentManager.Credentials.UIURL, Versions: d.Versions, ContextBots: d.KlausGateway.Slack.ContextBotIDs, ContextBotsComment: d.KlausGateway.Slack.ContextBotIDsComment, ContextBotNames: d.KlausGateway.Slack.ContextBotNames, ContextBotNamesComment: d.KlausGateway.Slack.ContextBotNamesComment, SlashCommand: d.KlausGateway.Slack.SlashCommand, SlashCommandComment: d.KlausGateway.Slack.SlashCommandComment, Gateway: pol.gateway(d.Installation), Teleport: pol.Federation.Teleport, SourceInterval: pol.Flux.SourceInterval,
 		ReleaseCandidates: pol.releaseCandidates(d.Installation)}
 	in.ClusterManagerTokenExchange = d.ClusterManager.GitHub.TokenExchange.Enabled
+	in.MusterSessionCatalogueTTL = d.Muster.SessionCatalogueTTL
 	in.A2AEntry = d.KlausGateway.A2AServer
 	slices.SortFunc(in.A2AEntry.Applications, func(left, right A2AApplication) int { return strings.Compare(left.ID, right.ID) })
 	in.ModelManagerTokenExchange = d.ModelManager.GitHub.TokenExchange.Enabled
@@ -1165,6 +1170,9 @@ func (in *Input) checkRecord() error {
 	}
 	if in.SessionIdleTTL != "" && !in.kagent() {
 		return refuse(fmt.Sprintf("%s bounds how long kagent keeps an idle Session, and the fleet policy runs no kagent on %s's installations", describe("sessions.idleTTL"), in.Installation.Customer))
+	}
+	if err := in.validateMusterSessionCatalogueTTL(); err != nil {
+		return err
 	}
 	if err := in.checkSkillManagerChart("kagent with the agent-manager", in.kagent() && in.agentManager(),
 		skillManagerChartChoice{in.DefaultAgent.disabled(), "defaultAgent.enabled", "turns off the default agent in kagent", true},
