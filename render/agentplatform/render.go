@@ -919,6 +919,9 @@ func (in *Input) platformExtras(r *render.Result, repo render.Repository, dir st
 		if in.credentialAPI() {
 			watched = append(watched, credentialAPIValkeySecret, credentialAPIRevisionSecret)
 		}
+		if in.skillManager() {
+			watched = append(watched, skillManagerValkeySecret)
+		}
 		for _, name := range watched {
 			k.Patches = append(k.Patches, patch{
 				Patch:  strings.TrimRight(render.WatchPatch(name), "\n"),

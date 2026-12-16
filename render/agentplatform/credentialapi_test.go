@@ -121,7 +121,9 @@ func TestCredentialAPIValkeyUser(t *testing.T) {
 			t.Fatal(err)
 		}
 		user, ok := values.Valkey.Valkey.Auth.ACLUsers[credentialAPIValkeyUser]
-		refs := values.Components.Valkey.ValuesFromRefs
+		refs := slices.DeleteFunc(values.Components.Valkey.ValuesFromRefs, func(r ref) bool {
+			return r.Name == skillManagerValkeySecret
+		})
 		secrets := result.Files[render.Repository("giantswarm/giantswarm-management-clusters")]
 		dir := "management-clusters/quartz/extras/agent-platform/secrets/"
 		apiValkeySecret, hasSecret := secrets[dir+credentialAPIValkeySecret+".yaml"]

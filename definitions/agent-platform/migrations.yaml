@@ -32,10 +32,14 @@ migrations:
     reason: "Added: the skill-manager reads its Dex client secret from the Secret skill-manager-dex-client in the platform namespace · M50"
   - key: extras:agent-platform/secrets/kustomization.yaml resources[skill-manager-dex-client.yaml]
     reason: "Added: the secrets kustomization lists skill-manager-dex-client.yaml, so the skill-manager's client secret is applied with the rest · M50"
-  - key: extras:agent-platform/secrets/valkey-credentials.yaml stringData.skill-manager-password
-    reason: "Added: the platform Valkey's users Secret holds the skill-manager's own password (skill-manager-password) · M50"
+  - key: extras:agent-platform/secrets/skill-manager-valkey.yaml stringData.password
+    reason: "Added: skill-manager reads its own Valkey password from the platform Secret · M50"
+  - key: extras:agent-platform/secrets/skill-manager-valkey-flux.yaml stringData.password
+    reason: "Added: Flux reads skill-manager's Valkey password when it renders the Valkey release · M50"
+  - key: extras:agent-platform/secrets/skill-manager-valkey-flux.yaml stringData.revision
+    reason: "Added: skill-manager rolls its pods when its Valkey credential changes · M50"
   - key: configmap:valkey.valkey.auth.aclUsers.skill-manager
-    reason: "Added: the platform Valkey gets the user skill-manager with its password from the users Secret; the meta chart limits it to the skill-manager's keys and points the skill-manager's storage at it · M50"
+    reason: "Added: the platform Valkey gets a skill-manager user with no permissions until the platform enables storage under its key prefix · M50"
 
   # --- M46 — the kagent controller names the clients it trusts ---
   # From meta chart 4.187.0 on the controller and its route's JWT policy check the audience of a person's
