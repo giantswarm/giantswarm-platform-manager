@@ -285,7 +285,7 @@ func keptPairings(ctx context.Context, read plan.Reader, remaining []plan.Remain
 // disableReferences name what still depends on capability on r, each a
 // sentence naming the reference: the registry's hub runs the manager and the
 // fleet's federation; a hub's muster brokers into its targets through its
-// own agent platform; a portal proxies the installation's agent platform; a
+// own agent platform; a hub's portal routes to the installation's agent platform; a
 // portal hosted on it shows other installations; hubs broker into its MCP
 // servers; a value it shares with another installation leaves with it while
 // no capability that stays carries it.
@@ -304,8 +304,8 @@ func disableReferences(registryHub string, r installations.Report, capability st
 			out = append(out, fmt.Sprintf("%s's muster brokers into %s for the portals that name it their broker: their federation runs through this agent platform", r.Name, strings.Join(targets, ", ")))
 		}
 		for _, p := range portals {
-			if slices.Contains(p.PlatformProxied, r.Name) {
-				out = append(out, fmt.Sprintf("the portal on %s proxies %s's agent platform (its app-config's agentPlatform.kagent.installations lists %s)", p.Host, r.Name, r.Name))
+			if p.Host != r.Name && p.Broker == p.Host && slices.Contains(p.Installations, r.Name) {
+				out = append(out, fmt.Sprintf("the portal on %s routes to %s's agent platform (gs.installations.%s.agentPlatform): reconcile agent-platform on %s to take the route off", p.Host, r.Name, r.Name, p.Host))
 			}
 		}
 	case installations.CustomerPortal:

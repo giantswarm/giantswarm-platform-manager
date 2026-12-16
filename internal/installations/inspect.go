@@ -380,6 +380,16 @@ type markerRead struct {
 	err     error
 }
 
+// privateRead is an installation's private flag as its record sets it
+// (managementCluster.private), or what kept the record from being read.
+type privateRead struct {
+	private bool
+	err     error
+}
+
+// recordInspected says whether the inspection read the installation's record.
+func recordInspected(rep *Report) bool { return rep != nil && rep.Record != nil }
+
 func readMarker(ctx context.Context, c *gh.Client, inst Installation, cap Capability) markerRead {
 	owner, repo, err := gh.SplitRepo(cap.Repository(inst.Repositories))
 	if err != nil {

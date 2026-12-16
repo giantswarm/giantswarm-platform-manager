@@ -307,6 +307,25 @@ func chatActions() render.Map {
 	return render.Map{e("pluginSources", chatActionSources), e("filter", render.Map{e("exclude", excludes)})}
 }
 
+// kagentInstallations are the installations the portal's kagent list names:
+// its platform installations but those its routing turns kagent off for,
+// then every other installation the routing turns kagent on for, by name, so
+// the list is the registry's on a hand-kept portal too.
+func kagentInstallations(installations []PortalInstallation, routing map[string]PortalInstallationRouting) []string {
+	var names []string
+	for _, i := range installations {
+		if entry, configured := routing[i.Name]; !configured || entry.KagentEnabled {
+			names = append(names, i.Name)
+		}
+	}
+	for _, name := range slices.Sorted(maps.Keys(routing)) {
+		if routing[name].KagentEnabled && !slices.Contains(names, name) {
+			names = append(names, name)
+		}
+	}
+	return names
+}
+
 // portalAppConfig is the platform's app-config fragment: the agent-platform
 // plugin's section (where kagent runs, the agents' Flux identity where the
 // portal's plugin reads it and the portal's installations
@@ -347,16 +366,12 @@ func (in *Input) portalAppConfig() render.Map {
 			platform = append(platform, e("fluxServiceAccountName", fluxServiceAccount))
 		}
 		kagent := render.Map{}
-		for _, i := range installations {
-			entry, configured := routing[i.Name]
-			if configured && !entry.KagentEnabled {
-				continue
-			}
+		for _, name := range kagentInstallations(installations, routing) {
 			config := render.Map{}
-			if entry.UseAgentgatewayTunnel {
-				config = append(config, e("apiBaseUrl", agentgatewayOrigin(i.Name)))
+			if routing[name].UseAgentgatewayTunnel {
+				config = append(config, e("apiBaseUrl", agentgatewayOrigin(name)))
 			}
-			kagent = append(kagent, e(i.Name, config))
+			kagent = append(kagent, e(name, config))
 		}
 		platform = append(platform, e("kagent", render.Map{e("installations", kagent)}))
 	}

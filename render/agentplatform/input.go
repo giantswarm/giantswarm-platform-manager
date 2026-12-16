@@ -429,9 +429,6 @@ type Target struct {
 	Installation string `json:"installation"`
 	BaseDomain   string `json:"baseDomain"`
 	Private      bool   `json:"private"`
-	// PlatformProxied says the hub's portal proxies the target's agent
-	// platform: a private one is then also tunnelled to its agentgateway.
-	PlatformProxied bool `json:"platformProxied"`
 	// Hubs are the hubs of this hub's organisation that broker into the
 	// target, this hub among them, in the registry's order: the first
 	// carries the organisation's plain connector on the target's Dex, every
@@ -660,7 +657,7 @@ func (p *policy) gateway(inst Installation) GatewayPolicy {
 func (p *policy) browseOnly(targets []Target) {
 	for i := range targets {
 		if slices.Contains(p.Federation.BrowseOnly, targets[i].Installation) {
-			targets[i].BrowseOnly, targets[i].Servers, targets[i].PlatformProxied = true, nil, false
+			targets[i].BrowseOnly, targets[i].Servers = true, nil
 		}
 	}
 }

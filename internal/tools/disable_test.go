@@ -48,9 +48,9 @@ func TestDisableReferences(t *testing.T) {
 			r.Federation.Targets = []installations.FederatedTarget{{Installation: dTarget}}
 			return r
 		}, want: []string{"osprey's muster brokers into kestrel"}},
-		{name: "a portal proxies the platform", capability: installations.AgentPlatform, report: func() installations.Report { return disableReport(dTarget) },
-			portals: []installations.Portal{{Host: dHubB, PlatformProxied: []string{dTarget}}, {Host: dReg, Installations: []string{dTarget}}},
-			want:    []string{"the portal on osprey proxies kestrel's agent platform"}},
+		{name: "a hub's portal routes to the platform", capability: installations.AgentPlatform, report: func() installations.Report { return disableReport(dTarget) },
+			portals: []installations.Portal{{Host: dHubB, Broker: dHubB, Installations: []string{dTarget}}, {Host: dReg, Installations: []string{dTarget}}},
+			want:    []string{"the portal on osprey routes to kestrel's agent platform"}},
 		{name: "a hosted portal shows others", capability: installations.CustomerPortal, report: func() installations.Report {
 			r := disableReport(dHubB)
 			r.Hosted = &installations.HostedPortal{Installations: []installations.FederatedInstallation{{Name: dTarget}}}
