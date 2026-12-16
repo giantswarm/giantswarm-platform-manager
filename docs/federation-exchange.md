@@ -45,3 +45,16 @@ Removing an exchange override restores the default for subsequent exchanges. Rol
 The rollout watch verifies the complete trusted-issuer list from the merged values, including locally preserved settings and omitted permission flags. Actions record its SHA-256 digest alongside the audience identifiers used for live verification. Added issuers, changed token types and added private-address permissions are drift even when the shared definition does not name them.
 
 For an action without that snapshot, `watch_action` reads its installation's values file from the merged PR as the caller and records the digest in status. A shared PR is matched by the installation's exact path. If the action did not change its values file, the watch reads the recorded marker on the default branch. `verify_installation` reuses these records without reading GitHub.
+
+## Disable agent-platform while keeping Kubernetes browsing
+
+Put the installation in the agent-platform policy's `federation.browseOnly`
+and reconcile the agent-platform configuration that renders each affected
+portal. Remove any hand-maintained Muster or kagent entries for the
+installation and wait for the portal rollout. Check `disable_capability` in
+dry-run mode before committing.
+
+Kubernetes browsing needs its Dex token-exchange credentials and, for
+private installations, its Dex and Kubernetes tunnels. The disable checks
+whether a capability that will stay owns any shared credentials the disable
+would otherwise remove.

@@ -83,12 +83,12 @@ func (t Target) tunnelledApps() []tunnelledApp {
 }
 
 // tunnelsAgentgateway says whether the hub tunnels to the target's
-// agentgateway: the portal proxies the target's agent platform (the kagent
-// controller's gRPC), or the target runs one, whose agentgateway's in-cluster
-// listener routes / to muster's /mcp, where the portal reaches the target's
-// muster. A browse-only target is reached for browsing alone.
+// agentgateway: the target runs the agent platform, whose agentgateway's
+// in-cluster listener routes / to muster's /mcp and serves the kagent
+// controller, where the portal reaches them. A browse-only target is reached
+// for browsing alone.
 func (t Target) tunnelsAgentgateway() bool {
-	return t.PlatformProxied || (t.AgentPlatform && !t.BrowseOnly)
+	return t.AgentPlatform && !t.BrowseOnly
 }
 
 // appName is a tunnelled app's name on the hub and on Teleport: <app>-<target>.
