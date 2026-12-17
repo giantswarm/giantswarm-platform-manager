@@ -44,7 +44,7 @@ func TestDeriveFromPortals(t *testing.T) {
 	}
 	portals := []Portal{
 		{Host: fixtureHub, Customer: fixtureFleet, Domain: "portal.fleet.test", ClientID: fixtureHubClientID, Broker: "", Installations: []string{fixtureHub, fixtureAggregator, fixtureSibling}, Tunnelled: []string{fixtureSibling}, HandKept: true},
-		{Host: fixtureAggregator, Customer: fixtureCustomer, Domain: "portal.linden.umbra.test", ClientID: render.PortalDexClientID, Broker: fixtureAggregator, Installations: []string{fixtureAggregator, fixtureSibling}, PlatformProxied: []string{fixtureAggregator, fixtureSibling}, GrafanaWired: true},
+		{Host: fixtureAggregator, Customer: fixtureCustomer, Domain: "portal.linden.umbra.test", ClientID: render.PortalDexClientID, Broker: fixtureAggregator, Installations: []string{fixtureAggregator, fixtureSibling}, GrafanaWired: true},
 	}
 	_ = reg
 	targets := reports[1].derivePortals(portals)
@@ -69,9 +69,6 @@ func TestDeriveFromPortals(t *testing.T) {
 	}
 	if !tunnelled(portals, fixtureSibling) || tunnelled(portals, fixtureAggregator) || tunnelled(portals, fixtureHub) {
 		t.Fatalf("private: the portal reaches %s through the tunnel and nobody else", fixtureSibling)
-	}
-	if !proxied(portals, fixtureAggregator, fixtureSibling) || proxied(portals, fixtureHub, fixtureSibling) || proxied(portals, fixtureAggregator, fixtureHub) {
-		t.Fatalf("proxied: the portal %s brokers for lists %s under its agent-platform section; the hub's portal lists nobody", fixtureAggregator, fixtureSibling)
 	}
 }
 
@@ -169,6 +166,38 @@ func TestPortalHostIsTheSectionsPortal(t *testing.T) {
 	}
 }
 
+// A hosted portal's installation is private where its record says so,
+// whatever URL the portal on record reaches it at. Where the record cannot be
+// read, the portal's cluster entry on record stays.
+func TestHostedPortalPrivateFollowsTheRecord(t *testing.T) {
+	reg := &Registry{Installations: []Installation{
+		{Name: fixtureHub, Customer: fixtureFleet, BaseDomain: aspenDomain, Hub: true},
+		{Name: fixtureAggregator, Customer: fixtureCustomer, BaseDomain: lindenDomain},
+		{Name: fixtureSibling, Customer: fixtureCustomer, BaseDomain: rowanberryDomain},
+	}}
+	portals := []Portal{{Host: fixtureHub, Customer: fixtureFleet, Installations: []string{fixtureHub, fixtureAggregator, fixtureSibling}}}
+	reports := []Report{
+		{Installation: reg.Installations[0], Record: &Record{Name: fixtureHub}, Readable: true},
+		{Installation: reg.Installations[1], Record: &Record{Name: fixtureAggregator}, Readable: true},
+		{Installation: reg.Installations[2], Record: &Record{Name: fixtureSibling, Private: true}, Readable: true},
+	}
+	reg.derive(t.Context(), nil, reports, portals)
+	require.True(t, reports[0].Readable, reports[0].Errors)
+	require.Equal(t, []FederatedInstallation{
+		{Name: fixtureAggregator, BaseDomain: lindenDomain},
+		{Name: fixtureSibling, BaseDomain: rowanberryDomain, Private: true},
+	}, reports[0].Hosted.Installations)
+
+	tunnelled := []Portal{{Host: fixtureHub, Customer: fixtureFleet, Installations: portals[0].Installations, Tunnelled: []string{fixtureAggregator}}}
+	unread := []Report{{Installation: reg.Installations[0], Record: &Record{Name: fixtureHub}, Readable: true}}
+	reg.derive(t.Context(), nil, unread, tunnelled)
+	require.True(t, unread[0].Readable, unread[0].Errors)
+	require.Equal(t, []FederatedInstallation{
+		{Name: fixtureAggregator, BaseDomain: lindenDomain, Private: true},
+		{Name: fixtureSibling, BaseDomain: rowanberryDomain},
+	}, unread[0].Hosted.Installations)
+}
+
 // The portal hosted on an installation shows the installations its record
 // lists besides its own, by name: each with the registry's base domain,
 // region and pipeline (the record's where the registry has none) and the
@@ -198,8 +227,8 @@ func TestHostedPortalFollowsTheRecord(t *testing.T) {
 	if linden.Name != fixtureAggregator || linden.BaseDomain != lindenDomain || !slices.Equal(linden.Providers, []string{capz, "capv"}) || linden.Region != "westeurope" || linden.Pipeline != "testing" {
 		t.Errorf("the record's providers and region, the registry's pipeline: %+v", linden)
 	}
-	if rowanberry.Name != fixtureSibling || rowanberry.BaseDomain != rowanberryDomain || !slices.Equal(rowanberry.Providers, []string{capa}) || rowanberry.Region != euCentral || rowanberry.Pipeline != stable || !rowanberry.Private || linden.Private {
-		t.Errorf("the record's base domain, the registry's provider, region and pipeline, the tunnel: %+v %+v", rowanberry, linden)
+	if rowanberry.Name != fixtureSibling || rowanberry.BaseDomain != rowanberryDomain || !slices.Equal(rowanberry.Providers, []string{capa}) || rowanberry.Region != euCentral || rowanberry.Pipeline != stable {
+		t.Errorf("the record's base domain, the registry's provider, region and pipeline: %+v %+v", rowanberry, linden)
 	}
 	if own := reg.hostedPortal(portals, fixtureAggregator); own == nil || len(own.Installations) != 0 || len(own.Unknown) != 0 {
 		t.Errorf("a portal showing its own installation alone: %+v", own)
@@ -208,6 +237,7 @@ func TestHostedPortalFollowsTheRecord(t *testing.T) {
 		t.Error("an installation without a portal hosts none")
 	}
 	// The definition's inputs: the set as federation.installations, region only where known; an unknown name refuses.
+	hosted.Installations[1].Private = true
 	in, err := portalFederation(Report{Hosted: &HostedPortal{Installations: hosted.Installations}})
 	if err != nil {
 		t.Fatal(err)
@@ -302,17 +332,13 @@ func TestDexClientByRedirectURI(t *testing.T) {
 }
 
 // A portal's cluster entry at the tunnel's Service on its host marks the
-// installation as reached through the tunnel; one at its API does not. The
-// installations its agent-platform section lists are the ones whose platform
-// it proxies, whatever the entry carries. A literal extension list marks the
-// portal hand-kept.
+// installation as reached through the tunnel; one at its API does not. A
+// literal extension list marks the portal hand-kept.
 func TestPortalConfigTunnelled(t *testing.T) {
 	appConfig := "app:\n  baseUrl: https://portal.aspen.fleet.test\n  extensions:\n    - page:gs/clusters\n    - entity-card:catalog/labels: false\ngs:\n  installations:\n    linden: {}\n    rowanberry: {}\n" +
 		"kubernetes:\n  clusterLocatorMethods:\n    - type: config\n      clusters:\n" +
 		"        - name: linden\n          url: https://happaapi.linden.umbra.test\n" +
-		"        - name: rowanberry\n          url: https://kubernetes-rowanberry.agent-platform.svc.cluster.local:8443\n" +
-		"agentPlatform:\n  kagent:\n    installations:\n      aspen: {}\n" +
-		"      rowanberry:\n        apiBaseUrl: https://agentgateway-rowanberry.agent-platform.svc.cluster.local:8443\n"
+		"        - name: rowanberry\n          url: https://kubernetes-rowanberry.agent-platform.svc.cluster.local:8443\n"
 	values := "backstage:\n  appConfig: |\n" + indent(appConfig, "    ")
 	cm := "apiVersion: v1\nkind: ConfigMap\ndata:\n  values: |\n" + indent(values, "    ")
 	cfg, err := parsePortalConfig(cm)
@@ -321,9 +347,6 @@ func TestPortalConfigTunnelled(t *testing.T) {
 	}
 	if !cfg.Tunnelled[fixtureSibling] || cfg.Tunnelled[fixtureAggregator] || len(cfg.Tunnelled) != 1 {
 		t.Fatalf("tunnelled: %v", cfg.Tunnelled)
-	}
-	if !cfg.PlatformProxied[fixtureSibling] || !cfg.PlatformProxied[fixtureHub] || cfg.PlatformProxied[fixtureAggregator] || len(cfg.PlatformProxied) != 2 {
-		t.Fatalf("platform proxied: %v", cfg.PlatformProxied)
 	}
 	if !cfg.HandKept {
 		t.Fatal("a literal app.extensions list marks the portal hand-kept")

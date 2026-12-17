@@ -1,6 +1,9 @@
 # credential-api
 
 The `agent-platform` definition runs credential-api on an installation with `credentialApi.enabled`.
+For GitOps-managed credentials, set `credentialApi.commit.recipients` to the approved age public
+recipients from the repository's `.sops.yaml`. The definition preserves this allowlist across reconciles.
+Commit mode requires the meta chart `4.191.0` or later. An empty list enables apply mode only.
 credential-api is the page on `credentials.<baseDomain>` where a person writes a credential into a
 Secret with their own sign-in. Managers open the operations, and `credentialApi.managers` lists them:
 each is a ServiceAccount username with the `tenant-credential-<kind>-` prefixes it may ask for.

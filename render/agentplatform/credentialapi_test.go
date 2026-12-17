@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"filippo.io/age"
 	"gopkg.in/yaml.v3"
 
 	"github.com/giantswarm/giantswarm-platform-manager/render"
@@ -26,6 +27,39 @@ func credentialAPIInput(t *testing.T, mutate func(m map[string]any)) map[string]
 	input, _ := loadInput(t, shapeCredentialAPI)
 	mutate(input)
 	return input
+}
+
+func TestCredentialAPICommitRecipients(t *testing.T) {
+	identity, err := age.GenerateX25519Identity() //nolint:staticcheck // The chart accepts X25519 recipients.
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []string{identity.Recipient().String()}
+	input := credentialAPIInput(t, func(values map[string]any) {
+		values[keyCredentialAPI].(map[string]any)["commit"] = map[string]any{"recipients": want}
+	})
+	result, err := Render(input, nil, render.ModeCommit)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var values struct {
+		CredentialAPI struct {
+			Commit struct {
+				Recipients []string `yaml:"recipients"`
+			} `yaml:"commit"`
+		} `yaml:"credential-api"`
+	}
+	files := result.Files[render.Repository("giantswarm/giantswarm-configs")]
+	if err := yaml.Unmarshal(files["installations/quartz/apps/agent-platform/configmap-values.yaml.patch"].Content, &values); err != nil {
+		t.Fatal(err)
+	}
+	if got := values.CredentialAPI.Commit.Recipients; !slices.Equal(got, want) {
+		t.Fatalf("credential-api commit recipients: got %d, want the approved recipient", len(got))
+	}
+	input["versions"] = map[string]any{keyChart: "~4.188.0"}
+	if _, err := Render(input, nil, render.ModeCommit); !errors.Is(err, ErrInput) || !strings.Contains(err.Error(), credentialAPICommitChart) {
+		t.Fatalf("got %v, want the credential-api commit chart floor", err)
+	}
 }
 
 // TestCredentialAPIRefusals refuses credential-api where the installation
@@ -121,7 +155,9 @@ func TestCredentialAPIValkeyUser(t *testing.T) {
 			t.Fatal(err)
 		}
 		user, ok := values.Valkey.Valkey.Auth.ACLUsers[credentialAPIValkeyUser]
-		refs := values.Components.Valkey.ValuesFromRefs
+		refs := slices.DeleteFunc(values.Components.Valkey.ValuesFromRefs, func(r ref) bool {
+			return r.Name == skillManagerValkeySecret
+		})
 		secrets := result.Files[render.Repository("giantswarm/giantswarm-management-clusters")]
 		dir := "management-clusters/quartz/extras/agent-platform/secrets/"
 		apiValkeySecret, hasSecret := secrets[dir+credentialAPIValkeySecret+".yaml"]

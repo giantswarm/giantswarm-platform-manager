@@ -265,6 +265,13 @@ func TestCommitOpensPullRequestsAndPendsApproval(t *testing.T) {
 	if got := string(onBranch[extrasKustomizationPath(rowan)]); !strings.HasPrefix(got, extrasKustomization+"  - ./agent-platform/\n  - ./mcp-") || strings.Contains(got, "components:") {
 		t.Fatalf("the extras kustomization on the branch:\n%s", got)
 	}
+	const platform = "management-clusters/" + rowan + "/extras/agent-platform/"
+	if got := string(onBranch[platform+"kustomization.yaml"]); !strings.Contains(got, "  - ./federation-kustomization.yaml\n") {
+		t.Fatalf("the platform kustomization does not include federation:\n%s", got)
+	}
+	if got := string(onBranch[platform+"federation-kustomization.yaml"]); !strings.Contains(got, "  path: ./"+platform+"federation\n") {
+		t.Fatalf("the federation inventory does not point to the child directory:\n%s", got)
+	}
 	for _, repo := range []string{acmeConfigs, acmeMCs} {
 		commits := st.remote.Commits(repoOf(t, repo), branch)
 		if len(commits) != 1 || !strings.Contains(commits[0].Message, out.Action.Name) || len(commits[0].Files) == 0 {
