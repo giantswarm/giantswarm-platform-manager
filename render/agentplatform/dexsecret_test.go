@@ -115,3 +115,13 @@ func TestModelManagerOAuthSignInRegistersDexClient(t *testing.T) {
 	require.Contains(t, strings.SplitN(dexValues, "extraStaticClients:", 2)[0], "- model-manager")
 	require.Contains(t, platformValues, "modelManager:\n  oauthSignIn:\n    enabled: true")
 }
+
+func TestModelManagerOAuthSignInRejectsGitHubTokenExchange(t *testing.T) {
+	input, _ := loadInput(t, shapeGiantswarmSlackApp)
+	input["modelManager"] = map[string]any{
+		"oauthSignIn": map[string]any{keyEnabled: true},
+		"github":      map[string]any{"tokenExchange": map[string]any{keyEnabled: true}},
+	}
+	_, err := Parse(input)
+	require.ErrorContains(t, err, "modelManager.github.tokenExchange.enabled=false")
+}

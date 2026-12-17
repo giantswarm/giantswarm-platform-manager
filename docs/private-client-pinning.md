@@ -12,7 +12,9 @@ Their removal requires a separate client-coverage review and rollout.
 ## Model Manager sign-in
 
 Set `modelManager.oauthSignIn.enabled=true` on an Agent Platform chart line 4
-release that supports this input. The renderer registers the `model-manager`
+release that supports this input. Leave `modelManager.github.tokenExchange.enabled`
+off because the GitHub broker requires Muster to forward the Dex ID token.
+The renderer registers the `model-manager`
 Dex client at `https://model-manager.<base-domain>/oauth/callback`, trusts it
 for the Kubernetes audience, and provisions matching client Secrets for Dex
 and Model Manager. On private installations it also pins Muster's client

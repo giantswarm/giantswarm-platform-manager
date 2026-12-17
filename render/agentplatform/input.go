@@ -1009,6 +1009,9 @@ func Parse(raw any) (*Input, error) {
 	if in.ModelManagerOAuthSignIn && !in.modelManager() {
 		return nil, fmt.Errorf("%w: modelManager.oauthSignIn.enabled requires Agent Platform chart line 4", ErrInput)
 	}
+	if in.ModelManagerOAuthSignIn && in.ModelManagerTokenExchange {
+		return nil, fmt.Errorf("%w: modelManager.oauthSignIn.enabled requires modelManager.github.tokenExchange.enabled=false", ErrInput)
+	}
 	in.SkillManagerTokenExchange = d.SkillManager.GitHub.TokenExchange.Enabled
 	if in.Components, err = pol.components(in.Installation); err != nil {
 		return nil, err
