@@ -83,12 +83,12 @@ func (t Target) tunnelledApps() []tunnelledApp {
 }
 
 // tunnelsAgentgateway says whether the hub tunnels to the target's
-// agentgateway: the portal proxies the target's agent platform (the kagent
-// controller's gRPC), or the target runs one, whose agentgateway's in-cluster
-// listener routes / to muster's /mcp, where the portal reaches the target's
-// muster. A browse-only target is reached for browsing alone.
+// agentgateway: the target runs the agent platform, whose agentgateway's
+// in-cluster listener routes / to muster's /mcp and serves the kagent
+// controller, where the portal reaches them. A browse-only target is reached
+// for browsing alone.
 func (t Target) tunnelsAgentgateway() bool {
-	return t.PlatformProxied || (t.AgentPlatform && !t.BrowseOnly)
+	return t.AgentPlatform && !t.BrowseOnly
 }
 
 // appName is a tunnelled app's name on the hub and on Teleport: <app>-<target>.
@@ -274,7 +274,7 @@ func (in *Input) targetServers() []MCPServer {
 
 // hubSecrets are the extras Secrets of a broker: the broker client's
 // credentials and, per target, the hub's client in the target's Dex.
-func (in *Input) hubSecrets(add func(file string, f render.File)) {
+func (in *Input) hubSecrets(add, addFederation func(file string, f render.File)) {
 	secret := in.brokerClientSecretKey()
 	clients := render.Secret(brokerClients, platformNamespace,
 		map[string]string{"muster.giantswarm.io/type": "broker-client-credentials"},
@@ -295,7 +295,7 @@ func (in *Input) hubSecrets(add func(file string, f render.File)) {
 			// The target's own definition renders the Dex side of the client.
 			f = f.Peered(exchangeSecretName(client), render.Peer{Installation: t.Installation, Path: secretsPath(t.Installation, dexClientSecretFile(client))})
 		}
-		add(t.credentialsSecret()+".yaml", f)
+		addFederation(t.credentialsSecret()+".yaml", f)
 	}
 }
 
@@ -311,12 +311,10 @@ func secretsPath(installation, file string) string {
 // tunnelport values.
 func trustBundleTokenName(hub string) string { return "tunnelport-trust-bundle-token-" + hub }
 
-// tunnelExtras is extras/agent-platform/tunnelport/: the tunnelport operator
-// release in muster's namespace (the trust-bundle Secret it writes is mounted
-// there), its chart polled at the policy's interval, and one RemoteApp per
-// tunnelled app of every private target.
-func (in *Input) tunnelExtras(r *render.Result, repo render.Repository, dir string) {
-	r.Add(repo, dir+"/kustomization.yaml", render.File{Content: kustomization("oci-repository.yaml", "helm-release.yaml", "remoteapps.yaml")})
+func (in *Input) tunnelportRelease(r *render.Result, repo render.Repository, dir string) {
+	r.Add(repo, dir+"/kustomization.yaml", render.File{
+		Content: kustomization("oci-repository.yaml", "helm-release.yaml"), MovedResources: []string{"remoteapps.yaml"},
+	})
 	r.Add(repo, dir+"/oci-repository.yaml", yamlFile(render.Map{
 		e("apiVersion", "source.toolkit.fluxcd.io/v1"), e("kind", "OCIRepository"),
 		e("metadata", render.Map{e("name", "tunnelport"), e("namespace", fluxNamespace)}),
@@ -343,6 +341,12 @@ func (in *Input) tunnelExtras(r *render.Result, repo render.Repository, dir stri
 			}),
 		}),
 	}))
+}
+
+func (in *Input) tunnelExtras(r *render.Result, repo render.Repository, dir string) {
+	if !in.Installation.StandaloneTunnelport {
+		in.tunnelportRelease(r, repo, dir)
+	}
 	var docs [][]byte
 	for _, t := range in.Installation.Federation.Targets {
 		if !t.Private {
@@ -374,4 +378,19 @@ func (in *Input) tunnelExtras(r *render.Result, repo render.Repository, dir stri
 		}
 	}
 	r.Add(repo, dir+"/remoteapps.yaml", render.File{Content: append([]byte(header), bytes.Join(docs, []byte("---\n"))...)})
+}
+
+func (in *Input) federationExtras(r *render.Result, repo render.Repository, platformDir string, resources []string) {
+	const name = "agent-platform-federation"
+	r.Add(repo, platformDir+"/federation/kustomization.yaml", render.File{Content: kustomization(resources...)})
+	r.Add(repo, platformDir+"/federation-kustomization.yaml", yamlFile(render.Map{
+		e("apiVersion", "kustomize.toolkit.fluxcd.io/v1"),
+		e("kind", "Kustomization"),
+		e("metadata", render.Map{e("name", name), e("namespace", fluxNamespace)}),
+		e("spec", render.Map{
+			e("interval", "10m"), e("path", "./"+platformDir+"/federation"), e("prune", true), e("deletionPolicy", "Orphan"),
+			e("sourceRef", render.Map{e("kind", "GitRepository"), e("name", "management-clusters-fleet"), e("namespace", fluxNamespace)}),
+			e("decryption", render.Map{e("provider", "sops"), e("secretRef", render.Map{e("name", "sops-keys")})}),
+		}),
+	}))
 }

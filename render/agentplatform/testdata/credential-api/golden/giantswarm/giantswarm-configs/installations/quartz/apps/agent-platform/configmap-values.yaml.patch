@@ -53,6 +53,10 @@ components:
         name: credential-api-valkey
         valuesKey: password
         targetPath: valkey.auth.aclUsers.credential-api.password
+      - kind: Secret
+        name: skill-manager-valkey
+        valuesKey: password
+        targetPath: valkey.auth.aclUsers.skill-manager.password
   model-manager:
     valuesFromRefs:
       - kind: Secret
@@ -65,6 +69,10 @@ components:
         name: muster-credentials-revision
         valuesKey: revision
         targetPath: podAnnotations.muster-credentials-revision
+      - kind: Secret
+        name: skill-manager-valkey
+        valuesKey: revision
+        targetPath: podAnnotations.skill-manager-valkey-revision
 postgres:
   enabled: true
 llmRouting:
@@ -158,3 +166,5 @@ valkey:
           passwordKey: valkey-password
         credential-api:
           permissions: resetchannels -@all ~credential-api:* +get +set +getdel +del
+        skill-manager:
+          permissions: resetchannels -@all

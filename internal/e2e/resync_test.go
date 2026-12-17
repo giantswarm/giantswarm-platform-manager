@@ -188,15 +188,17 @@ func TestRevertOutsideRemovesTheActionNamingTheOrphans(t *testing.T) {
 	if len(orphans) == 0 || orphans[0].Kind != helmReleaseKind {
 		t.Fatalf("orphans: %+v", orphans)
 	}
+	federation := actions.Orphan{Installation: rowan, Kind: "Kustomization", Namespace: fluxNamespace, Name: "agent-platform-federation"}
 	seen := map[actions.Orphan]bool{}
 	for _, o := range orphans {
-		if o.Installation != rowan || o.Kind == "Kustomization" || o.Name == "" || seen[o] {
+		if o.Installation != rowan || (o.Kind == federation.Kind && o != federation) || o.Name == "" || seen[o] {
 			t.Fatalf("orphan: %+v (seen %v)", o, seen[o])
 		}
 		seen[o] = true
 	}
 	for _, want := range []actions.Orphan{
 		{Installation: rowan, Kind: helmReleaseKind, Namespace: fluxNamespace, Name: platformRelease},
+		federation,
 		{Installation: rowan, Kind: "Secret", Namespace: "agent-platform", Name: "muster-oauth-credentials"},
 	} {
 		if !seen[want] {

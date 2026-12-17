@@ -5,8 +5,32 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/stretchr/testify/require"
+
 	"github.com/giantswarm/giantswarm-platform-manager/render"
 )
+
+func TestStandaloneTunnelportKeepsFederation(t *testing.T) {
+	input, secrets := loadInput(t, shapeHubPrivateTarget)
+	legacy, err := Render(input, secrets, render.ModeCommit)
+	require.NoError(t, err)
+	input["installation"].(map[string]any)["standaloneTunnelport"] = true
+	standalone, err := Render(input, secrets, render.ModeCommit)
+	require.NoError(t, err)
+
+	const repository = render.Repository("giantswarm/giantswarm-management-clusters")
+	const extras = "management-clusters/gopher/extras/"
+	const platform = extras + "agent-platform/"
+	const tunnel = platform + "tunnelport/"
+	files := standalone.Files[repository]
+	for _, file := range []string{"helm-release.yaml", "oci-repository.yaml", "kustomization.yaml"} {
+		require.NotContains(t, files, tunnel+file)
+	}
+	require.Equal(t, []string{"tunnelport"}, files[platform+"kustomization.yaml"].MovedResources)
+	require.Equal(t, legacy.Files[repository][tunnel+"remoteapps.yaml"], files[tunnel+"remoteapps.yaml"])
+	require.Equal(t, legacy.Files[repository][platform+"federation/kustomization.yaml"], files[platform+"federation/kustomization.yaml"])
+	require.Equal(t, legacy.Files[render.TeleportFleet], standalone.Files[render.TeleportFleet])
+}
 
 // The registry's hub's broker carries the GitHub grant target with the GitHub
 // issuer, and its broker client is an audience of it; a customer aggregator
@@ -82,17 +106,16 @@ func TestPrivatePlatformTargetTunnels(t *testing.T) {
 	}
 }
 
-// A private target is tunnelled to its agentgateway when the portal proxies
-// its agent platform or when it runs one, whose agentgateway serves muster's
-// /mcp to the portal; a browse-only target, and one without the agent
-// platform the portal does not proxy, are not.
+// A private target is tunnelled to its agentgateway when it runs the agent
+// platform, whose agentgateway serves muster's /mcp and the kagent controller
+// to the portal; a browse-only target, and one without the agent platform,
+// are not.
 func TestAgentgatewayTunnelledWhereThePlatformRuns(t *testing.T) {
 	for _, tc := range []struct {
 		name   string
 		target Target
 		want   bool
 	}{
-		{name: "proxied", target: Target{PlatformProxied: true}, want: true},
 		{name: "agent platform", target: Target{AgentPlatform: true}, want: true},
 		{name: "agent platform, browse-only", target: Target{AgentPlatform: true, BrowseOnly: true}, want: false},
 		{name: "MCP servers alone", target: Target{ClusterMCPServers: true}, want: false},
@@ -379,7 +402,6 @@ func TestBrowseOnlyTargetIsBrowsedAlone(t *testing.T) {
 	input, _ := loadInput(t, shapeHubPrivateTarget)
 	target := input["installation"].(map[string]any)["federation"].(map[string]any)["targets"].([]any)[0].(map[string]any)
 	target["installation"] = "elver"
-	target["platformProxied"] = true
 	in, err := Parse(input)
 	if err != nil {
 		t.Fatal(err)

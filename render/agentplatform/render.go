@@ -65,7 +65,9 @@ func (in *Input) render(secrets map[string]string) (*render.Result, error) {
 		// The record is the installation's own file: the plan edits this key into it and keeps the rest.
 		r.Add(configs, render.RecordPath(name), render.File{Content: []byte(in.recordSelection())})
 	}
-	in.platformExtras(r, clusters, extras+"agent-platform", secrets)
+	platformDir := extras + "agent-platform"
+	federationResources := in.platformExtras(r, clusters, platformDir, secrets)
+	in.federationExtras(r, clusters, platformDir, federationResources)
 	r.Include(clusters, extras+"kustomization.yaml", "./agent-platform/")
 	for _, s := range servers {
 		s.Extras(r, clusters, extras+s.Name, in.serverOptions())
@@ -290,6 +292,10 @@ func (in *Input) configmapPatch() render.Map {
 		components = withValuesFromRefs(components, componentValkey, credentialAPIValkeyRefs())
 		components = withValuesFromRefs(components, componentCredentialAPI, revisionRefs(credentialAPIRevisionSecret, credentialAPIRevisionAnnotation))
 	}
+	if in.skillManager() {
+		components = withValuesFromRefs(components, componentValkey, skillManagerValkeyRefs())
+		components = withValuesFromRefs(components, componentSkillManager, revisionRefs(skillManagerValkeySecret, "podAnnotations.skill-manager-valkey-revision"))
+	}
 	components = in.componentHolds(components)
 	m = append(m, e("components", components))
 
@@ -374,6 +380,9 @@ func (in *Input) configmapPatch() render.Map {
 		// credentialAPIValkeySecret (credentialAPIValkeyRefs), and Flux lets
 		// spec.values win over valuesFrom.
 		users = append(users, e(credentialAPIValkeyUser, render.Map{e("permissions", credentialAPIValkeyPermissions)}))
+	}
+	if in.skillManager() {
+		users = append(users, e(skillManagerValkeyUser, render.Map{e("permissions", "resetchannels -@all")}))
 	}
 	m = append(m, e("valkey", render.Map{e("valkey", render.Map{e("auth", render.Map{
 		e("usersExistingSecret", valkeySecret),
@@ -687,6 +696,9 @@ func (in *Input) dexPatch() render.Map {
 	if in.portalClient() {
 		extra = append(extra, in.portalDexClient())
 	}
+	if in.skillManager() {
+		extra = append(extra, in.skillManagerDexClientEntry())
+	}
 	if in.credentialAPI() {
 		extra = append(extra, render.Map{e("id", componentCredentialAPI), e("name", componentCredentialAPI),
 			e("secretRef", dexClientRef(componentCredentialAPI)),
@@ -885,7 +897,7 @@ func revisionRefs(secret string, targetPaths ...string) []render.Map {
 // (render.Result.Revisions), so a rotation asked for by name draws it too.
 // kagent's oauth2-proxy credentials take the same shape with kagent's own
 // revision (kagentRevisionSecret), which rolls only the proxy.
-func (in *Input) platformExtras(r *render.Result, repo render.Repository, dir string, secrets map[string]string) {
+func (in *Input) platformExtras(r *render.Result, repo render.Repository, dir string, secrets map[string]string) []string {
 	type patch struct {
 		Patch  string     `yaml:"patch"`
 		Target render.Map `yaml:"target"`
@@ -897,8 +909,8 @@ func (in *Input) platformExtras(r *render.Result, repo render.Repository, dir st
 		Patches    []patch  `yaml:"patches,omitempty"`
 	}
 	k := kustomizationWithPatches{APIVersion: kustomizationAPIVersion, Kind: kustomizationKind,
-		Resources: []string{basesRepository + "agent-platform?ref=main", "./secrets"}}
-	if in.hasPrivateTarget() {
+		Resources: []string{basesRepository + "agent-platform?ref=main", "./secrets", "./federation-kustomization.yaml"}}
+	if in.hasPrivateTarget() && !in.Installation.StandaloneTunnelport {
 		k.Resources = append(k.Resources, "./tunnelport")
 	}
 	// Flux watches muster's revision Secret, so the HelmReleases that read it
@@ -911,6 +923,9 @@ func (in *Input) platformExtras(r *render.Result, repo render.Repository, dir st
 		}
 		if in.credentialAPI() {
 			watched = append(watched, credentialAPIValkeySecret, credentialAPIRevisionSecret)
+		}
+		if in.skillManager() {
+			watched = append(watched, skillManagerValkeySecret)
 		}
 		for _, name := range watched {
 			k.Patches = append(k.Patches, patch{
@@ -935,12 +950,21 @@ func (in *Input) platformExtras(r *render.Result, repo render.Repository, dir st
 			Target: render.Map{e("kind", "OCIRepository"), e("name", "agent-platform")},
 		})
 	}
-	r.Add(repo, dir+"/kustomization.yaml", yamlFile(k))
+	platformKustomization := yamlFile(k)
+	if in.Installation.StandaloneTunnelport {
+		platformKustomization.MovedResources = []string{"tunnelport"}
+	}
+	r.Add(repo, dir+"/kustomization.yaml", platformKustomization)
 
 	team := teamLabels
 	files := render.Map{}
 	add := func(file string, f render.File) {
 		files = append(files, e(file, nil))
+		r.Add(repo, dir+"/secrets/"+file, f)
+	}
+	var federationSecrets []string
+	addFederation := func(file string, f render.File) {
+		federationSecrets = append(federationSecrets, file)
 		r.Add(repo, dir+"/secrets/"+file, f)
 	}
 	oauthKeys := []render.SecretKey{
@@ -953,7 +977,6 @@ func (in *Input) platformExtras(r *render.Result, repo render.Repository, dir st
 	if in.musterRevision() {
 		oauthKeys = append(oauthKeys, render.GeneratedKey("credentials-revision", revision, render.Alphanumeric, revisionLength))
 		valkeyKeys = append(valkeyKeys, render.GeneratedKey(revisionKey, revision, render.Alphanumeric, revisionLength))
-		// Every value of the two Secrets rolls muster's consumers with the revision.
 		r.Revision(revision, oauthKeys...)
 		r.Revision(revision, valkeyKeys...)
 	}
@@ -964,6 +987,7 @@ func (in *Input) platformExtras(r *render.Result, repo render.Repository, dir st
 			render.GeneratedKey(revisionKey, revision, render.Alphanumeric, revisionLength)))
 	}
 	add(dexClientSecretFile("muster"), dexClientSecret("muster", in.generatedName("muster-dex-client-secret")))
+	in.skillManagerSecrets(r, add)
 	if in.kagent() {
 		proxyKeys := []render.SecretKey{
 			render.ValueKey("client-id", "kagent"),
@@ -993,7 +1017,7 @@ func (in *Input) platformExtras(r *render.Result, repo render.Repository, dir st
 	}
 	for _, t := range in.federationLogins() {
 		// This hub's login client for t's Dex, peered with t's connector Secret.
-		add(render.HubFederationSecret(in.Installation.Name, t.Installation, in.connector(t)))
+		addFederation(render.HubFederationSecret(in.Installation.Name, t.Installation, in.connector(t)))
 	}
 	for _, c := range in.confidentialClients() {
 		f := dexClientSecret(c.ClientID, in.generatedName(confidentialSecretName(c)))
@@ -1005,7 +1029,7 @@ func (in *Input) platformExtras(r *render.Result, repo render.Repository, dir st
 		add(dexClientSecretFile(c.ClientID), f)
 	}
 	if in.federationBrokers() {
-		in.hubSecrets(add)
+		in.hubSecrets(add, addFederation)
 	}
 	if in.AgentManagerTokenExchange {
 		add(agentManagerBrokerSecret+".yaml", in.agentManagerBrokerCredentials())
@@ -1021,8 +1045,16 @@ func (in *Input) platformExtras(r *render.Result, repo render.Repository, dir st
 	for _, f := range files {
 		names = append(names, f.Key)
 	}
-	r.Add(repo, dir+"/secrets/kustomization.yaml", render.File{Content: kustomization(names...)})
+	r.Add(repo, dir+"/secrets/kustomization.yaml", render.File{
+		Content: kustomization(names...), MovedResources: federationSecrets,
+	})
+	resources := make([]string, 0, len(federationSecrets)+1)
 	if in.hasPrivateTarget() {
 		in.tunnelExtras(r, repo, dir+"/tunnelport")
+		resources = append(resources, "../tunnelport/remoteapps.yaml")
 	}
+	for _, file := range federationSecrets {
+		resources = append(resources, "../secrets/"+file)
+	}
+	return resources
 }
