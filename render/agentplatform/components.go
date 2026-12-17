@@ -85,6 +85,9 @@ func (in *Input) componentToggles(components render.Map) render.Map {
 	if in.clusterManager() {
 		components = append(components, e(componentClusterManager, render.Map{e("enabled", true)}))
 	}
+	if in.ConnectorManager.Enabled {
+		components = append(components, e(componentConnectorManager, render.Map{e("enabled", true)}))
+	}
 	return components
 }
 
@@ -125,6 +128,9 @@ func (in *Input) componentValues(m render.Map) render.Map {
 		if len(values) > 0 {
 			m = append(m, e(componentModelManager, values))
 		}
+	}
+	if in.ConnectorManager.Enabled {
+		m = append(m, e(componentConnectorManager, in.connectorManagerValues()))
 	}
 	return m
 }
