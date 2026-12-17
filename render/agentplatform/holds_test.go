@@ -90,3 +90,20 @@ func TestVersionHoldReasons(t *testing.T) {
 		t.Errorf("configmap patch with a reason for a hold that is not set:\n%s", patch)
 	}
 }
+
+func TestWorkspaceManagerVersionHold(t *testing.T) {
+	input, _ := loadInput(t, shapeGiantswarmSlackAppPub)
+	input[keyVersions] = map[string]any{
+		keyComponents: map[string]any{"workspace-manager": "0.19.6"},
+		keyReasons:    map[string]any{keyComponents: map[string]any{"workspace-manager": "Validate workspace-manager on this installation."}},
+	}
+	in, err := Parse(input)
+	if err != nil {
+		t.Fatal(err)
+	}
+	patch := string(render.MustYAML(in.configmapPatch()))
+	const want = "  workspace-manager:\n    # Validate workspace-manager on this installation.\n    versionRange: \"0.19.6\"\n"
+	if !strings.Contains(patch, want) {
+		t.Errorf("configmap patch without workspace-manager version hold")
+	}
+}

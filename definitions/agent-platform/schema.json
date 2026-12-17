@@ -1336,6 +1336,12 @@
               "x-readback": {"file": "configmap", "key": "components.skill-manager.versionRange"},
               "x-feature": "runtime", "x-renders": ["configmap:components.skill-manager.versionRange"],
               "description": "The skill-manager chart version or range, in place of the meta chart's default. Required at 0.2.0-rc.1 or later for on-demand grants. Read back so a reconcile preserves the hold."
+            },
+            "workspace-manager": {
+              "type": "string", "default": "", "x-source": "person",
+              "x-readback": {"file": "configmap", "key": "components.workspace-manager.versionRange"},
+              "x-feature": "runtime", "x-renders": ["configmap:components.workspace-manager.versionRange"],
+              "description": "The workspace-manager chart version or range for this installation. Empty uses the Agent Platform chart's default. Read back so a reconcile preserves the hold."
             }
           }
         },
@@ -1426,6 +1432,12 @@
                   "x-readback": {"file": "configmap", "key": "components.skill-manager.versionRange", "kind": "comment", "skip": "^Held by the input versions\\."},
                   "x-feature": "runtime", "x-renders": ["configmap:components.skill-manager.versionRange"],
                   "description": "The comment above the skill-manager version hold, read back so a reconcile preserves its reason."
+                },
+                "workspace-manager": {
+                  "type": "string", "default": "", "x-source": "person",
+                  "x-readback": {"file": "configmap", "key": "components.workspace-manager.versionRange", "kind": "comment", "skip": "^Held by the input versions\\."},
+                  "x-feature": "runtime", "x-renders": ["configmap:components.workspace-manager.versionRange"],
+                  "description": "The comment above the workspace-manager version hold, read back so a reconcile preserves its reason."
                 }
               }
             }
