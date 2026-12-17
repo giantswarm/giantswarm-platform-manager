@@ -165,9 +165,10 @@ type Report struct {
 	Errors   []string `json:"errors,omitempty"`
 	// Portals and Federation are the facts derived from the portals on record
 	// (derive.go); nil until a registry inspection filled them.
-	Portals              []PortalRef `json:"portals,omitempty"`
-	Federation           *Federation `json:"federation,omitempty"`
-	StandaloneTunnelport bool        `json:"-"`
+	Portals                 []PortalRef `json:"portals,omitempty"`
+	Federation              *Federation `json:"federation,omitempty"`
+	StandaloneTunnelport    bool        `json:"-"`
+	NestedFederationSecrets bool        `json:"-"`
 	// Hosted is the portal hosted on the installation with the installations
 	// it shows besides its own (derive.go); nil where it hosts none.
 	Hosted *HostedPortal `json:"hosted,omitempty"`
@@ -563,6 +564,9 @@ func (r Report) Facts() map[string]any {
 	}
 	if r.StandaloneTunnelport {
 		facts["standaloneTunnelport"] = true
+	}
+	if r.NestedFederationSecrets {
+		facts["nestedFederationSecrets"] = true
 	}
 	if r.Registered != nil {
 		facts["mcpServers"], facts["mcpClients"] = r.Registered.Servers, r.Registered.Clients

@@ -43,7 +43,7 @@ func TestFederatedConnectors(t *testing.T) {
 		t.Fatalf("the policy's federation.connector: %+v", names)
 	}
 	hubs := []HubConnector{
-		{Hub: "gopher", Customer: fleetOrganisation, BaseDomain: "gopher.example.io", First: true},
+		{Hub: gopher, Customer: fleetOrganisation, BaseDomain: "gopher.example.io", First: true},
 		{Hub: "warren", Customer: fleetOrganisation, BaseDomain: "warren.example.io"},
 		{Hub: "heron", Customer: customerOrganisation, BaseDomain: "heron.oakridge.example", First: true},
 		{Hub: "kestrel", Customer: customerOrganisation, BaseDomain: "kestrel.oakridge.example"},
@@ -103,7 +103,7 @@ func TestExchangeConnector(t *testing.T) {
 		{true, customerOrganisation, "oakridge-simple-oidc"},
 		{false, customerOrganisation, "oakridge-gopher-oidc"},
 	} {
-		got, err := names.Exchange(tc.first, tc.customer, "gopher", burrow)
+		got, err := names.Exchange(tc.first, tc.customer, gopher, burrow)
 		if err != nil || got != tc.want {
 			t.Errorf("Exchange(%v, %s) = %s, %v; want %s", tc.first, tc.customer, got, err, tc.want)
 		}
@@ -128,13 +128,13 @@ func TestExchangeConnectorTargetSelection(t *testing.T) {
 		{"customer hub", customerOrganisation, burrow, "oakridge-simple-oidc", true},
 	} {
 		t.Run(testCase.name, func(t *testing.T) {
-			got, err := names.Exchange(testCase.first, testCase.customer, "gopher", testCase.target)
+			got, err := names.Exchange(testCase.first, testCase.customer, gopher, testCase.target)
 			require.NoError(t, err)
 			require.Equal(t, testCase.want, got)
 		})
 	}
 	delete(names.ExchangeThrough[fleetOrganisation].Targets, burrow)
-	rolledBack, err := names.Exchange(true, fleetOrganisation, "gopher", burrow)
+	rolledBack, err := names.Exchange(true, fleetOrganisation, gopher, burrow)
 	require.NoError(t, err)
 	require.Equal(t, legacyExchangeConnector, rolledBack)
 }

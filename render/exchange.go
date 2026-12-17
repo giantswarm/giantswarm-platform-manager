@@ -29,10 +29,11 @@ import (
 // registry's installation.federation.connectors, in both definitions'
 // schemas.
 type HubConnector struct {
-	Hub        string `json:"hub"`
-	Customer   string `json:"customer"`
-	BaseDomain string `json:"baseDomain"`
-	First      bool   `json:"first"`
+	Hub                     string `json:"hub"`
+	Customer                string `json:"customer"`
+	BaseDomain              string `json:"baseDomain"`
+	First                   bool   `json:"first"`
+	NestedFederationSecrets bool   `json:"nestedFederationSecrets,omitempty"`
 	// Tunnel is the tunnel through which the installation reaches the hub's
 	// Dex; nil where it reaches the hub's public Dex.
 	Tunnel *HubTunnel `json:"tunnel,omitempty"`

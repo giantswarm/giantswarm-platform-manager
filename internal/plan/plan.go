@@ -166,7 +166,8 @@ type shared struct {
 // for a file the definition owns whole.
 func sharedFile(path string) *shared {
 	switch {
-	case strings.HasSuffix(path, "/extras/agent-platform/federation/kustomization.yaml"):
+	case strings.HasSuffix(path, "/extras/agent-platform/federation/kustomization.yaml"),
+		strings.HasSuffix(path, "/extras/agent-platform/federation/secrets/kustomization.yaml"):
 		return nil
 	case filepath.Base(path) == kustomizationFile:
 		return &shared{edit: keep}
