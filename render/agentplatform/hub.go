@@ -343,10 +343,7 @@ func (in *Input) tunnelportRelease(r *render.Result, repo render.Repository, dir
 	}))
 }
 
-func (in *Input) tunnelExtras(r *render.Result, repo render.Repository, dir string) {
-	if !in.Installation.StandaloneTunnelport {
-		in.tunnelportRelease(r, repo, dir)
-	}
+func (in *Input) remoteApps(r *render.Result, repo render.Repository, dir string) {
 	var docs [][]byte
 	for _, t := range in.Installation.Federation.Targets {
 		if !t.Private {

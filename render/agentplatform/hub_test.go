@@ -27,7 +27,9 @@ func TestStandaloneTunnelportKeepsFederation(t *testing.T) {
 		require.NotContains(t, files, tunnel+file)
 	}
 	require.Equal(t, []string{"tunnelport"}, files[platform+"kustomization.yaml"].MovedResources)
-	require.Equal(t, legacy.Files[repository][tunnel+"remoteapps.yaml"], files[tunnel+"remoteapps.yaml"])
+	require.Contains(t, files, platform+"federation/remoteapps.yaml")
+	require.NotContains(t, files, tunnel+"remoteapps.yaml")
+	require.Equal(t, legacy.Files[repository][platform+"federation/remoteapps.yaml"], files[platform+"federation/remoteapps.yaml"])
 	require.Equal(t, legacy.Files[repository][platform+"federation/kustomization.yaml"], files[platform+"federation/kustomization.yaml"])
 	require.Equal(t, legacy.Files[render.TeleportFleet], standalone.Files[render.TeleportFleet])
 }
@@ -79,7 +81,7 @@ func TestPrivatePlatformTargetTunnels(t *testing.T) {
 		t.Fatal(err)
 	}
 	tree := result.Tree()
-	remoteapps := string(tree["giantswarm/giantswarm-management-clusters/management-clusters/gopher/extras/agent-platform/tunnelport/remoteapps.yaml"])
+	remoteapps := string(tree["giantswarm/giantswarm-management-clusters/management-clusters/gopher/extras/agent-platform/federation/remoteapps.yaml"])
 	tunnels := string(tree["giantswarm/teleport-fleet/kubernetes/envs/prod/values.yaml"])
 	for _, want := range []string{
 		"  name: agentgateway-burrow\n", "  appName: agentgateway-burrow\n  port: 8080\n  tokenName: agentgateway-burrow-bot-token\n  probe:\n    path: /healthz\n",
@@ -211,7 +213,7 @@ func TestTunnelTokensPerHub(t *testing.T) {
 		t.Fatal(err)
 	}
 	tree := result.Tree()
-	remoteapps := string(tree["giantswarm/giantswarm-management-clusters/management-clusters/warren/extras/agent-platform/tunnelport/remoteapps.yaml"])
+	remoteapps := string(tree["giantswarm/giantswarm-management-clusters/management-clusters/warren/extras/agent-platform/federation/remoteapps.yaml"])
 	tunnels := string(tree["giantswarm/teleport-fleet/kubernetes/envs/prod/values.yaml"])
 	for _, want := range []string{
 		"  appName: dex-marmot\n  port: 5556\n  tokenName: dex-marmot-bot-token-warren\n",
