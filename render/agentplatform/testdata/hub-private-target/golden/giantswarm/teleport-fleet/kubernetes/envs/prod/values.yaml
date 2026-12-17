@@ -20,6 +20,8 @@ tunnelport:
       tokens:
         - name: dex-burrow-bot-token
           consumer: gopher
+      app:
+        uri: http://dex.giantswarm.svc.cluster.local:5556
     - name: mcp-kubernetes-burrow
       appLabels:
         app: mcp-kubernetes
@@ -28,6 +30,8 @@ tunnelport:
       tokens:
         - name: mcp-kubernetes-burrow-bot-token
           consumer: gopher
+      app:
+        uri: http://mcp-kubernetes.mcp-kubernetes.svc.cluster.local:8080
     - name: mcp-prometheus-burrow
       appLabels:
         app: mcp-prometheus
@@ -36,6 +40,8 @@ tunnelport:
       tokens:
         - name: mcp-prometheus-burrow-bot-token
           consumer: gopher
+      app:
+        uri: http://mcp-prometheus.mcp-prometheus.svc.cluster.local:8080
     - name: mcp-capi-burrow
       appLabels:
         app: mcp-capi
@@ -44,6 +50,8 @@ tunnelport:
       tokens:
         - name: mcp-capi-burrow-bot-token
           consumer: gopher
+      app:
+        uri: http://mcp-capi.mcp-capi.svc.cluster.local:8080
     - name: agentgateway-burrow
       appLabels:
         app: agentgateway
@@ -52,6 +60,8 @@ tunnelport:
       tokens:
         - name: agentgateway-burrow-bot-token
           consumer: gopher
+      app:
+        uri: tcp://agentgateway.agent-platform.svc.cluster.local:8080
     - name: kubernetes-burrow
       appLabels:
         app: kubernetes

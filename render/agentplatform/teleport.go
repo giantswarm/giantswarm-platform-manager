@@ -72,11 +72,15 @@ func (in *Input) tunnelValues(r *render.Result) {
 		}
 		for _, app := range t.tunnelledApps() {
 			name := t.appName(app.name)
-			tunnels = append(tunnels, render.Map{
+			tunnel := render.Map{
 				e("name", name),
 				e("appLabels", render.Map{e("app", app.name), e("cluster", t.Installation), e("customer", teleportCustomerLabel)}),
 				e("tokens", []render.Map{{e("name", t.tokenName(app.name, hub)), e("consumer", hub)}}),
-			})
+			}
+			if app.uri != "" {
+				tunnel = append(tunnel, e("app", render.Map{e("uri", app.uri)}))
+			}
+			tunnels = append(tunnels, tunnel)
 		}
 	}
 	values := render.Map{e("tunnelport", render.Map{

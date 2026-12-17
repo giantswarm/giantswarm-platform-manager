@@ -62,6 +62,7 @@ type tunnelledApp struct {
 	port     int
 	probe    string
 	replicas int
+	uri      string
 }
 
 // tunnelledApps are the target's Dex (the exchange endpoint), each federated
@@ -75,13 +76,15 @@ func (t Target) tunnelledApps() []tunnelledApp {
 	// Dex runs two proxy pods: every token refresh of a user of the target
 	// passes it, and tunnelport's disruption budget keeps one of them serving
 	// while a node drains, so an eviction no longer answers a refresh with 503.
-	apps := []tunnelledApp{{name: render.DexTunnelApp, port: 5556, replicas: 2}}
+	apps := []tunnelledApp{{name: render.DexTunnelApp, port: 5556, replicas: 2, uri: "http://dex.giantswarm.svc.cluster.local:5556"}}
 	for _, g := range t.groups() {
-		apps = append(apps, tunnelledApp{name: "mcp-" + g, port: 8080})
+		name := "mcp-" + g
+		apps = append(apps, tunnelledApp{name: name, port: 8080, uri: "http://" + name + "." + name + ".svc.cluster.local:8080"})
 	}
 	if t.tunnelsAgentgateway() {
-		apps = append(apps, tunnelledApp{name: "agentgateway", port: 8080, probe: "/healthz"})
+		apps = append(apps, tunnelledApp{name: "agentgateway", port: 8080, probe: "/healthz", uri: "tcp://agentgateway.agent-platform.svc.cluster.local:8080"})
 	}
+	// The API server relies on the target agent's mounted cluster CA.
 	return append(apps, tunnelledApp{name: "kubernetes", port: 6443})
 }
 
