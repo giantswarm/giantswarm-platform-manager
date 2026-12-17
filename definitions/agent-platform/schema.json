@@ -568,6 +568,37 @@
         }
       }
     },
+    "connectorManager": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "type": "boolean",
+          "default": false,
+          "x-source": "person",
+          "x-readback": {"file": "configmap", "key": "components.connector-manager.enabled"},
+          "x-feature": "runtime",
+          "x-renders": ["configmap:components.connector-manager.enabled", "configmap:connector-manager.credentials.apiURL"],
+          "description": "Run connector-manager with credential-api for organization connectors. Requires the 4 chart line, organizations, credential-api, and a connector-manager version hold of 0.6.0-rc.1 or later."
+        },
+        "commit": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "audience": {
+              "type": "string",
+              "enum": ["", "agent-manager"],
+              "default": "",
+              "x-source": "person",
+              "x-readback": {"file": "configmap", "key": "connector-manager.github.tokenExchange.audience"},
+              "x-feature": "runtime",
+              "x-renders": ["configmap:connector-manager.github.tokenExchange.audience", "configmap:connector-manager.namespaces.flux", "configmap:muster.muster.oauth.server.tokenExchangeBroker", "extras:agent-platform/secrets/connector-manager-github-broker.yaml"],
+              "description": "Enable connector commit mode with a dedicated broker client restricted to the selected GitHub App grant. Currently supports the existing agent-manager App. Requires that grant, organization commit mode, and credential-api commit recipients. Empty disables connector commit mode."
+            }
+          }
+        }
+      }
+    },
     "skillManager": {
       "type": "object",
       "additionalProperties": false,
@@ -1322,6 +1353,24 @@
               "x-feature": "runtime",
               "x-renders": ["configmap:components.klaus-gateway.versionRange"],
               "description": "A hold on the klaus-gateway chart: the version or range its HelmRelease follows (components.klaus-gateway.versionRange), in place of the meta chart's. Empty, the meta chart's stands. Read back from the configmap patch on record, so a reconcile keeps it; typed, it moves or lifts it."
+            },
+            "connector-manager": {
+              "type": "string",
+              "default": "",
+              "x-source": "person",
+              "x-readback": {"file": "configmap", "key": "components.connector-manager.versionRange"},
+              "x-feature": "runtime",
+              "x-renders": ["configmap:components.connector-manager.versionRange"],
+              "description": "The connector-manager chart version or range. Required when connectorManager.enabled is set."
+            },
+            "credential-api": {
+              "type": "string",
+              "default": "",
+              "x-source": "person",
+              "x-readback": {"file": "configmap", "key": "components.credential-api.versionRange"},
+              "x-feature": "runtime",
+              "x-renders": ["configmap:components.credential-api.versionRange"],
+              "description": "The credential-api chart version or range. Empty follows the meta chart's default."
             },
             "cluster-manager": {
               "type": "string",
