@@ -16,6 +16,8 @@ policy decides once, and what the definition drops. The render library reads it.
 
 The portal fragment sets `gs.installations.<name>.agentPlatform` for installations the portal lists. The platform marker supplies `muster.enabled`, and the component policy supplies `kagent.enabled`. These settings control route derivation in Backstage. The federation policy excludes browse-only targets from both routes. For a private target brokered by the portal host, `agentgateway.origin` sets the shared HTTPS origin of its tunnel.
 
+The `agent-platform-federation` Flux Kustomization inventories the generated RemoteApps and per-installation federation credentials. Flux prunes resources that leave that inventory. The credential files keep their repository paths and encryption. Resources already missing from the source need to be adopted into the new inventory before Flux can prune them.
+
 `muster.sessionCatalogueTTL` keeps an installation's Muster session catalogue TTL on reconcile. It reads and renders `muster.muster.aggregator.sessionCatalogueTTL` in the configmap patch. Supply a positive Go duration and a compatible `versions.components.muster` hold. Leave the input empty to use Muster's default.
 
 | Value | Source |

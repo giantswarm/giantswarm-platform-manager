@@ -321,8 +321,9 @@ func TestTokenExchangeClientIsTheFleets(t *testing.T) {
 	if secret := string(two[warrenSecrets+"dex-client-muster-token-exchange-warren-aspen-secret.yaml"]); !strings.Contains(secret, "GENERATED(muster-token-exchange-warren-aspen-client-secret)") {
 		t.Errorf("aspen's client Secret on warren:\n%s", secret)
 	}
-	if kustomization := string(two[warrenSecrets+"kustomization.yaml"]); !strings.Contains(kustomization, "  - dex-client-muster-token-exchange-warren-secret.yaml\n  - dex-client-muster-token-exchange-warren-aspen-secret.yaml\n") {
-		t.Errorf("the secrets kustomization:\n%s", kustomization)
+	const warrenFederation = "giantswarm/giantswarm-management-clusters/management-clusters/warren/extras/agent-platform-federation/kustomization.yaml"
+	if kustomization := string(two[warrenFederation]); !strings.Contains(kustomization, "  - ../agent-platform/secrets/dex-client-muster-token-exchange-warren-secret.yaml\n  - ../agent-platform/secrets/dex-client-muster-token-exchange-warren-aspen-secret.yaml\n") {
+		t.Errorf("the federation kustomization:\n%s", kustomization)
 	}
 }
 

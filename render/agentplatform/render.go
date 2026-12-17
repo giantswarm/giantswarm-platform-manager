@@ -65,8 +65,10 @@ func (in *Input) render(secrets map[string]string) (*render.Result, error) {
 		// The record is the installation's own file: the plan edits this key into it and keeps the rest.
 		r.Add(configs, render.RecordPath(name), render.File{Content: []byte(in.recordSelection())})
 	}
-	in.platformExtras(r, clusters, extras+"agent-platform", secrets)
+	federationResources := in.platformExtras(r, clusters, extras+"agent-platform", secrets)
+	in.federationExtras(r, clusters, extras, federationResources)
 	r.Include(clusters, extras+"kustomization.yaml", "./agent-platform/")
+	r.Include(clusters, extras+"kustomization.yaml", "./agent-platform-federation-kustomization.yaml")
 	for _, s := range servers {
 		s.Extras(r, clusters, extras+s.Name, in.serverOptions())
 		r.Include(clusters, extras+"kustomization.yaml", "./"+s.Name+"/")
@@ -895,7 +897,7 @@ func revisionRefs(secret string, targetPaths ...string) []render.Map {
 // (render.Result.Revisions), so a rotation asked for by name draws it too.
 // kagent's oauth2-proxy credentials take the same shape with kagent's own
 // revision (kagentRevisionSecret), which rolls only the proxy.
-func (in *Input) platformExtras(r *render.Result, repo render.Repository, dir string, secrets map[string]string) {
+func (in *Input) platformExtras(r *render.Result, repo render.Repository, dir string, secrets map[string]string) []string {
 	type patch struct {
 		Patch  string     `yaml:"patch"`
 		Target render.Map `yaml:"target"`
@@ -956,6 +958,11 @@ func (in *Input) platformExtras(r *render.Result, repo render.Repository, dir st
 		files = append(files, e(file, nil))
 		r.Add(repo, dir+"/secrets/"+file, f)
 	}
+	var federationSecrets []string
+	addFederation := func(file string, f render.File) {
+		federationSecrets = append(federationSecrets, file)
+		r.Add(repo, dir+"/secrets/"+file, f)
+	}
 	oauthKeys := []render.SecretKey{
 		render.DexClientSecretKey("dex-client-secret", in.generatedName("muster-dex-client-secret")),
 		in.generated("registration-token", "muster-registration-token", render.Base64, 32),
@@ -998,15 +1005,15 @@ func (in *Input) platformExtras(r *render.Result, repo render.Repository, dir st
 	}
 	for _, hub := range in.Installation.Federation.Hubs {
 		// The hub's client in this Dex, peered with the hub's credentials Secret for this installation.
-		add(in.exchange().Secret(hub))
+		addFederation(in.exchange().Secret(hub))
 	}
 	for _, c := range in.HubConnectors {
 		// The hub's login client for this Dex, peered with the hub's Dex-side Secret of the client.
-		add(render.ConnectorSecret(c.ID, c.Hub.Hub, in.Installation.Name))
+		addFederation(render.ConnectorSecret(c.ID, c.Hub.Hub, in.Installation.Name))
 	}
 	for _, t := range in.federationLogins() {
 		// This hub's login client for t's Dex, peered with t's connector Secret.
-		add(render.HubFederationSecret(in.Installation.Name, t.Installation, in.connector(t)))
+		addFederation(render.HubFederationSecret(in.Installation.Name, t.Installation, in.connector(t)))
 	}
 	for _, c := range in.confidentialClients() {
 		f := dexClientSecret(c.ClientID, in.generatedName(confidentialSecretName(c)))
@@ -1018,7 +1025,7 @@ func (in *Input) platformExtras(r *render.Result, repo render.Repository, dir st
 		add(dexClientSecretFile(c.ClientID), f)
 	}
 	if in.federationBrokers() {
-		in.hubSecrets(add)
+		in.hubSecrets(add, addFederation)
 	}
 	if in.AgentManagerTokenExchange {
 		add(agentManagerBrokerSecret+".yaml", in.agentManagerBrokerCredentials())
@@ -1034,8 +1041,16 @@ func (in *Input) platformExtras(r *render.Result, repo render.Repository, dir st
 	for _, f := range files {
 		names = append(names, f.Key)
 	}
-	r.Add(repo, dir+"/secrets/kustomization.yaml", render.File{Content: kustomization(names...)})
+	r.Add(repo, dir+"/secrets/kustomization.yaml", render.File{
+		Content: kustomization(names...), MovedResources: federationSecrets,
+	})
+	resources := make([]string, 0, len(federationSecrets)+1)
 	if in.hasPrivateTarget() {
 		in.tunnelExtras(r, repo, dir+"/tunnelport")
+		resources = append(resources, "../agent-platform/tunnelport/remoteapps.yaml")
 	}
+	for _, file := range federationSecrets {
+		resources = append(resources, "../agent-platform/secrets/"+file)
+	}
+	return resources
 }
