@@ -20,7 +20,7 @@ spec:
   targetNamespace: agent-platform
   values:
     installNamespace: agent-platform
-    trustBundle: {enabled: true, secretName: tunnelport-spiffe-bundle}
+    trustBundle: {enabled: true, secretName: tunnelport-spiffe-bundle, tokenName: tunnelport-trust-bundle-token-gopher}
 `
 	const enabled = "resources: [./tunnelport/]\n"
 	inst := Installation{Name: "gopher", Repositories: Repositories{ManagementClusters: "giantswarm/management-clusters"}}
@@ -39,6 +39,7 @@ spec:
 		{name: "no release", readErr: gh.ErrNotFound},
 		{name: "unreadable release", readErr: unreadable, errContains: "unreadable repository"},
 		{name: "wrong bundle", release: strings.ReplaceAll(release, "tunnelport-spiffe-bundle", "other-bundle"), extras: enabled, errContains: "platform trust bundle"},
+		{name: "no bundle token", release: strings.ReplaceAll(release, ", tokenName: tunnelport-trust-bundle-token-gopher", ""), extras: enabled, errContains: "platform trust bundle"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

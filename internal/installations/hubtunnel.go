@@ -108,6 +108,7 @@ type tunnelportRelease struct {
 			TrustBundle      struct {
 				Enabled    bool   `yaml:"enabled"`
 				SecretName string `yaml:"secretName"`
+				TokenName  string `yaml:"tokenName"`
 			} `yaml:"trustBundle"`
 		} `yaml:"values"`
 	} `yaml:"spec"`
@@ -115,6 +116,7 @@ type tunnelportRelease struct {
 
 func readStandaloneTunnelport(ctx context.Context, inst Installation, read Reader) (bool, error) {
 	const platformNamespace = "agent-platform"
+	const releaseName = "tunnelport"
 	repo, releasePath := inst.Repositories.ManagementClusters, TunnelportReleasePath(inst.Name)
 	if repo == "" {
 		return false, nil
@@ -133,15 +135,6 @@ func readStandaloneTunnelport(ctx context.Context, inst Installation, read Reade
 	if release.Spec.Values.InstallNamespace != platformNamespace {
 		return false, nil
 	}
-	if release.Kind != "HelmRelease" || release.Metadata.Name != "tunnelport" ||
-		release.Metadata.Namespace != "flux-giantswarm" || release.Spec.ReleaseName != "tunnelport" ||
-		release.Spec.TargetNamespace != platformNamespace {
-		return false, fmt.Errorf("%s:%s: the standalone Tunnelport release must retain the platform release identity", repo, releasePath)
-	}
-	bundle := release.Spec.Values.TrustBundle
-	if !bundle.Enabled || bundle.SecretName != "tunnelport-spiffe-bundle" {
-		return false, fmt.Errorf("%s:%s: the standalone Tunnelport release must provide the platform trust bundle", repo, releasePath)
-	}
 	extrasPath := "management-clusters/" + inst.Name + "/extras/kustomization.yaml"
 	extras, err := read(ctx, repo, extrasPath)
 	if err != nil {
@@ -153,7 +146,19 @@ func readStandaloneTunnelport(ctx context.Context, inst Installation, read Reade
 	if err := yaml.Unmarshal([]byte(extras), &root); err != nil {
 		return false, fmt.Errorf("%s:%s: %w", repo, extrasPath, err)
 	}
-	return slices.ContainsFunc(root.Resources, func(resource string) bool { return path.Clean(resource) == "tunnelport" }), nil
+	if !slices.ContainsFunc(root.Resources, func(resource string) bool { return path.Clean(resource) == releaseName }) {
+		return false, nil
+	}
+	if release.Kind != "HelmRelease" || release.Metadata.Name != releaseName ||
+		release.Metadata.Namespace != "flux-giantswarm" || release.Spec.ReleaseName != releaseName ||
+		release.Spec.TargetNamespace != platformNamespace {
+		return false, fmt.Errorf("%s:%s: the standalone Tunnelport release must retain the platform release identity", repo, releasePath)
+	}
+	bundle := release.Spec.Values.TrustBundle
+	if !bundle.Enabled || bundle.SecretName != "tunnelport-spiffe-bundle" || bundle.TokenName == "" {
+		return false, fmt.Errorf("%s:%s: the standalone Tunnelport release must provide the platform trust bundle", repo, releasePath)
+	}
+	return true, nil
 }
 
 // bundleSecret is the Secret the trust bundle of release (path names it in
