@@ -475,11 +475,13 @@ func (r *Registry) derive(ctx context.Context, c *gh.Client, reports []Report, p
 	// Every read at once — a hub brokers for a fleet's worth of targets —
 	// and the reports written only once every read is in, in order.
 	type derived struct {
-		targets []string
-		found   []FederatedTarget
-		errs    []error
-		broker  string
-		brkErr  error
+		targets              []string
+		found                []FederatedTarget
+		errs                 []error
+		broker               string
+		brkErr               error
+		standaloneTunnelport bool
+		tunnelportErr        error
 		// connectors are the installation's hubs with their facts, in the
 		// hubs' order; connErrs what could not be read of each.
 		connectors []render.HubConnector
@@ -574,6 +576,9 @@ func (r *Registry) derive(ctx context.Context, c *gh.Client, reports []Report, p
 		}
 		if len(targets) > 0 {
 			wg.Go(func() { res.broker, res.brkErr = brokerClientID(ctx, c, *rep) })
+			wg.Go(func() {
+				res.standaloneTunnelport, res.tunnelportErr = readStandaloneTunnelport(ctx, rep.Installation, readAs(c))
+			})
 		}
 		res.hosted = r.hostedPortal(portals, rep.Name)
 		if res.hosted != nil {
@@ -680,6 +685,10 @@ func (r *Registry) derive(ctx context.Context, c *gh.Client, reports []Report, p
 				rep.fail(fmt.Sprintf("the broker client id: %v", res.brkErr))
 			}
 			rep.Federation.BrokerClientID = res.broker
+			if res.tunnelportErr != nil {
+				rep.fail(fmt.Sprintf("standalone Tunnelport: %v", res.tunnelportErr))
+			}
+			rep.StandaloneTunnelport = res.standaloneTunnelport
 		}
 	}
 }

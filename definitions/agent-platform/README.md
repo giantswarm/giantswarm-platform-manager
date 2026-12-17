@@ -18,6 +18,8 @@ The portal fragment sets `gs.installations.<name>.agentPlatform` for installatio
 
 The `agent-platform-federation` Flux Kustomization inventories the hub's generated RemoteApps and per-target federation credentials. Flux prunes resources that leave that inventory. The credential files keep their repository paths and encryption. Resources already missing from the source need to be adopted into the new inventory before Flux can prune them.
 
+An included standalone release at `extras/tunnelport/helm-release.yaml` can supply Tunnelport to the platform. Keep its release identity and the `tunnelport-spiffe-bundle` Secret in the platform namespace during the handoff. A reconcile continues to manage the federation RemoteApps and their Teleport tokens.
+
 `muster.sessionCatalogueTTL` keeps an installation's Muster session catalogue TTL on reconcile. It reads and renders `muster.muster.aggregator.sessionCatalogueTTL` in the configmap patch. Supply a positive Go duration and a compatible `versions.components.muster` hold. Leave the input empty to use Muster's default.
 
 | Value | Source |

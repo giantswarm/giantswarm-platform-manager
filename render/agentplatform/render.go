@@ -910,7 +910,7 @@ func (in *Input) platformExtras(r *render.Result, repo render.Repository, dir st
 	}
 	k := kustomizationWithPatches{APIVersion: kustomizationAPIVersion, Kind: kustomizationKind,
 		Resources: []string{basesRepository + "agent-platform?ref=main", "./secrets"}}
-	if in.hasPrivateTarget() {
+	if in.hasPrivateTarget() && !in.Installation.StandaloneTunnelport {
 		k.Resources = append(k.Resources, "./tunnelport")
 	}
 	// Flux watches muster's revision Secret, so the HelmReleases that read it
@@ -950,7 +950,11 @@ func (in *Input) platformExtras(r *render.Result, repo render.Repository, dir st
 			Target: render.Map{e("kind", "OCIRepository"), e("name", "agent-platform")},
 		})
 	}
-	r.Add(repo, dir+"/kustomization.yaml", yamlFile(k))
+	platformKustomization := yamlFile(k)
+	if in.Installation.StandaloneTunnelport {
+		platformKustomization.MovedResources = []string{"tunnelport"}
+	}
+	r.Add(repo, dir+"/kustomization.yaml", platformKustomization)
 
 	team := teamLabels
 	files := render.Map{}
