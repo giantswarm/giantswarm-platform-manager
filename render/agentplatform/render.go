@@ -333,6 +333,9 @@ func (in *Input) configmapPatch() render.Map {
 		m = append(m, e("agent-platform-mcps", mcps))
 	}
 	m = in.componentValues(m)
+	if in.ModelManagerOAuthSignIn {
+		m = append(m, e("modelManager", render.Map{e("oauthSignIn", render.Map{e("enabled", true)})}))
+	}
 	if mc := in.DefaultAgent.ModelConfig; mc != "" {
 		m = append(m, e("defaultAgent", render.Map{e("modelConfig", mc)}))
 	}
@@ -681,6 +684,9 @@ func (in *Input) dexPatch() render.Map {
 		// credential-api asks for the person's Kubernetes token in its own sign-in.
 		peers = append(peers, componentCredentialAPI)
 	}
+	if in.ModelManagerOAuthSignIn {
+		peers = append(peers, componentModelManager)
+	}
 	if len(peers) > 0 {
 		static = append(static, e("dexK8SAuthenticator", render.Map{e("trustedPeers", peers)}))
 	}
@@ -695,6 +701,13 @@ func (in *Input) dexPatch() render.Map {
 	}
 	if in.skillManager() {
 		extra = append(extra, in.skillManagerDexClientEntry())
+	}
+	if in.ModelManagerOAuthSignIn {
+		extra = append(extra, render.Map{
+			e("id", componentModelManager), e("name", componentModelManager),
+			e("secretRef", dexClientRef(componentModelManager)),
+			e("redirectURIs", []string{"https://" + in.host(componentModelManager) + "/oauth/callback"}),
+		})
 	}
 	if in.credentialAPI() {
 		extra = append(extra, render.Map{e("id", componentCredentialAPI), e("name", componentCredentialAPI),
@@ -985,6 +998,12 @@ func (in *Input) platformExtras(r *render.Result, repo render.Repository, dir st
 	}
 	add(dexClientSecretFile("muster"), dexClientSecret("muster", in.generatedName("muster-dex-client-secret")))
 	in.skillManagerSecrets(r, add)
+	if in.ModelManagerOAuthSignIn {
+		valueName := in.generatedName("model-manager-dex-client-secret")
+		add("model-manager-dex-client.yaml", render.Secret("model-manager-dex-client", platformNamespace, team,
+			render.DexClientSecretKey("dex-client-secret", valueName)))
+		add(dexClientSecretFile(componentModelManager), dexClientSecret(componentModelManager, valueName))
+	}
 	if in.kagent() {
 		proxyKeys := []render.SecretKey{
 			render.ValueKey("client-id", "kagent"),

@@ -8,3 +8,14 @@ does not enable `restrictClientMetadata`.
 Deploy Muster 5.64.0 or later and mcp-kubernetes 1.16.0 or later before applying
 the generated pins. Existing private-address permissions remain present.
 Their removal requires a separate client-coverage review and rollout.
+
+## Model Manager sign-in
+
+Set `modelManager.oauthSignIn.enabled=true` on an Agent Platform chart line 4
+release that supports this input. The renderer registers the `model-manager`
+Dex client at `https://model-manager.<base-domain>/oauth/callback`, trusts it
+for the Kubernetes audience, and provisions matching client Secrets for Dex
+and Model Manager. On private installations it also pins Muster's client
+document in Model Manager. Run `platformctl installation reconcile
+<installation> agent-platform --dry-run --input modelManager.oauthSignIn.enabled=true`
+to review the generated changes before applying them.

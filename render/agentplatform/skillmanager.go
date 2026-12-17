@@ -48,6 +48,10 @@ func (in *Input) skillManagerOAuthValues() render.Map {
 		(!componentFloorAtLeast(hold, "0.6.0") || !holdAdmits(hold, "0.6.0")) {
 		return nil
 	}
+	return in.managerPrivateOAuthClientValues()
+}
+
+func (in *Input) managerPrivateOAuthClientValues() render.Map {
 	client := in.serverOptions().PrivateClient
 	if client == nil {
 		return nil

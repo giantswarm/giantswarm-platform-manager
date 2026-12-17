@@ -78,3 +78,40 @@ func TestConfidentialClientSecretIsAlphanumeric(t *testing.T) {
 		require.Truef(t, found, "no declaration of %s", name)
 	}
 }
+
+func TestModelManagerOAuthSignInRegistersDexClient(t *testing.T) {
+	input, secrets := loadInput(t, shapeGiantswarmSlackApp)
+	input["modelManager"] = map[string]any{"oauthSignIn": map[string]any{keyEnabled: true}}
+	platform, err := Parse(input)
+	require.NoError(t, err)
+	require.True(t, platform.ModelManagerOAuthSignIn)
+	result, err := Render(input, secrets, render.ModeCommit)
+	require.NoError(t, err)
+
+	var secretPaths []string
+	generated := platform.generatedName("model-manager-dex-client-secret")
+	for _, files := range result.Files {
+		for path, file := range files {
+			for _, value := range file.Generated {
+				if value.Name == generated {
+					secretPaths = append(secretPaths, path[strings.LastIndex(path, "/")+1:])
+				}
+			}
+		}
+	}
+	require.ElementsMatch(t, []string{"model-manager-dex-client.yaml", "dex-client-model-manager-secret.yaml"}, secretPaths)
+
+	var dexValues, platformValues string
+	for path, content := range result.Tree() {
+		switch {
+		case strings.HasSuffix(path, "apps/dex-app/configmap-values.yaml.patch"):
+			dexValues = string(content)
+		case strings.HasSuffix(path, "apps/agent-platform/configmap-values.yaml.patch"):
+			platformValues = string(content)
+		}
+	}
+	require.Contains(t, dexValues, "https://"+platform.host(componentModelManager)+"/oauth/callback")
+	require.Contains(t, dexValues, "name: dex-client-model-manager")
+	require.Contains(t, strings.SplitN(dexValues, "extraStaticClients:", 2)[0], "- model-manager")
+	require.Contains(t, platformValues, "modelManager:\n  oauthSignIn:\n    enabled: true")
+}

@@ -150,6 +150,7 @@ type Input struct {
 	AgentManagerCredentialUI    string
 	ClusterManagerTokenExchange bool
 	ModelManagerTokenExchange   bool
+	ModelManagerOAuthSignIn     bool
 	SkillManagerTokenExchange   bool
 	// SkillManagerSources are the skill-manager's skill sources
 	// (skillManager.sources) as the person wrote them, read back from the
@@ -755,8 +756,13 @@ type document struct {
 	} `json:"skills"`
 	Hive           Hive         `json:"hive"`
 	ClusterManager commitChoice `json:"clusterManager"`
-	ModelManager   commitChoice `json:"modelManager"`
-	AgentManager   struct {
+	ModelManager   struct {
+		commitChoice
+		OAuthSignIn struct {
+			Enabled bool `json:"enabled"`
+		} `json:"oauthSignIn"`
+	} `json:"modelManager"`
+	AgentManager struct {
 		GitHub struct {
 			TokenExchange struct {
 				Enabled bool `json:"enabled"`
@@ -999,6 +1005,10 @@ func Parse(raw any) (*Input, error) {
 	in.A2AEntry = d.KlausGateway.A2AServer
 	slices.SortFunc(in.A2AEntry.Applications, func(left, right A2AApplication) int { return strings.Compare(left.ID, right.ID) })
 	in.ModelManagerTokenExchange = d.ModelManager.GitHub.TokenExchange.Enabled
+	in.ModelManagerOAuthSignIn = d.ModelManager.OAuthSignIn.Enabled
+	if in.ModelManagerOAuthSignIn && !in.modelManager() {
+		return nil, fmt.Errorf("%w: modelManager.oauthSignIn.enabled requires Agent Platform chart line 4", ErrInput)
+	}
 	in.SkillManagerTokenExchange = d.SkillManager.GitHub.TokenExchange.Enabled
 	if in.Components, err = pol.components(in.Installation); err != nil {
 		return nil, err

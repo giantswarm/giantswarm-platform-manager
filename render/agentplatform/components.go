@@ -106,8 +106,15 @@ func (in *Input) componentValues(m render.Map) render.Map {
 		}
 	}
 	if in.modelManager() {
+		var values render.Map
+		if in.ModelManagerOAuthSignIn {
+			values = in.managerPrivateOAuthClientValues()
+		}
 		if in.ModelManagerTokenExchange {
-			m = append(m, e(componentModelManager, render.Map{e("github", in.managerGrantValues(componentModelManager))}))
+			values = append(values, e("github", in.managerGrantValues(componentModelManager)))
+		}
+		if len(values) > 0 {
+			m = append(m, e(componentModelManager, values))
 		}
 	}
 	return m

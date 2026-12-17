@@ -330,12 +330,15 @@ func TestDefaults(t *testing.T) {
 		"hive": map[string]any{keyEnabled: false, "plans": map[string]any{keyRepositories: []any{}}, "magazine": map[string]any{"repository": ""},
 			boardRoadmap: map[string]any{"board": boardRoadmap, "teams": []any{}}},
 		"clusterManager": map[string]any{keyGitHub: map[string]any{grantExchangeField: map[string]any{keyEnabled: false}}},
-		"modelManager":   map[string]any{keyGitHub: map[string]any{grantExchangeField: map[string]any{keyEnabled: false}}},
-		"klausGateway":   map[string]any{"a2aServer": map[string]any{keyEnabled: false, "issuers": []any{}, "staffConnectors": []any{}, "applications": []any{}}, "slack": map[string]any{"contextBotIDs": []any{}, "contextBotIDsComment": "", "contextBotNames": []any{}, "contextBotNamesComment": "", "slashCommand": "", "slashCommandComment": ""}},
-		"agentManager":   map[string]any{keyCredentials: map[string]any{keyCredentialUI: ""}, keyGitHub: map[string]any{grantExchangeField: map[string]any{keyEnabled: false}}, keySkills: map[string]any{keyRepositories: []any{}, keyGitHub: map[string]any{keyApp: map[string]any{"secretName": ""}}, "gitAuthSecretName": "", "mintGitAuthSecret": false}},
-		"defaultAgent":   map[string]any{keyEnabled: true, "modelConfig": ""},
-		"skillManager":   map[string]any{"sources": []any{}, keyGitHub: map[string]any{grantExchangeField: map[string]any{keyEnabled: false}, keyApp: map[string]any{"secretName": ""}}},
-		"versions":       map[string]any{"chart": "", "components": holds, "reasons": map[string]any{"chart": "", "components": holds}}}
+		"modelManager": map[string]any{
+			keyGitHub:     map[string]any{grantExchangeField: map[string]any{keyEnabled: false}},
+			"oauthSignIn": map[string]any{keyEnabled: false},
+		},
+		"klausGateway": map[string]any{"a2aServer": map[string]any{keyEnabled: false, "issuers": []any{}, "staffConnectors": []any{}, "applications": []any{}}, "slack": map[string]any{"contextBotIDs": []any{}, "contextBotIDsComment": "", "contextBotNames": []any{}, "contextBotNamesComment": "", "slashCommand": "", "slashCommandComment": ""}},
+		"agentManager": map[string]any{keyCredentials: map[string]any{keyCredentialUI: ""}, keyGitHub: map[string]any{grantExchangeField: map[string]any{keyEnabled: false}}, keySkills: map[string]any{keyRepositories: []any{}, keyGitHub: map[string]any{keyApp: map[string]any{"secretName": ""}}, "gitAuthSecretName": "", "mintGitAuthSecret": false}},
+		"defaultAgent": map[string]any{keyEnabled: true, "modelConfig": ""},
+		"skillManager": map[string]any{"sources": []any{}, keyGitHub: map[string]any{grantExchangeField: map[string]any{keyEnabled: false}, keyApp: map[string]any{"secretName": ""}}},
+		"versions":     map[string]any{"chart": "", "components": holds, "reasons": map[string]any{"chart": "", "components": holds}}}
 
 	want["organizations"] = map[string]any{keyEnabled: false, "apiHostnames": []any{}, "commit": map[string]any{keyEnabled: false}, "portal": map[string]any{keyEnabled: false}}
 	want["governance"] = map[string]any{"mode": "trusted", "governedServers": map[string]any{}}
