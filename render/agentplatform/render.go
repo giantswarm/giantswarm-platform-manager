@@ -1005,11 +1005,11 @@ func (in *Input) platformExtras(r *render.Result, repo render.Repository, dir st
 	}
 	for _, hub := range in.Installation.Federation.Hubs {
 		// The hub's client in this Dex, peered with the hub's credentials Secret for this installation.
-		addFederation(in.exchange().Secret(hub))
+		add(in.exchange().Secret(hub))
 	}
 	for _, c := range in.HubConnectors {
 		// The hub's login client for this Dex, peered with the hub's Dex-side Secret of the client.
-		addFederation(render.ConnectorSecret(c.ID, c.Hub.Hub, in.Installation.Name))
+		add(render.ConnectorSecret(c.ID, c.Hub.Hub, in.Installation.Name))
 	}
 	for _, t := range in.federationLogins() {
 		// This hub's login client for t's Dex, peered with t's connector Secret.

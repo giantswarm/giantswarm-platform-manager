@@ -18,6 +18,14 @@
 #
 # The M numbers are the wave-1 migration list's (M1–M11) and continue removals.yaml's (M30…).
 migrations:
+  - key: extras:agent-platform-federation/kustomization.yaml resources[../agent-platform/secrets/dex-client-federation-<name>-secret.yaml]
+    reason: "Moved: Flux inventories the login client federation-<name>'s Secret with the hub federation resources · M51"
+  - key: extras:agent-platform-federation/kustomization.yaml resources[../agent-platform/secrets/<name>-token-exchange-credentials.yaml]
+    reason: "Moved: Flux inventories the token-exchange credentials Secret for <name> with the hub federation resources · M51"
+  - key: extras:agent-platform-federation/kustomization.yaml
+    reason: "Added: Flux tracks the hub federation resources in a dedicated inventory · M51"
+  - key: extras:agent-platform-federation-kustomization.yaml
+    reason: "Added: the hub federation inventory enables automatic cleanup when resources leave the render · M51"
   # --- M50 — the skill-manager signs people in as its own Dex client and keeps its state on its own Valkey user ---
   # From skill-manager 0.6 muster signs in at the skill-manager's own authorization server, which signs the person
   # in at Dex as the client skill-manager, and the skill-manager keeps its tokens and people's GitHub grants in its
@@ -58,8 +66,6 @@ migrations:
     reason: "Added: Dex registers the login client federation-<name>, through which the <name> installation's Dex signs a person in at this hub's Dex, with its secret read from a Secret in Dex's namespace and the <name> Dex callback as its one redirect URI · M45"
   - key: extras:agent-platform/secrets/dex-client-federation-<name>-secret.yaml
     reason: "Added: the login client federation-<name> reads its secret from a Secret in Dex's namespace, one generated value with the <name> installation's connector Secret, so the login is on record on both sides · M45"
-  - key: extras:agent-platform/secrets/kustomization.yaml resources[dex-client-federation-<name>-secret.yaml]
-    reason: "Added: the secrets kustomization lists the login client federation-<name>'s Secret, so it is applied with the rest · M45"
   - key: extras:agent-platform/secrets/dex-connector-<connector>-secret.yaml
     reason: "Added: the connector <connector> gets the hub's login client for this installation, its id and secret in a Secret in Dex's namespace, one generated value with the hub's Secret of the client, which the connector's clientSecretRef names, so a person can sign in through the connector as well as exchange a token · M45"
   - key: extras:agent-platform/secrets/kustomization.yaml resources[dex-connector-<connector>-secret.yaml]
@@ -152,8 +158,6 @@ migrations:
     reason: "Added: the secrets kustomization lists the Secret of the hub's token-exchange client muster-token-exchange-<name>, so it is applied with the rest · M32"
   - key: extras:agent-platform/secrets/<name>-token-exchange-credentials.yaml
     reason: "Added: on a hub, the credentials for exchanging tokens into <name> are a Secret under extras/agent-platform/secrets instead of inline values · M32"
-  - key: extras:agent-platform/secrets/kustomization.yaml resources[<name>-token-exchange-credentials.yaml]
-    reason: "Added: the secrets kustomization lists the token-exchange credentials Secret for <name>, so it is applied with the rest · M32"
   - key: extras:agent-platform/secrets/muster-broker-clients.yaml
     reason: "Added: on a hub, muster's broker client credentials are the Secret muster-broker-clients under extras/agent-platform/secrets instead of inline values · M32"
   - key: extras:agent-platform/secrets/kustomization.yaml resources[muster-broker-clients.yaml]

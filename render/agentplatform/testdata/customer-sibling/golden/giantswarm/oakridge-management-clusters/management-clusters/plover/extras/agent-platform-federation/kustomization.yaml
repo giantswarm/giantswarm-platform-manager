@@ -2,8 +2,4 @@
 # the next reconcile writes it again from the installation's inputs.
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
-resources:
-  - ../agent-platform/secrets/dex-client-muster-token-exchange-plover-secret.yaml
-  - ../agent-platform/secrets/dex-client-muster-token-exchange-plover-heron-secret.yaml
-  - ../agent-platform/secrets/dex-connector-giantswarm-gopher-oidc-secret.yaml
-  - ../agent-platform/secrets/dex-connector-oakridge-simple-oidc-secret.yaml
+resources: []

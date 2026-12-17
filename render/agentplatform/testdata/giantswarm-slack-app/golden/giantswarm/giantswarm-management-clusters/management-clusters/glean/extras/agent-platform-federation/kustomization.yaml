@@ -2,5 +2,4 @@
 # the next reconcile writes it again from the installation's inputs.
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
-resources:
-  - ../agent-platform/secrets/dex-client-muster-token-exchange-glean-secret.yaml
+resources: []
