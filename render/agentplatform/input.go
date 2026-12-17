@@ -304,6 +304,7 @@ type Installation struct {
 	Provider                string `json:"provider"`
 	Private                 bool   `json:"private"`
 	ChartLine               string `json:"chartLine"`
+	MCPServerMap            bool   `json:"mcpServerMap,omitempty"`
 	MusterClientID          string `json:"musterClientId"`
 	// ClusterIssuer is the cert-manager ClusterIssuer of the installation's
 	// Gateway API hosts, where the record says: the serving slice's models
@@ -1022,6 +1023,9 @@ func Parse(raw any) (*Input, error) {
 	in.Governance.withoutPlatformServers()
 	in.InlineApproval = d.InlineApproval.Enabled
 	in.CredentialAPI = d.CredentialAPI
+	if err := in.checkMCPServerMap(); err != nil {
+		return nil, err
+	}
 	in.selectLine(pol.targetLine(in.Installation))
 	if err := in.checkRecord(); err != nil {
 		return nil, err

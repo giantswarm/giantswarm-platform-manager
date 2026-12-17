@@ -20,6 +20,7 @@
       "additionalProperties": false,
       "required": ["name", "baseDomain", "customer", "provider", "private", "chartLine", "musterClientId", "podCertificateRequest"],
       "properties": {
+        "mcpServerMap": {"type": "boolean", "x-source": "registry", "x-feature": "federation", "x-renders": ["configmap:agent-platform-mcps.mcpServers"], "description": "The installation's agentPlatform.mcpServerMap setting. Shared values and the hub patch use keyed MCP registrations once the installation is on metachart 4.207.0 and MCP chart 0.17.0 or later."},
         "kubernetesUsernameClaim": {"type": "string", "x-source": "registry", "x-feature": "identity", "description": "The Kubernetes OIDC username claim on the cluster's record. Outside A2A issuers require sub so an external email cannot become a staff RBAC username."},
         "name": {"type": "string", "minLength": 1, "x-source": "registry", "x-feature": "runtime", "x-renders": ["configmap:components.klaus-gateway.enabled", "configmap:klausGateway", "configmap:muster.muster.oauth.mcpClient.postLoginRedirectAllowlist", "extras:agent-platform/secrets/klaus-gateway-obo-keys.yaml", "extras:agent-platform/secrets/klaus-gateway-slack-credentials.yaml"], "description": "The installation's codename. Where the policy's klausGateway.installations names it, a Slack app exists for the installation and the chat gateway runs, its credentials supplied at commit; elsewhere no gateway renders."},
         "baseDomain": {"type": "string", "minLength": 1, "x-source": "registry", "x-feature": "identity", "x-renders": ["configmap:global.domain"], "description": "The installation's base domain; every hostname of the platform (muster, agentgateway, dex, kagent, avatars) derives from it."},
@@ -1268,6 +1269,15 @@
           "additionalProperties": false,
           "description": "Holds on the meta chart's components, by component: each one's versionRange in the configmap patch.",
           "properties": {
+            "agent-platform-mcps": {
+              "type": "string",
+              "default": "",
+              "x-source": "person",
+              "x-readback": {"file": "configmap", "key": "components.agent-platform-mcps.versionRange"},
+              "x-feature": "runtime",
+              "x-renders": ["configmap:components.agent-platform-mcps.versionRange"],
+              "description": "A hold on the agent-platform-mcps chart. Reconciliation reads and preserves the hold in the component's versionRange. An empty value follows the meta chart's range."
+            },
             "muster": {
               "type": "string",
               "default": "",
@@ -1358,6 +1368,15 @@
               "additionalProperties": false,
               "description": "The reasons of the holds on the meta chart's components, by component: the comment above each one's versionRange in the configmap patch.",
               "properties": {
+                "agent-platform-mcps": {
+                  "type": "string",
+                  "default": "",
+                  "x-source": "person",
+                  "x-readback": {"file": "configmap", "key": "components.agent-platform-mcps.versionRange", "kind": "comment", "skip": "^Held by the input versions\\."},
+                  "x-feature": "runtime",
+                  "x-renders": ["configmap:components.agent-platform-mcps.versionRange"],
+                  "description": "The reason for holding the agent-platform-mcps chart, read from the comment above the hold on record."
+                },
                 "muster": {
                   "type": "string",
                   "default": "",

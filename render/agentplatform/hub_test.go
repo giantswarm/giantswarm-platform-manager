@@ -6,9 +6,58 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/require"
+	"gopkg.in/yaml.v3"
 
 	"github.com/giantswarm/giantswarm-platform-manager/render"
 )
+
+func TestHubMCPServerMap(t *testing.T) {
+	for _, test := range []struct {
+		name, line, metaHold, childHold, refused string
+		enabled                                  bool
+	}{
+		{name: "lists by default", line: "4"},
+		{name: "opted in", line: "4", enabled: true},
+		{name: "compatible holds", line: "4", enabled: true, metaHold: "4.207.0", childHold: ">=0.17.0 <0.18.0"},
+		{name: "old line", line: "3", enabled: true, refused: "agent-platform 4.207.0"},
+		{name: "old meta hold", line: "4", enabled: true, metaHold: "4.206.1", refused: "agent-platform 4.207.0"},
+		{name: "old child hold", line: "4", enabled: true, childHold: "0.16.1", refused: "agent-platform-mcps 0.17.0"},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			input, secrets := loadInput(t, shapeSecondHub)
+			installation := input["installation"].(map[string]any)
+			installation["chartLine"] = test.line
+			installation["mcpServerMap"] = test.enabled
+			if test.metaHold != "" || test.childHold != "" {
+				input[keyVersions] = map[string]any{keyChart: test.metaHold, keyComponents: map[string]any{"agent-platform-mcps": test.childHold}}
+			}
+			result, err := Render(input, secrets, render.ModeCommit)
+			if test.refused != "" {
+				require.ErrorContains(t, err, test.refused)
+				return
+			}
+			require.NoError(t, err)
+			var patch struct {
+				MCPs map[string]any `yaml:"agent-platform-mcps"`
+			}
+			path := "giantswarm/giantswarm-configs/installations/warren/apps/agent-platform/configmap-values.yaml.patch"
+			require.NoError(t, yaml.Unmarshal(result.Tree()[path], &patch))
+			require.NotContains(t, patch.MCPs, "mcpServersByName")
+			if !test.enabled {
+				require.IsType(t, []any{}, patch.MCPs["mcpServers"])
+				return
+			}
+			registrations, ok := patch.MCPs["mcpServers"].(map[string]any)
+			require.True(t, ok)
+			require.NotEmpty(t, registrations)
+			for name, registration := range registrations {
+				entry := registration.(map[string]any)
+				require.NotEqual(t, "warren", entry["cluster"])
+				require.Equal(t, entry["cluster"].(string)+"-mcp-"+entry["group"].(string), name)
+			}
+		})
+	}
+}
 
 func TestStandaloneTunnelportKeepsFederation(t *testing.T) {
 	input, secrets := loadInput(t, shapeHubPrivateTarget)
