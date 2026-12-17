@@ -46,6 +46,12 @@
 # keeps the key from the record as it keeps one of kind kept; once the render lacks it, the key goes for the reason
 # given. It holds a removal that comes with a chart release the installation may not run yet.
 removals:
+  - key: extras:agent-platform/tunnelport/remoteapps.yaml
+    kind: deleted-file
+    reason: "Moved: the RemoteApps live inside the federation inventory with the same Flux ownership · M52"
+  - key: extras:agent-platform/federation/kustomization.yaml resources[../tunnelport/remoteapps.yaml]
+    kind: migration
+    reason: "Moved: the federation inventory includes the RemoteApps from its own directory · M52"
   - key: extras:agent-platform-federation-kustomization.yaml
     kind: deleted-file
     reason: "Moved: Agent Platform includes the federation Flux Kustomization directly and preserves its live inventory · M51"
@@ -391,7 +397,7 @@ removals:
     reason: "Kept: the ingress block tunes this installation's own Dex ingress; the platform reads nothing of it and leaves it on the Dex values as it is."
 
   # --- management-clusters extras/agent-platform/ ---
-  - key: extras:agent-platform/tunnelport/remoteapps.yaml [RemoteApp/agent-platform/kagent-<target>]
+  - key: extras:agent-platform/federation/remoteapps.yaml [RemoteApp/agent-platform/kagent-<target>]
     kind: migration
     reason: >-
       Removed: the RemoteApp kagent-<target> tunnels this hub to the <target> installation's kagent UI behind oauth2-proxy (port 4180, probed at /ping);

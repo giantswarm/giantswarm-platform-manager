@@ -133,7 +133,7 @@ func TestPullRequestsFollowTheReferences(t *testing.T) {
 	secret := file(oakMCs, "extras/agent-platform/secrets/dex-client-kagent-secret.yaml", objKagent)
 	patch := File{Repository: oakConfigs, Path: "installations/oak/apps/dex-app/configmap-values.yaml.patch", Change: ChangeUpdate, References: []string{objKagent, objMuster}}
 	tokens := File{Repository: teleportFleet, Path: tunnelportValuesFile, Change: ChangeUpdate, Creates: []string{objDexToken, objBundleToken}}
-	apps := naming(oakMCs, "extras/agent-platform/tunnelport/remoteapps.yaml", objDexToken, objBundleToken, objBundle)
+	apps := naming(oakMCs, "extras/agent-platform/federation/remoteapps.yaml", objDexToken, objBundleToken, objBundle)
 	for _, tc := range []struct {
 		name  string
 		files []File
