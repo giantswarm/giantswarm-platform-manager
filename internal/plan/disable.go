@@ -182,6 +182,12 @@ func Disable(ctx context.Context, opts DisableOptions) Disablement {
 			}
 			continue
 		}
+		if _, isFile := opts.Result.Files[inc.Repository][dir.path]; isFile {
+			if !listed && !kept(dir) {
+				unlist[k] = append(unlist[k], inc)
+			}
+			continue
+		}
 		if !slices.Contains(dirs, dir) {
 			dirs = append(dirs, dir)
 		}

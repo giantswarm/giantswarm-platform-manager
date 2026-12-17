@@ -663,7 +663,7 @@ func (c *consumption) extras(dir string) {
 			}
 		}
 	}
-	c.build(decode(c.t, run(c.t, "kustomize", "build", dir)))
+	c.build(decode(c.t, run(c.t, "kustomize", "build", "--load-restrictor=LoadRestrictionsNone", dir)))
 }
 
 // build records the emitted Secrets among built objects and renders every

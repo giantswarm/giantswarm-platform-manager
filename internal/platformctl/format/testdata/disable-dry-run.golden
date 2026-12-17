@@ -20,7 +20,9 @@ Pull requests, in order:
              secretRef:
                name: dex-client-own-tool
                key: secret
-  2. giantswarm/oakridge-management-clusters: 34 changes
+  2. giantswarm/oakridge-management-clusters: 36 changes
+     delete management-clusters/kestrel/extras/agent-platform-federation-kustomization.yaml
+     delete management-clusters/kestrel/extras/agent-platform-federation/kustomization.yaml
      delete management-clusters/kestrel/extras/agent-platform/broker-clients.yaml  (not rendered by the definition: nothing that stays renders it under the capability's directory)
      update management-clusters/kestrel/extras/agent-platform/kustomization.yaml
      --- as the commit writes it
