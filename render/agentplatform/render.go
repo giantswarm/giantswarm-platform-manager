@@ -346,6 +346,7 @@ func (in *Input) configmapPatch() render.Map {
 	if len(in.SkillManagerSources) > 0 {
 		m = append(m, e("skillManager", render.Map{e("sources", in.SkillManagerSources)}))
 	}
+	skillManager := in.skillManagerOAuthValues()
 	if in.SkillManagerAppSecret != "" || in.SkillManagerTokenExchange {
 		github := render.Map{}
 		if in.SkillManagerAppSecret != "" {
@@ -354,7 +355,10 @@ func (in *Input) configmapPatch() render.Map {
 		if in.SkillManagerTokenExchange {
 			github = append(github, in.managerGrantValues(componentSkillManager)...)
 		}
-		m = append(m, e(componentSkillManager, render.Map{e("github", github)}))
+		skillManager = append(skillManager, e("github", github))
+	}
+	if len(skillManager) > 0 {
+		m = append(m, e(componentSkillManager, skillManager))
 	}
 	m = in.organizationsValues(m)
 	m = in.changeOverValues(m)

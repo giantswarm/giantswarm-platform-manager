@@ -40,6 +40,27 @@ func (in *Input) skillManagerDexClientEntry() render.Map {
 		e("redirectURIs", []string{in.skillManagerRedirectURI()})}
 }
 
+func (in *Input) skillManagerOAuthValues() render.Map {
+	if !in.skillManager() {
+		return nil
+	}
+	client := in.serverOptions().PrivateClient
+	if client == nil {
+		return nil
+	}
+	documents := render.Map{
+		e("enabled", true),
+		e("preRegistered", []render.Map{client.Map()}),
+	}
+	return render.Map{
+		e("oauth", render.Map{e("authorizationServer", render.Map{e("clientIDMetadataDocuments", documents)})}),
+		e("extraEnv", []render.Map{{
+			e("name", "OAUTH_ALLOW_PRIVATE_IP_REDIRECT_URI_HOSTS"),
+			e("value", in.host(componentMuster)),
+		}}),
+	}
+}
+
 func skillManagerValkeyRefs() []render.Map {
 	return []render.Map{{e("kind", "Secret"), e("name", skillManagerValkeySecret), e("valuesKey", "password"),
 		e("targetPath", "valkey.auth.aclUsers."+skillManagerValkeyUser+".password")}}
