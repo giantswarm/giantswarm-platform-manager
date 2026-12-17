@@ -34,6 +34,29 @@ func TestStandaloneTunnelportKeepsFederation(t *testing.T) {
 	require.Equal(t, legacy.Files[render.TeleportFleet], standalone.Files[render.TeleportFleet])
 }
 
+func TestNestedFederationSecretsKeepManifestsAndPeerValues(t *testing.T) {
+	input, secrets := loadInput(t, shapeHubPrivateTarget)
+	legacy, err := Render(input, secrets, render.ModeCommit)
+	require.NoError(t, err)
+	input["installation"].(map[string]any)["nestedFederationSecrets"] = true
+	nested, err := Render(input, secrets, render.ModeCommit)
+	require.NoError(t, err)
+
+	const repository = render.Repository("giantswarm/giantswarm-management-clusters")
+	const platform = "management-clusters/gopher/extras/agent-platform/"
+	for _, credential := range []string{"dex-client-federation-burrow-secret.yaml", "burrow-token-exchange-credentials.yaml"} {
+		oldPath := platform + "secrets/" + credential
+		newPath := platform + "federation/secrets/" + credential
+		require.NotContains(t, nested.Files[repository], oldPath)
+		require.Contains(t, nested.Files[repository], newPath)
+		require.Equal(t, legacy.Files[repository][oldPath], nested.Files[repository][newPath])
+		require.Contains(t, string(nested.Files[repository][platform+"federation/secrets/kustomization.yaml"].Content), credential)
+	}
+	require.Contains(t, string(nested.Files[repository][platform+"federation/kustomization.yaml"].Content), "  - secrets\n")
+	require.Equal(t, legacy.Files[repository][platform+"federation/remoteapps.yaml"], nested.Files[repository][platform+"federation/remoteapps.yaml"])
+	require.Equal(t, legacy.Files[repository][platform+"secrets/muster-broker-clients.yaml"], nested.Files[repository][platform+"secrets/muster-broker-clients.yaml"])
+}
+
 // The registry's hub's broker carries the GitHub grant target with the GitHub
 // issuer, and its broker client is an audience of it; a customer aggregator
 // brokers for its siblings without the grant target, and an installation that

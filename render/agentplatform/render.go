@@ -636,7 +636,7 @@ func (in *Input) generatedName(base string) string { return in.Installation.Name
 // the platform (render.ExchangeTarget).
 func (in *Input) exchange() render.ExchangeTarget {
 	fed := in.Installation.Federation
-	return render.ExchangeTarget{Installation: in.Installation.Name, Hubs: fed.Hubs, RegistryHub: fed.RegistryHub}
+	return render.ExchangeTarget{Installation: in.Installation.Name, Hubs: fed.Hubs, RegistryHub: fed.RegistryHub, Connectors: fed.Connectors}
 }
 
 // targetClient is the id of the token-exchange client hub uses in this
@@ -969,7 +969,7 @@ func (in *Input) platformExtras(r *render.Result, repo render.Repository, dir st
 	var federationSecrets []string
 	addFederation := func(file string, f render.File) {
 		federationSecrets = append(federationSecrets, file)
-		r.Add(repo, dir+"/secrets/"+file, f)
+		r.Add(repo, render.FederationSecretsPath(in.Installation.Name, file, in.Installation.NestedFederationSecrets), f)
 	}
 	oauthKeys := []render.SecretKey{
 		render.DexClientSecretKey("dex-client-secret", in.generatedName("muster-dex-client-secret")),
@@ -1017,7 +1017,7 @@ func (in *Input) platformExtras(r *render.Result, repo render.Repository, dir st
 	}
 	for _, c := range in.HubConnectors {
 		// The hub's login client for this Dex, peered with the hub's Dex-side Secret of the client.
-		add(render.ConnectorSecret(c.ID, c.Hub.Hub, in.Installation.Name))
+		add(render.ConnectorSecret(c.ID, c.Hub, in.Installation.Name))
 	}
 	for _, t := range in.federationLogins() {
 		// This hub's login client for t's Dex, peered with t's connector Secret.
@@ -1060,8 +1060,13 @@ func (in *Input) platformExtras(r *render.Result, repo render.Repository, dir st
 		in.remoteApps(r, repo, dir+"/federation")
 		resources = append(resources, "remoteapps.yaml")
 	}
-	for _, file := range federationSecrets {
-		resources = append(resources, "../secrets/"+file)
+	if in.Installation.NestedFederationSecrets {
+		r.Add(repo, dir+"/federation/secrets/kustomization.yaml", render.File{Content: kustomization(federationSecrets...)})
+		resources = append(resources, "secrets")
+	} else {
+		for _, file := range federationSecrets {
+			resources = append(resources, "../secrets/"+file)
+		}
 	}
 	return resources
 }

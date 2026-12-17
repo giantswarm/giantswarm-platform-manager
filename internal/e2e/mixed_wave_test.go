@@ -43,6 +43,8 @@ var mixedWavePairs = []string{render.FederationSecretName(hub, alder), render.Ex
 
 func TestMixedWaveDrawsAHubTargetPairAcrossDefinitions(t *testing.T) {
 	st, id := mixedWaveStack(t)
+	st.ghs.addFile(hubMCs, render.FederationSecretsPath(hub, "kustomization.yaml", true),
+		"apiVersion: kustomize.config.k8s.io/v1beta1\nkind: Kustomization\nresources: []\n")
 	c := st.mcpClient(t, aliceToken)
 	args := map[string]any{tools.ArgInstallations: []string{alder, hub}, tools.ArgCapability: clustermcpservers.Capability, tools.ArgContent: true}
 
@@ -94,7 +96,7 @@ func TestMixedWaveDrawsAHubTargetPairAcrossDefinitions(t *testing.T) {
 	t.Setenv("SOPS_AGE_KEY", id.String())
 	name := render.FederationSecretName(hub, alder)
 	sides := []struct{ inst, repo, path, key string }{
-		{hub, hubMCs, render.PlatformSecretsPath(hub, render.DexClientSecretFile(render.FederationClient(alder))), render.DexSecretKey},
+		{hub, hubMCs, render.FederationSecretsPath(hub, render.DexClientSecretFile(render.FederationClient(alder)), true), render.DexSecretKey},
 		{alder, acmeMCs, "management-clusters/" + alder + "/extras/agent-platform/secrets/dex-connector-example-simple-oidc-secret.yaml", "client-secret"},
 	}
 	values := map[string]string{}

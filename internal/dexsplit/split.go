@@ -585,7 +585,13 @@ func pairing(ctx context.Context, o Options, encrypted string, r *Report) {
 			p.Reason = "no --hub and --hub-management-clusters"
 			return
 		}
-		file := "management-clusters/" + o.Hub + "/extras/agent-platform/secrets/" + target + "-token-exchange-credentials.yaml"
+		index := render.FederationSecretsPath(o.Hub, kustomizationFile, true)
+		_, statErr := os.Stat(filepath.Join(o.HubManagementClusters, index))
+		if statErr != nil && !errors.Is(statErr, os.ErrNotExist) {
+			p.Reason = statErr.Error()
+			return
+		}
+		file := render.FederationSecretsPath(o.Hub, render.ExchangeCredentialsSecret(target)+".yaml", statErr == nil)
 		p.HubRef = file + "#stringData.client-secret"
 		equal, err := o.Vault.Equal(ctx, c.Secret.source(o, encrypted), Ref{File: filepath.Join(o.HubManagementClusters, file), Path: "stringData.client-secret"})
 		switch {
