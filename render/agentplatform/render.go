@@ -1054,8 +1054,11 @@ func (in *Input) platformExtras(r *render.Result, repo render.Repository, dir st
 	})
 	resources := make([]string, 0, len(federationSecrets)+1)
 	if in.hasPrivateTarget() {
-		in.tunnelExtras(r, repo, dir+"/tunnelport")
-		resources = append(resources, "../tunnelport/remoteapps.yaml")
+		if !in.Installation.StandaloneTunnelport {
+			in.tunnelportRelease(r, repo, dir+"/tunnelport")
+		}
+		in.remoteApps(r, repo, dir+"/federation")
+		resources = append(resources, "remoteapps.yaml")
 	}
 	for _, file := range federationSecrets {
 		resources = append(resources, "../secrets/"+file)

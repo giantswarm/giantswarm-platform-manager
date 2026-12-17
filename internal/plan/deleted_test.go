@@ -96,8 +96,13 @@ func TestBuildMovesTheFederationInventory(t *testing.T) {
 	const root = "management-clusters/rowan/extras/"
 	const legacyInventory = "agent-platform-federation-kustomization.yaml"
 	const nestedInventory = "agent-platform/federation-kustomization.yaml"
+	const legacyRemoteApps = "agent-platform/tunnelport/remoteapps.yaml"
+	const tunnelportIndex = "agent-platform/tunnelport/kustomization.yaml"
+	const federationIndex = "agent-platform/federation/kustomization.yaml"
+	const remoteApps = "agent-platform/federation/remoteapps.yaml"
 	const rootKustomization = root + "kustomization.yaml"
 	const fluxObject = "apiVersion: kustomize.toolkit.fluxcd.io/v1\nkind: Kustomization\nmetadata:\n  name: agent-platform-federation\n  namespace: flux-giantswarm\nspec:\n  path: ./"
+	const remoteApp = "apiVersion: access.giantswarm.io/v1alpha1\nkind: RemoteApp\nmetadata:\n  name: dex-oak\n  namespace: agent-platform\n"
 	definition := installations.Capability{
 		Name:          "federation",
 		EnabledMarker: func(string) string { return "installations/rowan/marker.yaml" },
@@ -106,14 +111,18 @@ func TestBuildMovesTheFederationInventory(t *testing.T) {
 			return &render.Result{
 				Files: render.Fileset{renderedMCs: {
 					root + nestedInventory: {Content: []byte(fluxObject + root + "agent-platform/federation\n")},
+					root + federationIndex: {Content: []byte("resources:\n  - remoteapps.yaml\n")},
+					root + remoteApps:      {Content: []byte(remoteApp)},
 				}},
 				Includes: []render.Include{{Repository: renderedMCs, Path: rootKustomization, Resource: dDir}},
 			}, nil
 		},
 	}
 	onRecord := map[string]string{
-		rootKustomization:      "resources:\n  - ./agent-platform/\n  - ./agent-platform-federation-kustomization.yaml\n  - ./by-hand/\n",
-		root + legacyInventory: fluxObject + root + "agent-platform-federation\n",
+		rootKustomization:       "resources:\n  - ./agent-platform/\n  - ./agent-platform-federation-kustomization.yaml\n  - ./by-hand/\n",
+		root + legacyInventory:  fluxObject + root + "agent-platform-federation\n",
+		root + tunnelportIndex:  "resources:\n  - remoteapps.yaml\n  - custom.yaml\n",
+		root + legacyRemoteApps: remoteApp,
 	}
 	read := func(_ context.Context, repository, path string) (string, error) {
 		if content, ok := onRecord[path]; ok && repository == acmeMCs {
@@ -121,7 +130,7 @@ func TestBuildMovesTheFederationInventory(t *testing.T) {
 		}
 		return "", gh.ErrNotFound
 	}
-	deleted := []definitions.DeletedFile{{Path: legacyInventory}}
+	deleted := []definitions.DeletedFile{{Path: legacyInventory}, {Path: legacyRemoteApps}}
 	p := Build(t.Context(), Options{Definition: definition, Installation: rowanInstallation(), Inputs: map[string]any{}, Content: true, Read: read, DeletedFiles: deleted})
 	require.Empty(t, p.Refused)
 	require.Empty(t, p.Checklist)
@@ -131,6 +140,11 @@ func TestBuildMovesTheFederationInventory(t *testing.T) {
 	}
 	require.Equal(t, ChangeDelete, files[root+legacyInventory].Change)
 	require.Equal(t, ChangeCreate, files[root+nestedInventory].Change)
+	require.Equal(t, ChangeDelete, files[root+legacyRemoteApps].Change)
+	require.Equal(t, ChangeCreate, files[root+remoteApps].Change)
+	require.Equal(t, remoteApp, files[root+remoteApps].Content)
+	require.Equal(t, "resources:\n  - custom.yaml\n", files[root+tunnelportIndex].Content)
+	require.Equal(t, "resources:\n  - remoteapps.yaml\n", files[root+federationIndex].Content)
 	require.Equal(t, "resources:\n  - ./agent-platform/\n  - ./by-hand/\n", files[rootKustomization].Content)
 
 	result, err := definition.Render(nil, nil, render.ModeCompare)
