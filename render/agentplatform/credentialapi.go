@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 
+	"filippo.io/age"
 	"k8s.io/apimachinery/pkg/util/validation"
 
 	"github.com/giantswarm/giantswarm-platform-manager/render"
@@ -17,12 +18,18 @@ import (
 type CredentialAPI struct {
 	Enabled  bool                `json:"enabled"`
 	Managers map[string][]string `json:"managers"`
+	Commit   CredentialAPICommit `json:"commit"`
+}
+
+type CredentialAPICommit struct {
+	Recipients []string `json:"recipients"`
 }
 
 // The input's fields, by schema path.
 const (
-	inputCredentialAPI         = "credentialApi.enabled"  // #nosec G101 -- an input's name, not a value
-	inputCredentialAPIManagers = "credentialApi.managers" // #nosec G101 -- an input's name, not a value
+	inputCredentialAPI           = "credentialApi.enabled"           // #nosec G101 -- an input's name, not a value
+	inputCredentialAPIManagers   = "credentialApi.managers"          // #nosec G101 -- an input's name, not a value
+	inputCredentialAPIRecipients = "credentialApi.commit.recipients" // #nosec G101 -- an input's name, not a value
 )
 
 // componentCredentialAPI is credential-api's component in the meta chart,
@@ -38,6 +45,8 @@ const credentialAPINamespace = "agent-platform-credential-api"
 // refuses the credentials revision's annotation. Stable, so that an
 // installation following stable releases only resolves it.
 const credentialAPIChart = "4.188.0" // #nosec G101 -- a chart version, not a value
+
+const credentialAPICommitChart = "4.191.0"
 
 // credentialAPIRevisionSecret carries credential-api's credentials revision
 // in the Flux namespace for the credential-api HelmRelease (valuesFrom),
@@ -105,6 +114,9 @@ func (in *Input) credentialAPIValues(m render.Map) render.Map {
 		return m
 	}
 	v := render.Map{e("installation", in.Installation.Name)}
+	if len(in.CredentialAPI.Commit.Recipients) > 0 {
+		v = append(v, e("commit", render.Map{e("recipients", in.CredentialAPI.Commit.Recipients)}))
+	}
 	if len(in.CredentialAPI.Managers) > 0 {
 		managers := render.Map{}
 		for _, sa := range slices.Sorted(maps.Keys(in.CredentialAPI.Managers)) {
@@ -158,6 +170,9 @@ func (in *Input) credentialAPISecrets(r *render.Result, add func(file string, f 
 func (in *Input) checkCredentialAPI() error {
 	c := in.CredentialAPI
 	if !c.Enabled {
+		if len(c.Commit.Recipients) > 0 {
+			return refuse(fmt.Sprintf("%s requires %s", describe(inputCredentialAPIRecipients), describe(inputCredentialAPI)))
+		}
 		if len(c.Managers) > 0 {
 			return refuse(fmt.Sprintf("%s renders with %s only; turn it on, or leave the managers out", describe(inputCredentialAPIManagers), describe(inputCredentialAPI)))
 		}
@@ -168,6 +183,14 @@ func (in *Input) checkCredentialAPI() error {
 	}
 	if !resolvable(credentialAPIChart, in.Versions.Chart, in.ReleaseCandidates) {
 		return refuse(fmt.Sprintf("%s needs the meta chart %s or later%s, and this installation resolves the meta chart from %s; move or lift the hold, or wait for the stable release", describe(inputCredentialAPI), credentialAPIChart, candidate(credentialAPIChart), orRange(in.Versions.Chart, in.chartSemver())))
+	}
+	if len(c.Commit.Recipients) > 0 && !resolvable(credentialAPICommitChart, in.Versions.Chart, in.ReleaseCandidates) {
+		return refuse(fmt.Sprintf("%s needs the meta chart %s or later; move or lift the hold", describe(inputCredentialAPIRecipients), credentialAPICommitChart))
+	}
+	for index, recipient := range c.Commit.Recipients {
+		if _, err := age.ParseX25519Recipient(recipient); err != nil { //nolint:staticcheck // The chart accepts X25519 recipients.
+			return refuse(fmt.Sprintf("%s entry %d must be an age X25519 public recipient", describe(inputCredentialAPIRecipients), index+1))
+		}
 	}
 	owners := map[string]string{}
 	for _, manager := range slices.Sorted(maps.Keys(c.Managers)) {

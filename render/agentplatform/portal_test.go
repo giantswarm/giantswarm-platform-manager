@@ -321,6 +321,39 @@ func TestManagedPortalInstallationOverridesUseTheTunnel(t *testing.T) {
 	require.Equal(t, tunnel, config.AgentPlatform.Kagent.Installations[tunnelTarget]["apiBaseUrl"])
 }
 
+// A hand-kept portal's kagent list is the routing's: every installation it
+// routes kagent to, a private one at its tunnel, and none it routes kagent
+// off for, so the portal's own allowlist can go.
+func TestHandKeptPortalKagentListFollowsTheRouting(t *testing.T) {
+	input := &Input{
+		Components: map[string]bool{componentKagent: true},
+		Installation: Installation{
+			Name: testPortalHost, Customer: testOrganisation, BaseDomain: "host.example.test",
+			Portals: []PortalRef{{
+				Installation: testPortalHost, Customer: testOrganisation, HandKept: true,
+				AgentPlatform: map[string]PortalInstallationRouting{
+					testPortalHost:   {MusterEnabled: true, KagentEnabled: true},
+					tunnelTarget:     {MusterEnabled: true, KagentEnabled: true, UseAgentgatewayTunnel: true},
+					musterOnlyTarget: {MusterEnabled: true},
+					disabledTarget:   {},
+				},
+			}},
+		},
+	}
+	var config struct {
+		AgentPlatform struct {
+			Kagent struct {
+				Installations map[string]map[string]string `yaml:"installations"`
+			}
+		} `yaml:"agentPlatform"`
+	}
+	require.NoError(t, yaml.Unmarshal(render.MustYAML(input.portalAppConfig()), &config))
+	require.Equal(t, map[string]map[string]string{
+		testPortalHost: {},
+		tunnelTarget:   {"apiBaseUrl": "https://agentgateway-tunnel-target.agent-platform.svc.cluster.local:8443"},
+	}, config.AgentPlatform.Kagent.Installations)
+}
+
 // fragmentValue is the value of key in m, nil where m has no such entry.
 func fragmentValue(m render.Map, key string) any {
 	for _, entry := range m {

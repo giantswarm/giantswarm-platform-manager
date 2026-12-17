@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
+	"path"
+	"slices"
 
 	"gopkg.in/yaml.v3"
 )
@@ -104,6 +106,10 @@ var keptLists = []string{ListResources, ListComponents}
 // another owner listed in it (an installation's agents, its MCP servers, a
 // tunnel) is theirs and stays. Nothing kept leaves rendered as it is.
 func keep(rendered, current []byte) ([]byte, []Kept, error) {
+	return keepExcept(rendered, current, nil)
+}
+
+func keepExcept(rendered, current []byte, movedResources []string) ([]byte, []Kept, error) {
 	_, m, err := mapping(current)
 	if err != nil {
 		return nil, nil, err
@@ -116,6 +122,9 @@ func keep(rendered, current []byte) ([]byte, []Kept, error) {
 			}
 			for _, item := range m.Content[i+1].Content {
 				if item.Kind != yaml.ScalarNode {
+					continue
+				}
+				if list == ListResources && slices.Contains(movedResources, path.Clean(item.Value)) {
 					continue
 				}
 				edited, changed, err := ListEntry(rendered, list, item.Value)

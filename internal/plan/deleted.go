@@ -6,7 +6,9 @@ import (
 	"path"
 	"slices"
 
+	"github.com/giantswarm/giantswarm-platform-manager/definitions"
 	"github.com/giantswarm/giantswarm-platform-manager/internal/gh"
+	"github.com/giantswarm/giantswarm-platform-manager/internal/installations"
 	"github.com/giantswarm/giantswarm-platform-manager/render"
 )
 
@@ -30,14 +32,13 @@ type deletedRef struct {
 // deletedRefs are the files opts' removals of kind deleted-file name, in the
 // installation's management-clusters repository under
 // management-clusters/<installation>/extras/.
-func deletedRefs(opts Options) []deletedRef {
-	if len(opts.DeletedFiles) == 0 {
+func deletedRefs(inst, hub installations.Installation, files []definitions.DeletedFile) []deletedRef {
+	if len(files) == 0 {
 		return nil
 	}
-	inst := opts.Installation
-	repo := ResolveRepository("giantswarm/"+inst.Customer+"-management-clusters", inst, opts.Hub)
-	out := make([]deletedRef, 0, len(opts.DeletedFiles))
-	for _, d := range opts.DeletedFiles {
+	repo := ResolveRepository("giantswarm/"+inst.Customer+"-management-clusters", inst, hub)
+	out := make([]deletedRef, 0, len(files))
+	for _, d := range files {
 		p := path.Join("management-clusters", inst.Name, "extras", d.Path)
 		out = append(out, deletedRef{ref: fileRef{repo, p}, kustomization: fileRef{repo, path.Join(path.Dir(p), kustomizationFile)}, why: d.Reason})
 	}
@@ -52,7 +53,7 @@ func deletedRefs(opts Options) []deletedRef {
 // A file that could not be read, or whose staying cannot be told, is a File
 // of change unknown: nothing is deleted blind.
 func (p *Installation) deleteFiles(ctx context.Context, opts Options, res *render.Result, off *offRecord, written map[string]string) {
-	refs := deletedRefs(opts)
+	refs := deletedRefs(opts.Installation, opts.Hub, opts.DeletedFiles)
 	if len(refs) == 0 {
 		return
 	}

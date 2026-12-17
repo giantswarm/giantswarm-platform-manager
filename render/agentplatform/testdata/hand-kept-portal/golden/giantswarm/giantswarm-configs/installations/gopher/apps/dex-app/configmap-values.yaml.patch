@@ -38,6 +38,13 @@ oidc:
       secretRef:
         name: dex-client-backstage
         key: secret
+    skill-manager:
+      name: skill-manager
+      secretRef:
+        name: dex-client-skill-manager
+        key: secret
+      redirectURIs:
+        - https://skill-manager.gopher.example.io/oauth/callback
     muster-token-exchange-gopher:
       name: aspen token exchange
       secretRef:

@@ -166,6 +166,8 @@ type shared struct {
 // for a file the definition owns whole.
 func sharedFile(path string) *shared {
 	switch {
+	case strings.HasSuffix(path, "/extras/agent-platform/federation/kustomization.yaml"):
+		return nil
 	case filepath.Base(path) == kustomizationFile:
 		return &shared{edit: keep}
 	case strings.HasSuffix(path, dexPatchFile):
@@ -593,7 +595,7 @@ func Build(ctx context.Context, opts Options) Installation {
 	if len(facts) > 0 {
 		files = append(files, recordRef(opts))
 	}
-	for _, d := range deletedRefs(opts) {
+	for _, d := range deletedRefs(opts.Installation, opts.Hub, opts.DeletedFiles) {
 		files = append(files, d.ref, d.kustomization)
 	}
 	currentFiles := fetch(ctx, opts.Read, files)
@@ -666,7 +668,13 @@ func Build(ctx context.Context, opts Options) Installation {
 			if s != nil {
 				switch {
 				case err == nil:
-					edited, kept, kerr := s.edit(f.Content, []byte(current))
+					edit := s.edit
+					if len(f.MovedResources) > 0 {
+						edit = func(rendered, current []byte) ([]byte, []Kept, error) {
+							return keepExcept(rendered, current, f.MovedResources)
+						}
+					}
+					edited, kept, kerr := edit(f.Content, []byte(current))
 					if kerr != nil {
 						err = fmt.Errorf("%s is on record but takes no entry: %w", path, kerr)
 					} else {

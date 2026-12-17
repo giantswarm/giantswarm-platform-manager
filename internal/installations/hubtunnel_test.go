@@ -1,12 +1,66 @@
 package installations
 
 import (
+	"context"
+	"errors"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/require"
 
+	"github.com/giantswarm/giantswarm-platform-manager/internal/gh"
 	"github.com/giantswarm/giantswarm-platform-manager/render"
 )
+
+func TestReadStandaloneTunnelport(t *testing.T) {
+	const release = `kind: HelmRelease
+metadata: {name: tunnelport, namespace: flux-giantswarm}
+spec:
+  releaseName: tunnelport
+  targetNamespace: agent-platform
+  values:
+    installNamespace: agent-platform
+    trustBundle: {enabled: true, secretName: tunnelport-spiffe-bundle, tokenName: tunnelport-trust-bundle-token-gopher}
+`
+	const enabled = "resources: [./tunnelport/]\n"
+	inst := Installation{Name: "gopher", Repositories: Repositories{ManagementClusters: "giantswarm/management-clusters"}}
+	unreadable := errors.New("unreadable repository")
+	tests := []struct {
+		name        string
+		release     string
+		extras      string
+		readErr     error
+		want        bool
+		errContains string
+	}{
+		{name: "included release", release: release, extras: enabled, want: true},
+		{name: "unlisted release", release: release, extras: "resources: [./agent-platform/]\n"},
+		{name: "release in Dex namespace", release: strings.ReplaceAll(release, "agent-platform", "giantswarm"), extras: enabled},
+		{name: "no release", readErr: gh.ErrNotFound},
+		{name: "unreadable release", readErr: unreadable, errContains: "unreadable repository"},
+		{name: "wrong bundle", release: strings.ReplaceAll(release, "tunnelport-spiffe-bundle", "other-bundle"), extras: enabled, errContains: "platform trust bundle"},
+		{name: "no bundle token", release: strings.ReplaceAll(release, ", tokenName: tunnelport-trust-bundle-token-gopher", ""), extras: enabled, errContains: "platform trust bundle"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			read := func(_ context.Context, repository, path string) (string, error) {
+				require.Equal(t, inst.Repositories.ManagementClusters, repository)
+				if path == TunnelportReleasePath(inst.Name) {
+					return tt.release, tt.readErr
+				}
+				require.Equal(t, "management-clusters/gopher/extras/kustomization.yaml", path)
+				return tt.extras, nil
+			}
+			got, err := readStandaloneTunnelport(t.Context(), inst, read)
+			if tt.errContains != "" {
+				require.ErrorContains(t, err, tt.errContains)
+			} else {
+				require.NoError(t, err)
+			}
+			require.Equal(t, tt.want, got)
+		})
+	}
+}
 
 // fleetValues is teleport-fleet's tunnelport values in their shape: the
 // fleet's hub reaching its targets' Dex (dex-osprey), and two targets

@@ -389,9 +389,9 @@ func TestReconcileCapabilityDryRunOverTheSet(t *testing.T) {
 		t.Fatalf("skipped: %+v", out.Skipped)
 	}
 	hazel := findPlan(t, out, hub)
-	// The updates: the hub's patch, its dex patch (the portal's client on record) and its portal tree's kustomization, which the platform's Component joins.
-	// A set lists the files that change; the diff counts the unchanged one too.
-	if hazel.Diff[plan.ChangeUpdate] != 3 || hazel.Diff[plan.ChangeUnchanged] != 1 || hazel.Diff[plan.ChangeCreate] != len(hazel.Files)-3 || hazel.Files[0].Content != "" {
+	const expectedUpdates = 3
+	if hazel.Diff[plan.ChangeUpdate] != expectedUpdates || hazel.Diff[plan.ChangeUnchanged] != 1 ||
+		hazel.Diff[plan.ChangeCreate] != len(hazel.Files)-expectedUpdates || hazel.Files[0].Content != "" {
 		t.Fatalf("hazel diff %v, first file %+v", hazel.Diff, hazel.Files[0])
 	}
 	for _, f := range hazel.Files {
