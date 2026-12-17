@@ -18,14 +18,16 @@
 #
 # The M numbers are the wave-1 migration list's (M1–M11) and continue removals.yaml's (M30…).
 migrations:
-  - key: extras:agent-platform-federation/kustomization.yaml resources[../agent-platform/secrets/dex-client-federation-<name>-secret.yaml]
+  - key: extras:agent-platform/federation/kustomization.yaml resources[../secrets/dex-client-federation-<name>-secret.yaml]
     reason: "Moved: Flux inventories the login client federation-<name>'s Secret with the hub federation resources · M51"
-  - key: extras:agent-platform-federation/kustomization.yaml resources[../agent-platform/secrets/<name>-token-exchange-credentials.yaml]
+  - key: extras:agent-platform/federation/kustomization.yaml resources[../secrets/<name>-token-exchange-credentials.yaml]
     reason: "Moved: Flux inventories the token-exchange credentials Secret for <name> with the hub federation resources · M51"
-  - key: extras:agent-platform-federation/kustomization.yaml
+  - key: extras:agent-platform/federation/kustomization.yaml
     reason: "Added: Flux tracks the hub federation resources in a dedicated inventory · M51"
-  - key: extras:agent-platform-federation-kustomization.yaml
+  - key: extras:agent-platform/federation-kustomization.yaml
     reason: "Added: the hub federation inventory enables automatic cleanup when resources leave the render · M51"
+  - key: extras:agent-platform/kustomization.yaml resources[./federation-kustomization.yaml]
+    reason: "Added: the Agent Platform extras include the dedicated federation inventory · M51"
   # --- M50 — the skill-manager signs people in as its own Dex client and keeps its state on its own Valkey user ---
   # From skill-manager 0.6 muster signs in at the skill-manager's own authorization server, which signs the person
   # in at Dex as the client skill-manager, and the skill-manager keeps its tokens and people's GitHub grants in its

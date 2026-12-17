@@ -5,6 +5,7 @@ import (
 	"errors"
 	"io"
 	"sort"
+	"strings"
 
 	"gopkg.in/yaml.v3"
 
@@ -44,14 +45,10 @@ func (o Object) identity() Object {
 	return Object{Kind: o.Kind, Namespace: o.Namespace, Name: o.Name}
 }
 
-// listed says whether the object goes on a checklist: a named object,
-// kustomize's own documents aside.
 func (o Object) listed() bool {
-	return o.Kind != "" && o.Name != "" && o.Kind != kustomizationKind && o.Kind != "Component"
+	return o.Kind != "" && o.Name != ""
 }
 
-// kustomizationKind is kustomize's own document: it lists objects and is
-// none; helmReleaseKind is the object whose deletion uninstalls a chart.
 const (
 	kustomizationKind = "Kustomization"
 	helmReleaseKind   = "HelmRelease"
@@ -65,7 +62,7 @@ func Objects(res *render.Result) []Object {
 	seen := map[Object]bool{}
 	var out []Object
 	add := func(o Object) {
-		if o.Kind == "" || o.Name == "" || o.Kind == kustomizationKind || seen[o] {
+		if !o.listed() || seen[o] {
 			return
 		}
 		seen[o] = true
@@ -107,8 +104,9 @@ func manifests(content []byte) []Object {
 	dec := yaml.NewDecoder(bytes.NewReader(content))
 	for {
 		var doc struct {
-			Kind     string `yaml:"kind"`
-			Metadata struct {
+			APIVersion string `yaml:"apiVersion"`
+			Kind       string `yaml:"kind"`
+			Metadata   struct {
 				Name      string `yaml:"name"`
 				Namespace string `yaml:"namespace"`
 			} `yaml:"metadata"`
@@ -119,6 +117,9 @@ func manifests(content []byte) []Object {
 		}
 		if err != nil {
 			return out
+		}
+		if doc.Kind == "Component" || doc.Kind == kustomizationKind && !strings.HasPrefix(doc.APIVersion, "kustomize.toolkit.fluxcd.io/") {
+			continue
 		}
 		out = append(out, Object{Kind: doc.Kind, Namespace: doc.Metadata.Namespace, Name: doc.Metadata.Name})
 	}

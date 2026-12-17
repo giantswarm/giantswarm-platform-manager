@@ -166,7 +166,7 @@ type shared struct {
 // for a file the definition owns whole.
 func sharedFile(path string) *shared {
 	switch {
-	case strings.HasSuffix(path, "/extras/agent-platform-federation/kustomization.yaml"):
+	case strings.HasSuffix(path, "/extras/agent-platform/federation/kustomization.yaml"):
 		return nil
 	case filepath.Base(path) == kustomizationFile:
 		return &shared{edit: keep}
@@ -595,7 +595,7 @@ func Build(ctx context.Context, opts Options) Installation {
 	if len(facts) > 0 {
 		files = append(files, recordRef(opts))
 	}
-	for _, d := range deletedRefs(opts) {
+	for _, d := range deletedRefs(opts.Installation, opts.Hub, opts.DeletedFiles) {
 		files = append(files, d.ref, d.kustomization)
 	}
 	currentFiles := fetch(ctx, opts.Read, files)

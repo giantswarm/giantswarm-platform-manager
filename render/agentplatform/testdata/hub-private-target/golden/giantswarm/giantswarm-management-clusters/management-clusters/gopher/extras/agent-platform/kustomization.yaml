@@ -5,6 +5,7 @@ kind: Kustomization
 resources:
   - https://github.com/giantswarm/management-cluster-bases//extras/agent-platform?ref=main
   - ./secrets
+  - ./federation-kustomization.yaml
   - ./tunnelport
 patches:
   - patch: |-

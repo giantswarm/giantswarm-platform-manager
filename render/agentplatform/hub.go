@@ -380,15 +380,15 @@ func (in *Input) tunnelExtras(r *render.Result, repo render.Repository, dir stri
 	r.Add(repo, dir+"/remoteapps.yaml", render.File{Content: append([]byte(header), bytes.Join(docs, []byte("---\n"))...)})
 }
 
-func (in *Input) federationExtras(r *render.Result, repo render.Repository, extras string, resources []string) {
+func (in *Input) federationExtras(r *render.Result, repo render.Repository, platformDir string, resources []string) {
 	const name = "agent-platform-federation"
-	r.Add(repo, extras+name+"/kustomization.yaml", render.File{Content: kustomization(resources...)})
-	r.Add(repo, extras+name+"-kustomization.yaml", yamlFile(render.Map{
+	r.Add(repo, platformDir+"/federation/kustomization.yaml", render.File{Content: kustomization(resources...)})
+	r.Add(repo, platformDir+"/federation-kustomization.yaml", yamlFile(render.Map{
 		e("apiVersion", "kustomize.toolkit.fluxcd.io/v1"),
 		e("kind", "Kustomization"),
 		e("metadata", render.Map{e("name", name), e("namespace", fluxNamespace)}),
 		e("spec", render.Map{
-			e("interval", "10m"), e("path", "./"+extras+name), e("prune", true), e("deletionPolicy", "Orphan"),
+			e("interval", "10m"), e("path", "./"+platformDir+"/federation"), e("prune", true), e("deletionPolicy", "Orphan"),
 			e("sourceRef", render.Map{e("kind", "GitRepository"), e("name", "management-clusters-fleet"), e("namespace", fluxNamespace)}),
 			e("decryption", render.Map{e("provider", "sops"), e("secretRef", render.Map{e("name", "sops-keys")})}),
 		}),

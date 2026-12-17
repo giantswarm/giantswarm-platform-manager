@@ -65,10 +65,10 @@ func (in *Input) render(secrets map[string]string) (*render.Result, error) {
 		// The record is the installation's own file: the plan edits this key into it and keeps the rest.
 		r.Add(configs, render.RecordPath(name), render.File{Content: []byte(in.recordSelection())})
 	}
-	federationResources := in.platformExtras(r, clusters, extras+"agent-platform", secrets)
-	in.federationExtras(r, clusters, extras, federationResources)
+	platformDir := extras + "agent-platform"
+	federationResources := in.platformExtras(r, clusters, platformDir, secrets)
+	in.federationExtras(r, clusters, platformDir, federationResources)
 	r.Include(clusters, extras+"kustomization.yaml", "./agent-platform/")
-	r.Include(clusters, extras+"kustomization.yaml", "./agent-platform-federation-kustomization.yaml")
 	for _, s := range servers {
 		s.Extras(r, clusters, extras+s.Name, in.serverOptions())
 		r.Include(clusters, extras+"kustomization.yaml", "./"+s.Name+"/")
@@ -909,7 +909,7 @@ func (in *Input) platformExtras(r *render.Result, repo render.Repository, dir st
 		Patches    []patch  `yaml:"patches,omitempty"`
 	}
 	k := kustomizationWithPatches{APIVersion: kustomizationAPIVersion, Kind: kustomizationKind,
-		Resources: []string{basesRepository + "agent-platform?ref=main", "./secrets"}}
+		Resources: []string{basesRepository + "agent-platform?ref=main", "./secrets", "./federation-kustomization.yaml"}}
 	if in.hasPrivateTarget() && !in.Installation.StandaloneTunnelport {
 		k.Resources = append(k.Resources, "./tunnelport")
 	}
@@ -1051,10 +1051,10 @@ func (in *Input) platformExtras(r *render.Result, repo render.Repository, dir st
 	resources := make([]string, 0, len(federationSecrets)+1)
 	if in.hasPrivateTarget() {
 		in.tunnelExtras(r, repo, dir+"/tunnelport")
-		resources = append(resources, "../agent-platform/tunnelport/remoteapps.yaml")
+		resources = append(resources, "../tunnelport/remoteapps.yaml")
 	}
 	for _, file := range federationSecrets {
-		resources = append(resources, "../agent-platform/secrets/"+file)
+		resources = append(resources, "../secrets/"+file)
 	}
 	return resources
 }
