@@ -90,9 +90,8 @@ this order, writing nothing before the gate:
    nothing else of (mcp-prometheus's credentials Secret taking the Valkey password its Valkey Secret holds)
    — takes the value from the record by the caller's vault before the commit, since the manager decrypts
    nothing: the dry run lists each **carry** (`generatedSecrets[].carries`, the record's file and key path
-   it comes from and the file and key path it goes to, a step the caller takes with sops;
-   `platformctl installation dex-split` writes a Dex client's Secret this way and moves the client out of
-   the dex-app patch with it), and the commit is refused until the carry is on record (`commitRefused`).
+   it comes from and the file and key path it goes to, a step the caller takes with sops), and the
+   commit is refused until the carry is on record (`commitRefused`).
    Over a set, a plan that moves a side of a token-exchange pair carries the wave's **vault copy**
    (`vaultCopies`): the pair's values only, by key — supplied from the peer's file, or carried into a file
    that lacks them; a pair both sides of which the wave creates is drawn once and copies nothing.
@@ -507,49 +506,6 @@ cosign bundle) next to the image and the chart. It has no logic of its own:
   answer read out of the document `call_tool` returns. A manager you have not connected yet answers with
   its sign-in URL and exit code 3; `muster auth login --server giantswarm-platform-manager` is the same
   sign-in.
-- `platformctl installation dex-split <installation> --configs <checkout> --management-clusters <checkout>
-  [--hub <mc> --hub-management-clusters <checkout>] [--write]` is the laptop
-  side of the encrypted-list gate (`DexSecretRefusal`), and it calls no muster. An installation whose encrypted
-  `installations/<mc>/apps/dex-app/secret-values.yaml.patch` carries `oidc.extraStaticClients`, the
-  authenticator's `trustedPeers` or a built-in client's inline `clientSecret` is moved into the shape the
-  definitions render, in two changes merged in order with Dex checked between them:
-  1. **management-clusters:** one SOPS Secret per inline secret (namespace `giantswarm`, key `secret`)
-     at the definitions' path, listed in its kustomization. The paths are
-     `extras/agent-platform/secrets/` for muster, kagent and `muster-*`, `extras/mcp-<x>/` for `mcp<X>`,
-     and the portal's `extras/backstage/backstage/dex-client-backstage-secret.enc.yaml`. Any other
-     client goes to `extras/dex/`, which the split lists in the extras kustomization. A hub's
-     token-exchange client (`muster-token-exchange-<mc>[-<hub>]`) goes under
-     `extras/agent-platform/secrets/` whether or not the platform's directory is on the installation:
-     cluster-mcp-servers renders the pair's Dex side there, the file the agent-platform definition
-     renders for the same pairing, and the split writes the kustomization chain to it (the secrets
-     kustomization listing the Secret, the directory's listing `./secrets`, the extras' listing
-     `./agent-platform/`), so a reconcile after the split reads the pair's value as kept. A client
-     an earlier split put under `extras/dex/` moves on to that path, unchanged, and is unlisted there.
-  2. **configs:** after `flux-extras` has applied those Secrets. The plaintext `configmap-values.yaml.patch`
-     carries every client with `clientSecretRef`/`secretRef` (`oidc.extraStaticClients` in the shape the
-     patch already has, a map keyed by client id or a list) and the `trustedPeers`. The encrypted patch loses the client lists and the moved
-     secrets and keeps the rest, such as the authenticator's own secret and the login connectors. Each
-     `oidc.<owner>.connectors` list there becomes a map keyed by connector id, its values encrypted
-     again (`--vault sops` only), so connectors another values source sets under the same owner merge
-     with them instead of being replaced.
-
-  Ids, names, redirect URIs, `public` flags, peers and values never change. Without `--write` the
-  command is a dry run, and it prints only key paths, files and the configuration fields the plaintext
-  patch carries anyway:
-  - per client: the source key path, the destination file and Secret, and the plaintext entry
-  - what the encrypted patch drops and keeps
-  - the token-exchange pairing
-  - the files per repository
-
-  A split installation without a connector list reports nothing to do, and a re-run after `--write`
-  changes nothing. A run that stopped half-way is completed by the next: a Secret already present with
-  the same value stays, one with another value is refused. An unknown dex-app version, or one older
-  than 3.5.0 (the first to read client and connector maps), is refused with the pin to add. `--hub` and `--hub-management-clusters` compare the
-  `muster-token-exchange-<mc>` value with the hub's `<mc>-token-exchange-credentials`, which must stay
-  one value; `--write` refuses when they differ.
-
-  It runs the local sops with the person's age identity; `--vault` is deprecated, sops being the only
-  vault.
 
 Installing it and keeping it current:
 
