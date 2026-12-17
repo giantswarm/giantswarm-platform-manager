@@ -5,6 +5,7 @@ kind: Kustomization
 resources:
   - https://github.com/giantswarm/management-cluster-bases//extras/agent-platform?ref=main
   - ./secrets
+  - ./federation-kustomization.yaml
   - ./tunnelport
 patches:
   - patch: |-
@@ -27,6 +28,16 @@ patches:
     target:
       kind: Secret
       name: kagent-credentials-revision
+  - patch: |-
+      apiVersion: v1
+      kind: Secret
+      metadata:
+        name: skill-manager-valkey
+        labels:
+          reconcile.fluxcd.io/watch: Enabled
+    target:
+      kind: Secret
+      name: skill-manager-valkey
   - patch: |-
       - op: replace
         path: /spec/ref/semver

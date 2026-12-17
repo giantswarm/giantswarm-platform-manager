@@ -41,7 +41,6 @@ input:
           servers: [kubernetes, prometheus, capi]
           agentPlatform: true
           private: true
-          platformProxied: true
           hubs: [gopher]
         - installation: marmot
           baseDomain: marmot.example.io
