@@ -293,8 +293,12 @@ func (in *Input) configmapPatch() render.Map {
 		components = withValuesFromRefs(components, componentCredentialAPI, revisionRefs(credentialAPIRevisionSecret, credentialAPIRevisionAnnotation))
 	}
 	if in.skillManager() {
-		components = withValuesFromRefs(components, componentValkey, skillManagerValkeyRefs())
+		components = withValuesFromRefs(components, componentValkey, managerValkeyRefs(componentSkillManager, skillManagerValkeySecret))
 		components = withValuesFromRefs(components, componentSkillManager, revisionRefs(skillManagerValkeySecret, "podAnnotations.skill-manager-valkey-revision"))
+	}
+	if in.ModelManagerOAuthSignIn {
+		components = withValuesFromRefs(components, componentValkey, managerValkeyRefs(componentModelManager, modelManagerValkeySecret))
+		components = withValuesFromRefs(components, componentModelManager, revisionRefs(modelManagerValkeySecret, "podAnnotations.model-manager-valkey-revision"))
 	}
 	components = in.componentHolds(components)
 	m = append(m, e("components", components))
@@ -383,6 +387,9 @@ func (in *Input) configmapPatch() render.Map {
 	}
 	if in.skillManager() {
 		users = append(users, e(skillManagerValkeyUser, render.Map{e("permissions", "resetchannels -@all")}))
+	}
+	if in.ModelManagerOAuthSignIn {
+		users = append(users, e(componentModelManager, render.Map{e("permissions", "resetchannels -@all")}))
 	}
 	m = append(m, e("valkey", render.Map{e("valkey", render.Map{e("auth", render.Map{
 		e("usersExistingSecret", valkeySecret),
@@ -937,6 +944,9 @@ func (in *Input) platformExtras(r *render.Result, repo render.Repository, dir st
 		if in.skillManager() {
 			watched = append(watched, skillManagerValkeySecret)
 		}
+		if in.ModelManagerOAuthSignIn {
+			watched = append(watched, modelManagerValkeySecret)
+		}
 		for _, name := range watched {
 			k.Patches = append(k.Patches, patch{
 				Patch:  strings.TrimRight(render.WatchPatch(name), "\n"),
@@ -1003,6 +1013,7 @@ func (in *Input) platformExtras(r *render.Result, repo render.Repository, dir st
 		add("model-manager-dex-client.yaml", render.Secret("model-manager-dex-client", platformNamespace, team,
 			render.DexClientSecretKey("dex-client-secret", valueName)))
 		add(dexClientSecretFile(componentModelManager), dexClientSecret(componentModelManager, valueName))
+		in.managerValkeySecrets(r, add, modelManagerValkeySecret)
 	}
 	if in.kagent() {
 		proxyKeys := []render.SecretKey{

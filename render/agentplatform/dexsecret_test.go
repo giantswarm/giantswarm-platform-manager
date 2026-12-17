@@ -89,17 +89,23 @@ func TestModelManagerOAuthSignInRegistersDexClient(t *testing.T) {
 	require.NoError(t, err)
 
 	var secretPaths []string
+	var storagePaths []string
 	generated := platform.generatedName("model-manager-dex-client-secret")
+	storagePassword := platform.generatedName(modelManagerValkeySecret + "-password")
 	for _, files := range result.Files {
 		for path, file := range files {
 			for _, value := range file.Generated {
 				if value.Name == generated {
 					secretPaths = append(secretPaths, path[strings.LastIndex(path, "/")+1:])
 				}
+				if value.Name == storagePassword {
+					storagePaths = append(storagePaths, path[strings.LastIndex(path, "/")+1:])
+				}
 			}
 		}
 	}
 	require.ElementsMatch(t, []string{"model-manager-dex-client.yaml", "dex-client-model-manager-secret.yaml"}, secretPaths)
+	require.ElementsMatch(t, []string{"model-manager-valkey.yaml", "model-manager-valkey-flux.yaml"}, storagePaths)
 
 	var dexValues, platformValues string
 	for path, content := range result.Tree() {
@@ -114,6 +120,8 @@ func TestModelManagerOAuthSignInRegistersDexClient(t *testing.T) {
 	require.Contains(t, dexValues, "name: dex-client-model-manager")
 	require.Contains(t, strings.SplitN(dexValues, "extraStaticClients:", 2)[0], "- model-manager")
 	require.Contains(t, platformValues, "modelManager:\n  oauthSignIn:\n    enabled: true")
+	require.Contains(t, platformValues, "targetPath: valkey.auth.aclUsers.model-manager.password")
+	require.Contains(t, platformValues, "targetPath: podAnnotations.model-manager-valkey-revision")
 }
 
 func TestModelManagerOAuthSignInRejectsGitHubTokenExchange(t *testing.T) {

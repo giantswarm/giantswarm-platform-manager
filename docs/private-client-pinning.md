@@ -17,7 +17,8 @@ off because the GitHub broker requires Muster to forward the Dex ID token.
 The renderer registers the `model-manager`
 Dex client at `https://model-manager.<base-domain>/oauth/callback`, trusts it
 for the Kubernetes audience, and provisions matching client Secrets for Dex
-and Model Manager. On private installations it also pins Muster's client
+and Model Manager. A dedicated Valkey user and prefix retain sign-ins across
+Model Manager restarts. On private installations the renderer also pins Muster's client
 document in Model Manager. Run `platformctl installation reconcile
 <installation> agent-platform --dry-run --input modelManager.oauthSignIn.enabled=true`
 to review the generated changes before applying them.
