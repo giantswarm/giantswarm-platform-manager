@@ -31,7 +31,8 @@ type Record struct {
 	// installation's ingress sits on private addresses, so a hub reaches it
 	// through Teleport (kubernetes-<name>.agent-platform.svc.cluster.local on
 	// the hub's portal).
-	Private bool `json:"private"`
+	Private            bool `json:"private"`
+	ManageTeleportApps bool `json:"manageTeleportApps,omitempty"`
 	// ChartLine is the agent-platform meta chart line: "4" when
 	// agentPlatform.kagentApiV2 is set in config.yaml.patch, else "3".
 	ChartLine    string `json:"chartLine"`
@@ -113,7 +114,8 @@ type configPatch struct {
 		ClusterIssuer string `yaml:"clusterIssuer"`
 	} `yaml:"gatewayApi"`
 	ManagementCluster struct {
-		Private patchBool `yaml:"private"`
+		Private            patchBool `yaml:"private"`
+		ManageTeleportApps patchBool `yaml:"manageTeleportApps"`
 	} `yaml:"managementCluster"`
 }
 
@@ -428,6 +430,7 @@ func (r *Registry) readRecord(ctx context.Context, c *gh.Client, owner, repo str
 	}
 	rec := &Record{Name: inst.Name, BaseDomain: inst.BaseDomain, Customer: inst.Customer, Provider: inst.Provider,
 		ChartLine: "3", MCPServerMap: p.AgentPlatform.MCPServerMap, MusterClientID: p.Services.Muster.ClientID, ClusterIssuer: p.GatewayAPI.ClusterIssuer, Private: bool(p.ManagementCluster.Private)}
+	rec.ManageTeleportApps = bool(p.ManagementCluster.ManageTeleportApps)
 	if rec.MusterClientID == "" || rec.ClusterIssuer == "" {
 		// konfigure overlays the patch on the shared default: an installation
 		// without its own client id or issuer runs on the fleet's.
@@ -533,6 +536,9 @@ func (r *Record) Input() map[string]any {
 		"private": r.Private, "chartLine": r.ChartLine, "musterClientId": r.MusterClientID, "podCertificateRequest": r.PodCertificateRequest, "portalClientSecret": r.PortalClientSecret}
 	if r.MCPServerMap {
 		in["mcpServerMap"] = true
+	}
+	if r.ManageTeleportApps {
+		in["manageTeleportApps"] = true
 	}
 	if r.DexAppVersion != "" {
 		// Optional in the schema: absent where the record says nothing.

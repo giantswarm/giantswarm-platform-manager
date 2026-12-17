@@ -90,6 +90,18 @@
           "x-feature": "identity",
           "x-renders": []
         },
+        "private": {
+          "type": "boolean",
+          "x-source": "registry",
+          "x-feature": "identity",
+          "description": "Whether managementCluster.private is set on record."
+        },
+        "manageTeleportApps": {
+          "type": "boolean",
+          "x-source": "registry",
+          "x-feature": "identity",
+          "description": "The installation's managementCluster.manageTeleportApps setting. Opts the target into reconciling federation apps in its existing Teleport agent values."
+        },
         "agentPlatform": {
           "type": "boolean",
           "default": false,

@@ -477,6 +477,9 @@ func pairings(f render.File) []string {
 // deleted; the record never is.
 func edit(ref fileRef, current string, f render.File, isRendered bool, unlist []render.Include, others []remainingFile, g gone) (Removal, []Leftover) {
 	r := Removal{Repository: ref.repository, Path: ref.path, Current: current}
+	if isClusterAppManifest(ref.path) && isRendered {
+		return disableTeleportApps(r, f, others), nil
+	}
 	var left []Leftover
 	out := []byte(current)
 	var err error

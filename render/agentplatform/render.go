@@ -56,6 +56,17 @@ func (in *Input) render(secrets map[string]string) (*render.Result, error) {
 	extras := "management-clusters/" + name + "/extras/"
 
 	r := &render.Result{}
+	if in.Installation.ManageTeleportApps {
+		var names []string
+		browseOnly := BrowseOnly(name)
+		if !browseOnly {
+			for _, server := range servers {
+				names = append(names, server.Name)
+			}
+		}
+		apps := render.FederationTeleportApps(name, in.Installation.Private, names, !browseOnly)
+		r.Add(clusters, render.ClusterAppManifestPath(name), apps.File())
+	}
 	configmap := yamlFile(in.configmapPatch())
 	// The portal's client id looks like a credential to a secret scanner; it is a public identifier.
 	configmap.Content = render.LineComment(configmap.Content, "oidc-extra-audience", "gitleaks:allow")

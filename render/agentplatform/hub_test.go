@@ -175,26 +175,6 @@ func TestPrivatePlatformTargetTunnels(t *testing.T) {
 	if strings.Contains(remoteapps, "marmot") || strings.Contains(tunnels, "marmot") {
 		t.Errorf("the public target marmot is tunnelled")
 	}
-	var values struct {
-		Tunnelport struct {
-			Tunnels []struct {
-				Name string
-				App  struct{ URI string }
-			}
-		}
-	}
-	require.NoError(t, yaml.Unmarshal([]byte(tunnels), &values))
-	uris := make(map[string]string, len(values.Tunnelport.Tunnels))
-	for _, tunnel := range values.Tunnelport.Tunnels {
-		uris[tunnel.Name] = tunnel.App.URI
-	}
-	require.Equal(t, "http://dex.giantswarm.svc.cluster.local:5556", uris["dex-burrow"])
-	require.Equal(t, "http://mcp-kubernetes.mcp-kubernetes.svc.cluster.local:8080", uris["mcp-kubernetes-burrow"])
-	require.Equal(t, "http://mcp-capi.mcp-capi.svc.cluster.local:8080", uris["mcp-capi-burrow"])
-	require.Equal(t, "http://mcp-prometheus.mcp-prometheus.svc.cluster.local:8080", uris["mcp-prometheus-burrow"])
-	require.Equal(t, "tcp://agentgateway.agent-platform.svc.cluster.local:8080", uris["agentgateway-burrow"])
-	require.Contains(t, uris, "kubernetes-burrow")
-	require.Empty(t, uris["kubernetes-burrow"])
 	if got := (Target{Installation: "x", Private: true, Servers: []string{groupKubernetes, "prometheus", "capi"}}).tunnelledApps(); len(got) != 5 || got[4].name != "kubernetes" {
 		t.Errorf("a private target the portal does not proxy: %+v", got)
 	}

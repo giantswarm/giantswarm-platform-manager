@@ -177,6 +177,8 @@ func sharedFile(path string) *shared {
 		return &shared{edit: keepAudiences}
 	case path == tunnelportValuesFile:
 		return &shared{edit: keepTunnelportValues, theirs: true}
+	case isClusterAppManifest(path):
+		return &shared{edit: keepTeleportApps, theirs: true}
 	case strings.HasPrefix(path, "installations/") && filepath.Base(path) == render.RecordFile:
 		return &shared{edit: keepRecord, theirs: true}
 	}

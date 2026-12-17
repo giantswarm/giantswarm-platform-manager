@@ -76,12 +76,14 @@ type Input struct {
 
 // Installation is the facts on record; see the schema for each field.
 type Installation struct {
-	Name          string     `json:"name"`
-	BaseDomain    string     `json:"baseDomain"`
-	Customer      string     `json:"customer"`
-	DexAppVersion string     `json:"dexAppVersion"`
-	AgentPlatform bool       `json:"agentPlatform"`
-	Federation    Federation `json:"federation"`
+	Name               string     `json:"name"`
+	BaseDomain         string     `json:"baseDomain"`
+	Customer           string     `json:"customer"`
+	DexAppVersion      string     `json:"dexAppVersion"`
+	AgentPlatform      bool       `json:"agentPlatform"`
+	Private            bool       `json:"private"`
+	ManageTeleportApps bool       `json:"manageTeleportApps,omitempty"`
+	Federation         Federation `json:"federation"`
 }
 
 // Federation is the installation's place in the fleet's token exchange, as
@@ -229,17 +231,23 @@ func (in *Input) render() (*render.Result, error) {
 
 	r := &render.Result{}
 	static := render.Map{}
+	var teleportServers []string
 	for _, s := range mcpservers.Servers {
 		server := in.Servers.of(s)
 		if !server.runs() {
 			continue
 		}
+		teleportServers = append(teleportServers, s.Name)
 		s.Extras(r, clusters, extras+s.Name, mcpservers.Options{Installation: name,
 			PrivateURLs: server.PrivateURLs, PrivateIPs: server.PrivateIPs, DexCA: server.DexCA, Header: fileHeader})
 		r.Include(clusters, extras+"kustomization.yaml", "./"+s.Name+"/")
 		if s.DexSecretRef {
 			static = append(static, render.Entry{Key: s.DexClient, Value: s.DexClientRef()})
 		}
+	}
+	if in.Installation.ManageTeleportApps {
+		apps := render.FederationTeleportApps(name, in.Installation.Private, teleportServers, false)
+		r.Add(clusters, render.ClusterAppManifestPath(name), apps.File())
 	}
 	connectors, err := in.exchangeConnectors()
 	if err != nil {

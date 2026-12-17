@@ -52,6 +52,22 @@ The rollout watch verifies the complete trusted-issuer list from the merged valu
 
 For an action without that snapshot, `watch_action` reads its installation's values file from the merged PR as the caller and records the digest in status. A shared PR is matched by the installation's exact path. If the action did not change its values file, the watch reads the recorded marker on the default branch. `verify_installation` reuses these records without reading GitHub.
 
+## Adopt a target's Teleport apps
+
+Set `managementCluster.manageTeleportApps: true` in the target's
+`config.yaml.patch` and dry-run its active capability, `agent-platform` or
+`cluster-mcp-servers`. Check the management-clusters diff before committing
+the reconcile. The first adoption of matching apps records their names on
+the existing user-values ConfigMap. It preserves current TLS settings and
+access labels. Resolve any reported URI, public address or access label
+differences before adopting the affected target.
+
+The target reconcile owns the apps recorded in that annotation. It updates
+the flat and nested agent lists where they exist and removes only previously
+adopted apps. Existing dynamic registrations need an explicit ownership
+transfer before enabling this setting for the same target. Hub reconciles
+continue to manage their own tunnel credentials.
+
 ## Disable agent-platform while keeping Kubernetes browsing
 
 Put the installation in the agent-platform policy's `federation.browseOnly`

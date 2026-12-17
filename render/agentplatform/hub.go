@@ -62,7 +62,6 @@ type tunnelledApp struct {
 	port     int
 	probe    string
 	replicas int
-	uri      string
 }
 
 // tunnelledApps are the target's Dex (the exchange endpoint), each federated
@@ -73,19 +72,26 @@ type tunnelledApp struct {
 // the controller through the agentgateway alone. A browse-only target has no
 // federated group and no agentgateway: its Dex and its API server alone.
 func (t Target) tunnelledApps() []tunnelledApp {
-	// Dex runs two proxy pods: every token refresh of a user of the target
-	// passes it, and tunnelport's disruption budget keeps one of them serving
-	// while a node drains, so an eviction no longer answers a refresh with 503.
-	apps := []tunnelledApp{{name: render.DexTunnelApp, port: 5556, replicas: 2, uri: "http://dex.giantswarm.svc.cluster.local:5556"}}
-	for _, g := range t.groups() {
-		name := "mcp-" + g
-		apps = append(apps, tunnelledApp{name: name, port: 8080, uri: "http://" + name + "." + name + ".svc.cluster.local:8080"})
+	var servers []string
+	for _, group := range t.groups() {
+		servers = append(servers, "mcp-"+group)
 	}
-	if t.tunnelsAgentgateway() {
-		apps = append(apps, tunnelledApp{name: "agentgateway", port: 8080, probe: "/healthz", uri: "tcp://agentgateway.agent-platform.svc.cluster.local:8080"})
+	target := render.FederationTeleportApps(t.Installation, true, servers, t.tunnelsAgentgateway())
+	apps := make([]tunnelledApp, 0, len(target.Kinds))
+	for _, kind := range target.Kinds {
+		app := tunnelledApp{name: kind, port: 8080}
+		switch kind {
+		case render.DexTunnelApp:
+			// A second proxy keeps token refresh working through a node drain.
+			app.port, app.replicas = 5556, 2
+		case render.AgentgatewayTunnelApp:
+			app.probe = "/healthz"
+		case render.KubernetesTunnelApp:
+			app.port = 6443
+		}
+		apps = append(apps, app)
 	}
-	// The API server relies on the target agent's mounted cluster CA.
-	return append(apps, tunnelledApp{name: "kubernetes", port: 6443})
+	return apps
 }
 
 // tunnelsAgentgateway says whether the hub tunnels to the target's

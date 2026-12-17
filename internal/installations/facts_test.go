@@ -23,7 +23,7 @@ const agentPlatformFact = "agentPlatform"
 func TestFactsPerDefinition(t *testing.T) {
 	r := Report{Installation: Installation{Name: fixtureInstallation, Region: "example-region-1", Pipeline: "stable", Hub: true,
 		Repositories: Repositories{Configs: "acme/acme-configs", ManagementClusters: "acme/acme-gitops"}},
-		Record:       &Record{Name: fixtureInstallation, BaseDomain: "maple.acme.example.test", Customer: "acme", Provider: "capz", ChartLine: "4", MusterClientID: "muster-maple", DexAppVersion: pinnedDexApp},
+		Record:       &Record{Name: fixtureInstallation, BaseDomain: "maple.acme.example.test", Customer: "acme", Provider: "capz", ChartLine: "4", MusterClientID: "muster-maple", DexAppVersion: pinnedDexApp, ManageTeleportApps: true},
 		Capabilities: []CapabilityState{{Name: AgentPlatform, Enabled: true}, {Name: CustomerPortal, Enabled: false}}}
 	all := r.Facts()
 	if all[agentPlatformFact] != true || all["customerPortal"] != false || all["region"] != "example-region-1" || all["chartLine"] != "4" || all["hub"] != true || all["test"] != false {
@@ -35,9 +35,9 @@ func TestFactsPerDefinition(t *testing.T) {
 		return slices.Sorted(slices.Values(append(slices.Clone(common), own...)))
 	}
 	want := map[string][]string{
-		AgentPlatform:     facts("chartLine", "dexAppVersion", "hub", "musterClientId", "podCertificateRequest", "portalClientSecret", "private", "provider", "repositories"),
+		AgentPlatform:     facts("chartLine", "dexAppVersion", "hub", "manageTeleportApps", "musterClientId", "podCertificateRequest", "portalClientSecret", "private", "provider", "repositories"),
 		CustomerPortal:    facts("pipeline", "provider", "region", "test"),
-		ClusterMCPServers: facts("dexAppVersion"),
+		ClusterMCPServers: facts("dexAppVersion", "manageTeleportApps", "private"),
 	}
 	for _, c := range Capabilities() {
 		facts, err := c.Facts(all)

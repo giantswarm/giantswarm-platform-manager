@@ -12,6 +12,7 @@ import (
 	"gopkg.in/yaml.v3"
 
 	"github.com/giantswarm/giantswarm-platform-manager/internal/gh"
+	"github.com/giantswarm/giantswarm-platform-manager/render"
 	"github.com/giantswarm/giantswarm-platform-manager/render/agentplatform"
 )
 
@@ -19,7 +20,7 @@ import (
 // repository keeps the cluster App the management cluster is created from
 // and the ConfigMap with its values: the record of the cluster itself.
 func ClusterAppManifestPath(name string) string {
-	return "management-clusters/" + name + "/cluster-app-manifests.yaml"
+	return render.ClusterAppManifestPath(name)
 }
 
 // ReleasesRepository holds the fleet's releases: one directory per provider,

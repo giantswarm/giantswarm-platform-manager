@@ -303,6 +303,7 @@ type Installation struct {
 	Customer                string `json:"customer"`
 	Provider                string `json:"provider"`
 	Private                 bool   `json:"private"`
+	ManageTeleportApps      bool   `json:"manageTeleportApps,omitempty"`
 	ChartLine               string `json:"chartLine"`
 	MCPServerMap            bool   `json:"mcpServerMap,omitempty"`
 	MusterClientID          string `json:"musterClientId"`

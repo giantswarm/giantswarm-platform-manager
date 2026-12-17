@@ -27,12 +27,6 @@ const (
 	// the tunnelport template reads; the definition's entries are edited into
 	// it, the file is never written whole.
 	tunnelportValues = render.TunnelportValuesPath
-	// teleportCustomerLabel is the customer label every app a Giant Swarm-managed
-	// installation advertises to Teleport carries — the operator's tenancy label,
-	// the same on an installation of any organisation — and, with app and
-	// cluster, the third label the tunnel's role pins the app on. It is not the
-	// target's customer on record.
-	teleportCustomerLabel = "giantswarm"
 	// providerCAPA is the provider whose installations publish their
 	// service-account issuer at irsa.<base domain>: the tunnel's oidc join.
 	providerCAPA = "capa"
@@ -72,15 +66,11 @@ func (in *Input) tunnelValues(r *render.Result) {
 		}
 		for _, app := range t.tunnelledApps() {
 			name := t.appName(app.name)
-			tunnel := render.Map{
+			tunnels = append(tunnels, render.Map{
 				e("name", name),
-				e("appLabels", render.Map{e("app", app.name), e("cluster", t.Installation), e("customer", teleportCustomerLabel)}),
+				e("appLabels", render.Map{e("app", app.name), e("cluster", t.Installation), e("customer", render.TeleportCustomer)}),
 				e("tokens", []render.Map{{e("name", t.tokenName(app.name, hub)), e("consumer", hub)}}),
-			}
-			if app.uri != "" {
-				tunnel = append(tunnel, e("app", render.Map{e("uri", app.uri)}))
-			}
-			tunnels = append(tunnels, tunnel)
+			})
 		}
 	}
 	values := render.Map{e("tunnelport", render.Map{
