@@ -1100,3 +1100,9 @@ func (st *stack) revertOutside(t *testing.T, pr forge.PullRequest, login string)
 	}
 	st.mergeOutside(t, revert, login)
 }
+
+// enc is s as SOPS writes an encrypted string value.
+func enc(s string) string { return "ENC[AES256_GCM,data:" + s + ",iv:fixture,tag:fixture,type:str]" }
+
+// sopsBlockOf closes a fixture file the way SOPS does.
+const sopsBlockOf = "sops:\n    age:\n        - recipient: age1fixture\n    lastmodified: \"2026-09-22T05:16:28Z\"\n    mac: " + "ENC[AES256_GCM,data:mac,iv:fixture,tag:fixture,type:str]" + "\n    unencrypted_suffix: _unencrypted\n    version: 3.11.0\n"
