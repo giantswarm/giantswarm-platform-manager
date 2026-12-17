@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"filippo.io/age"
 	"github.com/stretchr/testify/require"
 	"gopkg.in/yaml.v3"
 
@@ -338,7 +339,7 @@ func TestDefaults(t *testing.T) {
 
 	want["organizations"] = map[string]any{keyEnabled: false, "apiHostnames": []any{}, "commit": map[string]any{keyEnabled: false}, "portal": map[string]any{keyEnabled: false}}
 	want["governance"] = map[string]any{"mode": "trusted", "governedServers": map[string]any{}}
-	want["credentialApi"] = map[string]any{keyEnabled: false, "managers": map[string]any{}}
+	want["credentialApi"] = map[string]any{keyEnabled: false, "managers": map[string]any{}, "commit": map[string]any{"recipients": []any{}}}
 	want["platformPublicNamespace"] = map[string]any{"changeOver": false, "privateHosts": []any{}}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("defaults %v, want %v", got, want)
@@ -513,6 +514,19 @@ func TestAgentPlatformReadsBackMusterSessionCatalogueTTL(t *testing.T) {
 	values, err := definition.ReadBack(t.Context(), read, readBackInstallation, readBackName, nil)
 	require.NoError(t, err)
 	require.Equal(t, "10m", values["muster.sessionCatalogueTTL"])
+}
+
+func TestAgentPlatformReadsBackCredentialCommitRecipients(t *testing.T) {
+	identity, err := age.GenerateX25519Identity() //nolint:staticcheck // The chart accepts X25519 recipients.
+	require.NoError(t, err)
+	recipient := identity.Recipient().String()
+	definition, _ := FindCapability(AgentPlatform)
+	read := files(map[string]string{
+		"acme/configs:" + definition.EnabledMarker(readBackName): "components:\n  credential-api:\n    enabled: true\ncredential-api:\n  commit:\n    recipients:\n      - " + recipient + "\n",
+	})
+	values, err := definition.ReadBack(t.Context(), read, readBackInstallation, readBackName, nil)
+	require.NoError(t, err)
+	require.Equal(t, []any{recipient}, values["credentialApi.commit.recipients"])
 }
 
 // The agent-platform definition reads the managers' choices back from the

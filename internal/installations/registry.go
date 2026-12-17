@@ -335,8 +335,7 @@ type portalEntry struct {
 // portalConfig is what the registry reads of a portal's app-config: the
 // installations it lists, its base URL, its cluster-token broker, the
 // installations whose Kubernetes API it reaches through the tunnel on its host,
-// the installations whose agent platform it proxies
-// (agentPlatform.kagent.installations), whether the portal is hand-kept:
+// whether the portal is hand-kept:
 // its app.extensions is a literal list of its own rather than the shared
 // include the customer-portal definition renders — whether its Grafana
 // plugin is wired: its proxy carries the plugin's endpoint, the presence
@@ -345,14 +344,13 @@ type portalEntry struct {
 // supplies the chat's key and the agent-platform Component renders no
 // credentials Secret for it.
 type portalConfig struct {
-	Installations   map[string]portalEntry
-	BaseURL         string
-	BrokerTokenURL  string
-	Tunnelled       map[string]bool
-	PlatformProxied map[string]bool
-	HandKept        bool
-	GrafanaWired    bool
-	HandKeptChat    bool
+	Installations  map[string]portalEntry
+	BaseURL        string
+	BrokerTokenURL string
+	Tunnelled      map[string]bool
+	HandKept       bool
+	GrafanaWired   bool
+	HandKeptChat   bool
 	// Name is the portal chart's name the values set, the ServiceAccount
 	// its pods run as; empty for the chart's default.
 	Name string
@@ -401,11 +399,6 @@ func parsePortalConfig(data string) (*portalConfig, error) {
 				} `yaml:"clusters"`
 			} `yaml:"clusterLocatorMethods"`
 		} `yaml:"kubernetes"`
-		AgentPlatform struct {
-			Kagent struct {
-				Installations map[string]struct{} `yaml:"installations"`
-			} `yaml:"kagent"`
-		} `yaml:"agentPlatform"`
 		Proxy struct {
 			Endpoints map[string]yaml.Node `yaml:"endpoints"`
 		} `yaml:"proxy"`
@@ -419,16 +412,13 @@ func parsePortalConfig(data string) (*portalConfig, error) {
 	}
 	_, grafanaWired := appConfig.Proxy.Endpoints[render.PortalGrafanaProxy]
 	cfg := &portalConfig{Installations: appConfig.GS.Installations, BaseURL: appConfig.App.BaseURL, BrokerTokenURL: appConfig.GS.ClusterTokenBroker.TokenURL,
-		Tunnelled: map[string]bool{}, PlatformProxied: map[string]bool{}, HandKept: appConfig.App.Extensions.Kind == yaml.SequenceNode, GrafanaWired: grafanaWired, HandKeptChat: !appConfig.AIChat.IsZero(), Name: values.Name}
+		Tunnelled: map[string]bool{}, HandKept: appConfig.App.Extensions.Kind == yaml.SequenceNode, GrafanaWired: grafanaWired, HandKeptChat: !appConfig.AIChat.IsZero(), Name: values.Name}
 	for _, m := range appConfig.Kubernetes.ClusterLocatorMethods {
 		for _, cluster := range m.Clusters {
 			if hostOf(cluster.URL) == tunnelKubernetesHost(cluster.Name) {
 				cfg.Tunnelled[cluster.Name] = true
 			}
 		}
-	}
-	for name := range appConfig.AgentPlatform.Kagent.Installations {
-		cfg.PlatformProxied[name] = true
 	}
 	return cfg, nil
 }

@@ -26,6 +26,13 @@ oidc:
         key: secret
       redirectURIs:
         - https://kagent.heron.lakeside.example/oauth2/callback
+    skill-manager:
+      name: skill-manager
+      secretRef:
+        name: dex-client-skill-manager
+        key: secret
+      redirectURIs:
+        - https://skill-manager.heron.lakeside.example/oauth/callback
     production-gateway:
       name: production-gateway
       redirectURIs:

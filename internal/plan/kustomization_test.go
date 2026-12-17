@@ -40,3 +40,17 @@ func TestListEntry(t *testing.T) {
 		})
 	}
 }
+
+func TestKeepExceptMovesResources(t *testing.T) {
+	const rendered = "resources:\n  - managed.yaml\n"
+	const current = "resources:\n  - ./remoteapps.yaml\n  - custom.yaml\ncomponents:\n  - ./tenant/\n"
+	const want = rendered + "  - custom.yaml\ncomponents:\n  - ./tenant/\n"
+
+	got, kept, err := keepExcept([]byte(rendered), []byte(current), []string{"remoteapps.yaml"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(got) != want || len(kept) != 2 {
+		t.Fatalf("got %s with kept entries %v", got, kept)
+	}
+}

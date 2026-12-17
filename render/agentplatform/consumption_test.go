@@ -415,6 +415,9 @@ func consume(t *testing.T, shape consumptionShape, charts *chartStore) {
 	for _, k := range extras {
 		if dir := filepath.Dir(k); dir != backstage {
 			c.extras(dir)
+			if filepath.Base(dir) == "agent-platform" {
+				c.extras(filepath.Join(dir, "federation"))
+			}
 		}
 	}
 	c.dex()
@@ -663,7 +666,7 @@ func (c *consumption) extras(dir string) {
 			}
 		}
 	}
-	c.build(decode(c.t, run(c.t, "kustomize", "build", dir)))
+	c.build(decode(c.t, run(c.t, "kustomize", "build", "--load-restrictor=LoadRestrictionsNone", dir)))
 }
 
 // build records the emitted Secrets among built objects and renders every

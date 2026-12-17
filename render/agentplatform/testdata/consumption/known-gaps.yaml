@@ -1,4 +1,10 @@
 # Emitted Secrets a consuming chart does not read yet because of a defect in the consumer,
 # each tracked by an issue. The test reports an entry as a known gap instead of failing, and
 # FAILS when the gap has closed (the Secret is read) so the entry is removed with the fix.
-gaps: []
+gaps:
+  - secret: agent-platform/skill-manager-dex-client
+    issue: giantswarm/agent-platform#1703
+    reason: The pinned platform release predates the skill-manager Dex client.
+  - secret: agent-platform/skill-manager-valkey
+    issue: giantswarm/agent-platform#1703
+    reason: The pinned platform release predates skill-manager's dedicated Valkey user.

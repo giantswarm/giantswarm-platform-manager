@@ -119,6 +119,7 @@ features:
       - {id: dex-exchange-connectors, kind: dex-configmap, key: "oidc.customer.connectors / oidc.giantswarm.connectors (the connectors this installation's Dex registers for the hubs that broker into it, maps keyed by id)"}
       - {id: federated-mcp-servers, kind: configmap, key: "agent-platform-mcps.mcpServers[https://<host>] (other installations', through the tunnel or on their domain)"}
       - {id: tunnel-files, kind: extras, key: agent-platform/tunnelport/ / kubernetes/envs/prod/values.yaml tunnelport (the tunnel's objects and the fleet's tunnelport values)}
+      - {id: federation-inventory, kind: extras, key: agent-platform/federation/ / agent-platform/federation-kustomization.yaml (the Flux inventory for hub federation resources)}
       - {id: portal-cluster-token-broker, kind: backstage, key: agent-platform/app-config.yaml gs.clusterTokenBroker}
   portal:
     title: Portal section

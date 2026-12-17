@@ -36,3 +36,10 @@ oidc:
       secretRef:
         name: dex-client-backstage
         key: secret
+    skill-manager:
+      name: skill-manager
+      secretRef:
+        name: dex-client-skill-manager
+        key: secret
+      redirectURIs:
+        - https://skill-manager.heron.lakeside.example/oauth/callback
