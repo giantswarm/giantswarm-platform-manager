@@ -5,8 +5,32 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/stretchr/testify/require"
+
 	"github.com/giantswarm/giantswarm-platform-manager/render"
 )
+
+func TestStandaloneTunnelportKeepsFederation(t *testing.T) {
+	input, secrets := loadInput(t, shapeHubPrivateTarget)
+	legacy, err := Render(input, secrets, render.ModeCommit)
+	require.NoError(t, err)
+	input["installation"].(map[string]any)["standaloneTunnelport"] = true
+	standalone, err := Render(input, secrets, render.ModeCommit)
+	require.NoError(t, err)
+
+	const repository = render.Repository("giantswarm/giantswarm-management-clusters")
+	const extras = "management-clusters/gopher/extras/"
+	const platform = extras + "agent-platform/"
+	const tunnel = platform + "tunnelport/"
+	files := standalone.Files[repository]
+	for _, file := range []string{"helm-release.yaml", "oci-repository.yaml", "kustomization.yaml"} {
+		require.NotContains(t, files, tunnel+file)
+	}
+	require.Equal(t, []string{"tunnelport"}, files[platform+"kustomization.yaml"].MovedResources)
+	require.Equal(t, legacy.Files[repository][tunnel+"remoteapps.yaml"], files[tunnel+"remoteapps.yaml"])
+	require.Equal(t, legacy.Files[repository][extras+"agent-platform-federation/kustomization.yaml"], files[extras+"agent-platform-federation/kustomization.yaml"])
+	require.Equal(t, legacy.Files[render.TeleportFleet], standalone.Files[render.TeleportFleet])
+}
 
 // The registry's hub's broker carries the GitHub grant target with the GitHub
 // issuer, and its broker client is an audience of it; a customer aggregator

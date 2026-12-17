@@ -311,11 +311,7 @@ func secretsPath(installation, file string) string {
 // tunnelport values.
 func trustBundleTokenName(hub string) string { return "tunnelport-trust-bundle-token-" + hub }
 
-// tunnelExtras is extras/agent-platform/tunnelport/: the tunnelport operator
-// release in muster's namespace (the trust-bundle Secret it writes is mounted
-// there), its chart polled at the policy's interval, and one RemoteApp per
-// tunnelled app of every private target.
-func (in *Input) tunnelExtras(r *render.Result, repo render.Repository, dir string) {
+func (in *Input) tunnelportRelease(r *render.Result, repo render.Repository, dir string) {
 	r.Add(repo, dir+"/kustomization.yaml", render.File{
 		Content: kustomization("oci-repository.yaml", "helm-release.yaml"), MovedResources: []string{"remoteapps.yaml"},
 	})
@@ -345,6 +341,12 @@ func (in *Input) tunnelExtras(r *render.Result, repo render.Repository, dir stri
 			}),
 		}),
 	}))
+}
+
+func (in *Input) tunnelExtras(r *render.Result, repo render.Repository, dir string) {
+	if !in.Installation.StandaloneTunnelport {
+		in.tunnelportRelease(r, repo, dir)
+	}
 	var docs [][]byte
 	for _, t := range in.Installation.Federation.Targets {
 		if !t.Private {

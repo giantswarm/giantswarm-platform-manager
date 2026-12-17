@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"path"
 	"slices"
 
 	"gopkg.in/yaml.v3"
@@ -94,8 +95,15 @@ func TunnelportReleasePath(name string) string {
 // tunnelportRelease is the part of an installation's tunnelport release the
 // connector reads: where the release installs, and the trust bundle's Secret.
 type tunnelportRelease struct {
+	Kind     string `yaml:"kind"`
+	Metadata struct {
+		Name      string `yaml:"name"`
+		Namespace string `yaml:"namespace"`
+	} `yaml:"metadata"`
 	Spec struct {
-		Values struct {
+		ReleaseName     string `yaml:"releaseName"`
+		TargetNamespace string `yaml:"targetNamespace"`
+		Values          struct {
 			InstallNamespace string `yaml:"installNamespace"`
 			TrustBundle      struct {
 				Enabled    bool   `yaml:"enabled"`
@@ -103,6 +111,49 @@ type tunnelportRelease struct {
 			} `yaml:"trustBundle"`
 		} `yaml:"values"`
 	} `yaml:"spec"`
+}
+
+func readStandaloneTunnelport(ctx context.Context, inst Installation, read Reader) (bool, error) {
+	const platformNamespace = "agent-platform"
+	repo, releasePath := inst.Repositories.ManagementClusters, TunnelportReleasePath(inst.Name)
+	if repo == "" {
+		return false, nil
+	}
+	content, err := read(ctx, repo, releasePath)
+	if errors.Is(err, gh.ErrNotFound) {
+		return false, nil
+	}
+	if err != nil {
+		return false, fmt.Errorf("%s:%s: %w", repo, releasePath, err)
+	}
+	var release tunnelportRelease
+	if err := yaml.Unmarshal([]byte(content), &release); err != nil {
+		return false, fmt.Errorf("%s:%s: %w", repo, releasePath, err)
+	}
+	if release.Spec.Values.InstallNamespace != platformNamespace {
+		return false, nil
+	}
+	if release.Kind != "HelmRelease" || release.Metadata.Name != "tunnelport" ||
+		release.Metadata.Namespace != "flux-giantswarm" || release.Spec.ReleaseName != "tunnelport" ||
+		release.Spec.TargetNamespace != platformNamespace {
+		return false, fmt.Errorf("%s:%s: the standalone Tunnelport release must retain the platform release identity", repo, releasePath)
+	}
+	bundle := release.Spec.Values.TrustBundle
+	if !bundle.Enabled || bundle.SecretName != "tunnelport-spiffe-bundle" {
+		return false, fmt.Errorf("%s:%s: the standalone Tunnelport release must provide the platform trust bundle", repo, releasePath)
+	}
+	extrasPath := "management-clusters/" + inst.Name + "/extras/kustomization.yaml"
+	extras, err := read(ctx, repo, extrasPath)
+	if err != nil {
+		return false, fmt.Errorf("%s:%s: %w", repo, extrasPath, err)
+	}
+	var root struct {
+		Resources []string `yaml:"resources"`
+	}
+	if err := yaml.Unmarshal([]byte(extras), &root); err != nil {
+		return false, fmt.Errorf("%s:%s: %w", repo, extrasPath, err)
+	}
+	return slices.ContainsFunc(root.Resources, func(resource string) bool { return path.Clean(resource) == "tunnelport" }), nil
 }
 
 // bundleSecret is the Secret the trust bundle of release (path names it in

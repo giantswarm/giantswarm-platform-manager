@@ -323,7 +323,8 @@ type Installation struct {
 	// AgentPlatform says the capability is on record for the installation:
 	// its marker file exists, whoever put it there. False is a fresh enable;
 	// either moves to the chart line the policy declares (selectLine).
-	AgentPlatform bool `json:"agentPlatform"`
+	AgentPlatform        bool `json:"agentPlatform"`
+	StandaloneTunnelport bool `json:"standaloneTunnelport,omitempty"`
 	// PodCertificateRequest says the cluster serves certificates.k8s.io
 	// PodCertificateRequest, which Agent Substrate needs on the 4 line: the
 	// cluster on record (its App, or its Flux HelmRelease) enables the feature
