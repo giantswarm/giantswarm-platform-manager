@@ -231,6 +231,10 @@ func (in *Input) brokerValues() render.Map {
 		audiences = append(audiences, e(grant.component, []string{grant.component}))
 		targets = append(targets, e(grant.component, render.Map{e("grantIssuer", grant.issuer)}))
 	}
+	if in.ConnectorManager.Commit.Audience != "" {
+		clients = append(clients, e(componentConnectorManager, render.Map{e("clientCredentialsSecretRef", render.Map{e("name", connectorManagerBrokerSecret)})}))
+		audiences = append(audiences, e(componentConnectorManager, []string{in.ConnectorManager.Commit.Audience}))
+	}
 	return append(m, e("brokerClients", clients), e("clientAudiences", audiences), e("targets", targets))
 }
 

@@ -269,6 +269,9 @@ func (in *Input) helmReleases() []string {
 	if in.credentialAPI() {
 		names = append(names, componentCredentialAPI)
 	}
+	if in.ConnectorManager.Enabled {
+		names = append(names, componentConnectorManager)
+	}
 	for _, s := range servers {
 		names = append(names, s.Name, s.Name+"-valkey")
 	}

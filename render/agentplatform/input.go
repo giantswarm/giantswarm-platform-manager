@@ -39,12 +39,13 @@ var (
 // The meta chart's components the definition names: muster and its Valkey,
 // which every installation runs, and the components beside them.
 const (
-	componentMuster         = "muster"
-	componentValkey         = "valkey"
-	componentKagent         = "kagent"
-	componentAgentManager   = "agent-manager"
-	componentKlausGateway   = "klaus-gateway"
-	componentClusterManager = "cluster-manager"
+	componentMuster           = "muster"
+	componentValkey           = "valkey"
+	componentKagent           = "kagent"
+	componentAgentManager     = "agent-manager"
+	componentConnectorManager = "connector-manager"
+	componentKlausGateway     = "klaus-gateway"
+	componentClusterManager   = "cluster-manager"
 	// componentDefaultAgent is the platform-shipped default agent,
 	// a meta agent the meta chart runs by default.
 	componentDefaultAgent = "default-agent"
@@ -149,6 +150,7 @@ type Input struct {
 	AgentManagerTokenExchange   bool
 	AgentManagerCredentialUI    string
 	ClusterManagerTokenExchange bool
+	ConnectorManager            ConnectorManager
 	ModelManagerTokenExchange   bool
 	SkillManagerTokenExchange   bool
 	// SkillManagerSources are the skill-manager's skill sources
@@ -753,10 +755,11 @@ type document struct {
 	Skills struct {
 		Repositories []string `json:"repositories"`
 	} `json:"skills"`
-	Hive           Hive         `json:"hive"`
-	ClusterManager commitChoice `json:"clusterManager"`
-	ModelManager   commitChoice `json:"modelManager"`
-	AgentManager   struct {
+	Hive             Hive             `json:"hive"`
+	ClusterManager   commitChoice     `json:"clusterManager"`
+	ConnectorManager ConnectorManager `json:"connectorManager"`
+	ModelManager     commitChoice     `json:"modelManager"`
+	AgentManager     struct {
 		GitHub struct {
 			TokenExchange struct {
 				Enabled bool `json:"enabled"`
@@ -995,6 +998,7 @@ func Parse(raw any) (*Input, error) {
 		AgentManagerSkills: d.AgentManager.Skills, SkillManagerSources: d.SkillManager.Sources, SkillManagerAppSecret: d.SkillManager.GitHub.App.SecretName, DefaultAgent: d.DefaultAgent, AgentManagerTokenExchange: d.AgentManager.GitHub.TokenExchange.Enabled, AgentManagerCredentialUI: d.AgentManager.Credentials.UIURL, Versions: d.Versions, ContextBots: d.KlausGateway.Slack.ContextBotIDs, ContextBotsComment: d.KlausGateway.Slack.ContextBotIDsComment, ContextBotNames: d.KlausGateway.Slack.ContextBotNames, ContextBotNamesComment: d.KlausGateway.Slack.ContextBotNamesComment, SlashCommand: d.KlausGateway.Slack.SlashCommand, SlashCommandComment: d.KlausGateway.Slack.SlashCommandComment, Gateway: pol.gateway(d.Installation), Teleport: pol.Federation.Teleport, SourceInterval: pol.Flux.SourceInterval,
 		ReleaseCandidates: pol.releaseCandidates(d.Installation)}
 	in.ClusterManagerTokenExchange = d.ClusterManager.GitHub.TokenExchange.Enabled
+	in.ConnectorManager = d.ConnectorManager
 	in.MusterSessionCatalogueTTL = d.Muster.SessionCatalogueTTL
 	in.A2AEntry = d.KlausGateway.A2AServer
 	slices.SortFunc(in.A2AEntry.Applications, func(left, right A2AApplication) int { return strings.Compare(left.ID, right.ID) })
@@ -1240,6 +1244,9 @@ func (in *Input) checkRecord() error {
 		return err
 	}
 	if err := in.checkCredentialAPI(); err != nil {
+		return err
+	}
+	if err := in.checkConnectorManager(); err != nil {
 		return err
 	}
 	if err := in.checkChangeOver(); err != nil {
