@@ -233,13 +233,9 @@ var platformBaseFiles = map[string]string{
 	"extras/agent-platform/konfiguration.yaml":  "apiVersion: konfigure.giantswarm.io/v1alpha1\nkind: Konfiguration\nmetadata:\n  name: agent-platform-konfiguration\n  namespace: flux-giantswarm\n",
 }
 
-// assertBaseChecklist holds a checklist to the remote base's objects in
-// deletion order ahead of the Secrets and ConfigMaps: the umbrella
-// HelmRelease, its source and the Konfiguration, the namespaces, each line
-// saying what its deletion takes with it.
 func assertBaseChecklist(t *testing.T, checklist []plan.Object) {
 	t.Helper()
-	want := []string{"HelmRelease flux-giantswarm/agent-platform", "OCIRepository flux-giantswarm/agent-platform", "Konfiguration flux-giantswarm/agent-platform-konfiguration", "Namespace agent-platform", "Namespace kagent"}
+	want := []string{"Kustomization flux-giantswarm/agent-platform-federation", "HelmRelease flux-giantswarm/agent-platform", "OCIRepository flux-giantswarm/agent-platform", "Konfiguration flux-giantswarm/agent-platform-konfiguration", "Namespace agent-platform", "Namespace kagent"}
 	if len(checklist) <= len(want) {
 		t.Fatalf("checklist %v", checklist)
 	}

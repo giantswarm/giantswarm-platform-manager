@@ -11,6 +11,7 @@ import (
 	"github.com/giantswarm/gitops-commit/provenance"
 	"github.com/mark3labs/mcp-go/mcp"
 
+	"github.com/giantswarm/giantswarm-platform-manager/definitions"
 	"github.com/giantswarm/giantswarm-platform-manager/internal/actions"
 	"github.com/giantswarm/giantswarm-platform-manager/internal/gh"
 	"github.com/giantswarm/giantswarm-platform-manager/internal/identity"
@@ -165,7 +166,11 @@ func (t *Tools) disablePlan(ctx context.Context, args map[string]any) (*DisableR
 		out.Remaining = append(out.Remaining, other.Name)
 	}
 	keep := stringSlice(args[ArgKeep])
-	out.Plan = plan.Disable(ctx, plan.DisableOptions{Definition: def, Installation: r.Installation, Hub: hub, Result: res, Remaining: remaining, Read: read, List: listAs(c), Keep: keep})
+	removals, err := definitions.Removals(def.Name)
+	if err != nil {
+		return nil, nil, fmt.Errorf("%s: %w", tool, err)
+	}
+	out.Plan = plan.Disable(ctx, plan.DisableOptions{Definition: def, Installation: r.Installation, Hub: hub, Result: res, Remaining: remaining, Read: read, List: listAs(c), Keep: keep, DeletedFiles: definitions.DeletedFiles(removals)})
 	for _, k := range keep {
 		if !slices.ContainsFunc(out.Plan.Kept, func(s plan.Stay) bool { return k == s.Path || k == s.Repository+":"+s.Path }) {
 			return nil, nil, fmt.Errorf("%s: %s names %s, which is no file the disable removes from %s's own trees (the definition's marker always goes): nothing is removed", tool, ArgKeep, k, one)

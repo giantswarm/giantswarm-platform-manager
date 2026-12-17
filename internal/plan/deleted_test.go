@@ -91,3 +91,54 @@ func TestBuildDeletesTheFilesARemovalNames(t *testing.T) {
 func secretManifest(name string) string {
 	return "apiVersion: v1\nkind: " + kindSecret + "\nmetadata:\n  name: " + name + "\n  namespace: " + platformNS + "\ntype: Opaque\n"
 }
+
+func TestBuildMovesTheFederationInventory(t *testing.T) {
+	const root = "management-clusters/rowan/extras/"
+	const legacyInventory = "agent-platform-federation-kustomization.yaml"
+	const nestedInventory = "agent-platform/federation-kustomization.yaml"
+	const rootKustomization = root + "kustomization.yaml"
+	const fluxObject = "apiVersion: kustomize.toolkit.fluxcd.io/v1\nkind: Kustomization\nmetadata:\n  name: agent-platform-federation\n  namespace: flux-giantswarm\nspec:\n  path: ./"
+	definition := installations.Capability{
+		Name:          "files",
+		EnabledMarker: func(string) string { return "installations/rowan/marker.yaml" },
+		Parse:         func(any) (render.Input, error) { return fakeInput{}, nil },
+		Render: func(any, map[string]string, render.Mode) (*render.Result, error) {
+			return &render.Result{
+				Files: render.Fileset{renderedMCs: {
+					root + nestedInventory: {Content: []byte(fluxObject + root + "agent-platform/federation\n")},
+				}},
+				Includes: []render.Include{{Repository: renderedMCs, Path: rootKustomization, Resource: dDir}},
+			}, nil
+		},
+	}
+	onRecord := map[string]string{
+		rootKustomization:      "resources:\n  - ./agent-platform/\n  - ./agent-platform-federation-kustomization.yaml\n  - ./by-hand/\n",
+		root + legacyInventory: fluxObject + root + "agent-platform-federation\n",
+	}
+	read := func(_ context.Context, repository, path string) (string, error) {
+		if content, ok := onRecord[path]; ok && repository == acmeMCs {
+			return content, nil
+		}
+		return "", gh.ErrNotFound
+	}
+	deleted := []definitions.DeletedFile{{Path: legacyInventory}}
+	p := Build(t.Context(), Options{Definition: definition, Installation: rowanInstallation(), Inputs: map[string]any{}, Content: true, Read: read, DeletedFiles: deleted})
+	require.Empty(t, p.Refused)
+	require.Empty(t, p.Checklist)
+	files := map[string]File{}
+	for _, file := range p.Files {
+		files[file.Path] = file
+	}
+	require.Equal(t, ChangeDelete, files[root+legacyInventory].Change)
+	require.Equal(t, ChangeCreate, files[root+nestedInventory].Change)
+	require.Equal(t, "resources:\n  - ./agent-platform/\n  - ./by-hand/\n", files[rootKustomization].Content)
+
+	result, err := definition.Render(nil, nil, render.ModeCompare)
+	require.NoError(t, err)
+	d := Disable(t.Context(), DisableOptions{Definition: definition, Installation: rowanInstallation(), Result: result,
+		Read: read, DeletedFiles: deleted, List: func(context.Context, string, string) ([]string, error) { return nil, nil }})
+	require.True(t, d.Removes(acmeMCs, root+legacyInventory))
+	require.Contains(t, d.Files, Removal{Repository: acmeMCs, Path: rootKustomization, Change: ChangeUpdate,
+		Current: onRecord[rootKustomization], Content: "resources:\n  - ./by-hand/\n"})
+	require.Contains(t, d.Checklist, Object{Kind: "Kustomization", Namespace: "flux-giantswarm", Name: "agent-platform-federation"})
+}

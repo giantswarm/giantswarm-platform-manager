@@ -1,5 +1,4 @@
 giantswarm/lakeside-management-clusters:management-clusters/heron/extras/backstage/kustomization.yaml components ./agent-platform/
-giantswarm/lakeside-management-clusters:management-clusters/heron/extras/kustomization.yaml resources ./agent-platform-federation-kustomization.yaml
 giantswarm/lakeside-management-clusters:management-clusters/heron/extras/kustomization.yaml resources ./agent-platform/
 giantswarm/lakeside-management-clusters:management-clusters/heron/extras/kustomization.yaml resources ./mcp-capi/
 giantswarm/lakeside-management-clusters:management-clusters/heron/extras/kustomization.yaml resources ./mcp-kubernetes/

@@ -8,7 +8,6 @@ heron: enabled
   Warning: this reconcile changes what heron's muster serves beyond the shared defaults:
     public-registration redirect URIs added: https://gateway.oakridge.example/oauth/callback (moved from kestrel)
   Includes: giantswarm/oakridge-management-clusters:management-clusters/heron/extras/kustomization.yaml resources ./agent-platform/ (unchanged)
-  Includes: giantswarm/oakridge-management-clusters:management-clusters/heron/extras/kustomization.yaml resources ./agent-platform-federation-kustomization.yaml (unchanged)
   Includes: giantswarm/oakridge-management-clusters:management-clusters/heron/extras/kustomization.yaml resources ./mcp-kubernetes/ (unchanged)
   Includes: giantswarm/oakridge-management-clusters:management-clusters/heron/extras/kustomization.yaml resources ./mcp-prometheus/ (unchanged)
   Includes: giantswarm/oakridge-management-clusters:management-clusters/heron/extras/kustomization.yaml resources ./mcp-capi/ (unchanged)
@@ -54,7 +53,6 @@ kestrel: enabled
     MCP servers removed: kestrel/kubernetes http://mcp-kubernetes.mcp-kubernetes.svc:8080/mcp (its own); kestrel/prometheus http://mcp-prometheus.mcp-prometheus.svc:8080/mcp (its own); kestrel/capi http://mcp-capi.mcp-capi.svc:8080/mcp (its own); plover/kubernetes https://mcp-kubernetes.plover.oakridge.example/mcp
     public-registration redirect URIs removed: https://gateway.oakridge.example/oauth/callback (moved to heron)
   Includes: giantswarm/oakridge-management-clusters:management-clusters/kestrel/extras/kustomization.yaml resources ./agent-platform/ (unchanged)
-  Includes: giantswarm/oakridge-management-clusters:management-clusters/kestrel/extras/kustomization.yaml resources ./agent-platform-federation-kustomization.yaml (unchanged)
   Includes: giantswarm/oakridge-management-clusters:management-clusters/kestrel/extras/kustomization.yaml resources ./mcp-kubernetes/ (unchanged)
   Includes: giantswarm/oakridge-management-clusters:management-clusters/kestrel/extras/kustomization.yaml resources ./mcp-prometheus/ (unchanged)
   Includes: giantswarm/oakridge-management-clusters:management-clusters/kestrel/extras/kustomization.yaml resources ./mcp-capi/ (unchanged)

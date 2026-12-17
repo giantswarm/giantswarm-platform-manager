@@ -28,7 +28,7 @@ func TestStandaloneTunnelportKeepsFederation(t *testing.T) {
 	}
 	require.Equal(t, []string{"tunnelport"}, files[platform+"kustomization.yaml"].MovedResources)
 	require.Equal(t, legacy.Files[repository][tunnel+"remoteapps.yaml"], files[tunnel+"remoteapps.yaml"])
-	require.Equal(t, legacy.Files[repository][extras+"agent-platform-federation/kustomization.yaml"], files[extras+"agent-platform-federation/kustomization.yaml"])
+	require.Equal(t, legacy.Files[repository][platform+"federation/kustomization.yaml"], files[platform+"federation/kustomization.yaml"])
 	require.Equal(t, legacy.Files[render.TeleportFleet], standalone.Files[render.TeleportFleet])
 }
 

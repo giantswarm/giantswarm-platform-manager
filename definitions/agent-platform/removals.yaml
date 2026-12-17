@@ -46,6 +46,9 @@
 # keeps the key from the record as it keeps one of kind kept; once the render lacks it, the key goes for the reason
 # given. It holds a removal that comes with a chart release the installation may not run yet.
 removals:
+  - key: extras:agent-platform-federation-kustomization.yaml
+    kind: deleted-file
+    reason: "Moved: Agent Platform includes the federation Flux Kustomization directly and preserves its live inventory · M51"
   # --- M49 — the shared defaults derive muster's private OIDC discovery from managementCluster.private ---
   # The record's private flag is managementCluster.private, so the shared default's value is the record's.
   - key: configmap:muster.muster.oauth.server.dex.allowPrivateIPOIDC
