@@ -41,7 +41,11 @@ func (in *Input) skillManagerDexClientEntry() render.Map {
 }
 
 func (in *Input) skillManagerOAuthValues() render.Map {
-	if !in.skillManager() {
+	if !in.skillManager() || !holdAdmits(in.Versions.Chart, "4.205.0") {
+		return nil
+	}
+	if hold := in.Versions.Components[componentSkillManager]; hold != "" &&
+		(!componentFloorAtLeast(hold, "0.6.0") || !holdAdmits(hold, "0.6.0")) {
 		return nil
 	}
 	client := in.serverOptions().PrivateClient
