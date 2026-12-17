@@ -218,8 +218,8 @@ github.com/giantswarm/gitops-commit v0.19.0 h1:suEhy1WYZNx02vOfQ4pXXLJE1MhUGkNi8
 github.com/giantswarm/gitops-commit v0.19.0/go.mod h1:12FmS7cK96YZ+ObNFXmcHV1CZiHdyuSEeMpCzCelmuo=
 github.com/giantswarm/go-selfupdate v1.7.7 h1:VU9EUr+VRlnd/XRPNLy4SVnObdqwuXE7Fnz5mBE88SQ=
 github.com/giantswarm/go-selfupdate v1.7.7/go.mod h1:nqRW1Io8Ixo3x8tSnLKkpfenWn2PRf/Zcu548PZp780=
-github.com/giantswarm/mcp-oauth v1.40.0 h1:6cTJzTBFRQKL1KPlmWo3rV3L6U4gNGwcH2Pk+T7m4Yo=
-github.com/giantswarm/mcp-oauth v1.40.0/go.mod h1:0y0hTq3IdXhgKOZv45aqwPsOAzOU703dpyZczcdlU+c=
+github.com/giantswarm/mcp-oauth v1.40.2 h1:8l4pbcZphykRfRBiFRx4VCBz11RNYSgkrb19KzXqAFA=
+github.com/giantswarm/mcp-oauth v1.40.2/go.mod h1:+exFkurj62U2bX3BEN7gg7L98vLv1ifTXbrcGnCIGxA=
 github.com/giantswarm/mcp-toolkit v0.21.1 h1:T4fEw6/sko7InSOSuWdzNq7HXDhtOcv28vbA9f2cAPY=
 github.com/giantswarm/mcp-toolkit v0.21.1/go.mod h1:CBc2lZfEPfpyW9fwJMIlKrPjmsbCM1/UT7d2wQcQuss=
 github.com/giantswarm/selfupdate-cosign v0.3.30 h1:7wv5tls/7UBv1vbtEUbFtLgx+kKWSLjE5hPAttMqrXk=
@@ -661,8 +661,8 @@ golang.org/x/crypto v0.0.0-20201012173705-84dcc777aaee/go.mod h1:LzIPMQfyMNhhGPh
 golang.org/x/crypto v0.0.0-20210513164829-c07d793c2f9a/go.mod h1:P+XmwS30IXTQdn5tA2iutPOUgjI07+tq3H3K9MVA1s8=
 golang.org/x/crypto v0.0.0-20210921155107-089bfa567519/go.mod h1:GvvjBRRGRdwPK5ydBHafDWAxML/pGHZbMvKqRZ5+Abc=
 golang.org/x/crypto v0.0.0-20220622213112-05595931fe9d/go.mod h1:IxCIyHEi3zRg3s0A5j5BB6A9Jmi73HwBIUl50j+osU4=
-golang.org/x/crypto v0.61.0 h1:+NM0C+V6ik1W6g+IfnOCluS/oMe9xRcsUPWL5QRmLqU=
-golang.org/x/crypto v0.61.0/go.mod h1:TGXmdml0XUWQoOrnHpTCpkjJrNiVRC+uPNmK7V7E5Zs=
+golang.org/x/crypto v0.62.0 h1:fnfBGeDTM7ALeYoo88VbAksoKfWscObCOiUvImAbwZo=
+golang.org/x/crypto v0.62.0/go.mod h1:qywgRrkk8CUzHAezvsBJWGQjrBXHTAgebh8POubonFg=
 golang.org/x/exp v0.0.0-20190121172915-509febef88a4/go.mod h1:CJ0aWSM057203Lf6IL+f9T1iT9GByDxfZKAQTCR3kQA=
 golang.org/x/lint v0.0.0-20181026193005-c67002cb31c3/go.mod h1:UVdnD1Gm6xHRNCYTkRU2/jEulfH38KcIWyp/GAMgvoE=
 golang.org/x/lint v0.0.0-20190227174305-5b3e6a55c961/go.mod h1:wehouNa3lNwaWXcvxsM5YxQ5yQlVC4a0KAMCusXpPoU=
