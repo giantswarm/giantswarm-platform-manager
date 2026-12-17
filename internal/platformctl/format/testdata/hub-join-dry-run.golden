@@ -2,12 +2,13 @@ reconcile_capability dry run: agent-platform on hub gopher, as jane
 Order: heron, kestrel
 
 heron: enabled
-  Files (1 update, 29 unchanged):
+  Files (1 update, 31 unchanged):
     CHANGE  REPOSITORY                   PATH
     update  giantswarm/oakridge-configs  installations/heron/apps/agent-platform/configmap-values.yaml.patch
   Warning: this reconcile changes what heron's muster serves beyond the shared defaults:
     public-registration redirect URIs added: https://gateway.oakridge.example/oauth/callback (moved from kestrel)
   Includes: giantswarm/oakridge-management-clusters:management-clusters/heron/extras/kustomization.yaml resources ./agent-platform/ (unchanged)
+  Includes: giantswarm/oakridge-management-clusters:management-clusters/heron/extras/kustomization.yaml resources ./agent-platform-federation-kustomization.yaml (unchanged)
   Includes: giantswarm/oakridge-management-clusters:management-clusters/heron/extras/kustomization.yaml resources ./mcp-kubernetes/ (unchanged)
   Includes: giantswarm/oakridge-management-clusters:management-clusters/heron/extras/kustomization.yaml resources ./mcp-prometheus/ (unchanged)
   Includes: giantswarm/oakridge-management-clusters:management-clusters/heron/extras/kustomization.yaml resources ./mcp-capi/ (unchanged)
@@ -44,7 +45,7 @@ heron: enabled
 
 kestrel: enabled
   A commit would be refused: kestrel's muster serves a registry of its own: its agent-platform values list in-cluster servers of its own (http://mcp-kubernetes.mcp-kubernetes.svc:8080/mcp, http://mcp-prometheus.mcp-prometheus.svc:8080/mcp, http://mcp-capi.mcp-capi.svc:8080/mcp), and this reconcile drops the list whole — 4 server entries, 1 exchange target and 1 identity provider go, muster registers the shared defaults' servers alone, and everyone who reaches the others through kestrel's muster loses them. Move the registry to the hub first, register a server of its own as an MCPServer object under extras/agent-platform/mcpservers/, which a reconcile keeps, or force the join (forceJoin; platformctl --force-join), which proceeds with the warning
-  Files (1 update, 31 unchanged):
+  Files (1 update, 33 unchanged):
     CHANGE  REPOSITORY                   PATH
     update  giantswarm/oakridge-configs  installations/kestrel/apps/agent-platform/configmap-values.yaml.patch
   Warning: this reconcile changes what kestrel's muster serves beyond the shared defaults:
@@ -53,6 +54,7 @@ kestrel: enabled
     MCP servers removed: kestrel/kubernetes http://mcp-kubernetes.mcp-kubernetes.svc:8080/mcp (its own); kestrel/prometheus http://mcp-prometheus.mcp-prometheus.svc:8080/mcp (its own); kestrel/capi http://mcp-capi.mcp-capi.svc:8080/mcp (its own); plover/kubernetes https://mcp-kubernetes.plover.oakridge.example/mcp
     public-registration redirect URIs removed: https://gateway.oakridge.example/oauth/callback (moved to heron)
   Includes: giantswarm/oakridge-management-clusters:management-clusters/kestrel/extras/kustomization.yaml resources ./agent-platform/ (unchanged)
+  Includes: giantswarm/oakridge-management-clusters:management-clusters/kestrel/extras/kustomization.yaml resources ./agent-platform-federation-kustomization.yaml (unchanged)
   Includes: giantswarm/oakridge-management-clusters:management-clusters/kestrel/extras/kustomization.yaml resources ./mcp-kubernetes/ (unchanged)
   Includes: giantswarm/oakridge-management-clusters:management-clusters/kestrel/extras/kustomization.yaml resources ./mcp-prometheus/ (unchanged)
   Includes: giantswarm/oakridge-management-clusters:management-clusters/kestrel/extras/kustomization.yaml resources ./mcp-capi/ (unchanged)

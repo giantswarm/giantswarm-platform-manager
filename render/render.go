@@ -35,6 +35,8 @@ type Fileset map[Repository]map[string]File
 type File struct {
 	Content   []byte
 	Generated []Generated
+	// MovedResources are Kustomize resources listed by another rendered Kustomization.
+	MovedResources []string
 	// Retired are the YAML paths of keys the definition no longer writes
 	// that the file on record may still hold encrypted. The plan compares
 	// the file on record without them: dropping one alone would rewrite the
