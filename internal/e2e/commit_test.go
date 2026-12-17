@@ -262,7 +262,7 @@ func TestCommitOpensPullRequestsAndPendsApproval(t *testing.T) {
 	// components, the comment and the owners' entries kept; the extras under
 	// resources, never a components list.
 	onBranch := st.remote.Files(repoOf(t, acmeMCs), branch)
-	if got := string(onBranch[extrasKustomizationPath(rowan)]); !strings.HasPrefix(got, extrasKustomization+"  - ./agent-platform/\n  - ./mcp-") || strings.Contains(got, "components:") {
+	if got := string(onBranch[extrasKustomizationPath(rowan)]); !strings.HasPrefix(got, extrasKustomization+"  - ./agent-platform/\n  - ./agent-platform-federation-kustomization.yaml\n  - ./mcp-") || strings.Contains(got, "components:") {
 		t.Fatalf("the extras kustomization on the branch:\n%s", got)
 	}
 	for _, repo := range []string{acmeConfigs, acmeMCs} {
