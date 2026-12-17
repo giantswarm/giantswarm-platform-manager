@@ -99,7 +99,7 @@ func TestBuildMovesTheFederationInventory(t *testing.T) {
 	const rootKustomization = root + "kustomization.yaml"
 	const fluxObject = "apiVersion: kustomize.toolkit.fluxcd.io/v1\nkind: Kustomization\nmetadata:\n  name: agent-platform-federation\n  namespace: flux-giantswarm\nspec:\n  path: ./"
 	definition := installations.Capability{
-		Name:          "files",
+		Name:          "federation",
 		EnabledMarker: func(string) string { return "installations/rowan/marker.yaml" },
 		Parse:         func(any) (render.Input, error) { return fakeInput{}, nil },
 		Render: func(any, map[string]string, render.Mode) (*render.Result, error) {
