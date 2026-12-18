@@ -81,7 +81,7 @@ func TestConfidentialClientSecretIsAlphanumeric(t *testing.T) {
 
 func TestModelManagerOAuthSignInRegistersDexClient(t *testing.T) {
 	input, secrets := loadInput(t, shapeGiantswarmSlackApp)
-	input["modelManager"] = map[string]any{"oauth": map[string]any{"dexClient": map[string]any{keyEnabled: true}}}
+	input["modelManager"] = map[string]any{keyOAuth: map[string]any{"dexClient": map[string]any{keyEnabled: true}}}
 	platform, err := Parse(input)
 	require.NoError(t, err)
 	require.True(t, platform.ModelManagerOAuthSignIn)
@@ -127,9 +127,9 @@ func TestModelManagerOAuthSignInRegistersDexClient(t *testing.T) {
 func TestModelManagerOAuthSignInRejectsGitHubTokenExchange(t *testing.T) {
 	input, _ := loadInput(t, shapeGiantswarmSlackApp)
 	input["modelManager"] = map[string]any{
-		"oauth":  map[string]any{"dexClient": map[string]any{keyEnabled: true}},
-		"github": map[string]any{"tokenExchange": map[string]any{keyEnabled: true}},
+		"oauth":   map[string]any{"dexClient": map[string]any{keyEnabled: true}},
+		keyGitHub: map[string]any{"tokenExchange": map[string]any{keyEnabled: true}},
 	}
 	_, err := Parse(input)
-	require.ErrorContains(t, err, "modelManager.github.tokenExchange.enabled=false")
+	require.ErrorContains(t, err, "modelManager.github.oauth.tokenExchange.enabled=false")
 }

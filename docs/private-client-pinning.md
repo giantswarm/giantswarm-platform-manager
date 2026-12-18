@@ -12,7 +12,7 @@ Their removal requires a separate client-coverage review and rollout.
 ## Model Manager sign-in
 
 Set `modelManager.oauth.dexClient.enabled=true` on an Agent Platform chart line 4
-release that supports this input. Leave `modelManager.github.tokenExchange.enabled`
+release that supports this input. Leave `modelManager.github.oauth.tokenExchange.enabled`
 off because the GitHub broker requires Muster to forward the Dex ID token.
 The renderer registers the `model-manager`
 Dex client at `https://model-manager.<base-domain>/oauth/callback`, trusts it

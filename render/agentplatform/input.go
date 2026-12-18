@@ -737,7 +737,11 @@ type document struct {
 		Enabled *bool `json:"enabled"`
 	} `json:"workspaces"`
 	WorkspaceManager struct {
-		GitHubOAuth workspaceGitHub `json:"githubOAuth"`
+		GitHub struct {
+			OAuth struct {
+				Client workspaceGitHub `json:"client"`
+			} `json:"oauth"`
+		} `json:"github"`
 	} `json:"workspaceManager"`
 	ModelServing struct {
 		Enabled bool `json:"enabled"`
@@ -958,6 +962,11 @@ type commitChoice struct {
 
 type managerGitHubChoice struct {
 	githubApp
+	OAuth struct {
+		TokenExchange struct {
+			Enabled bool `json:"enabled"`
+		} `json:"tokenExchange"`
+	} `json:"oauth"`
 	TokenExchange struct {
 		Enabled bool `json:"enabled"`
 	} `json:"tokenExchange"`
@@ -1011,20 +1020,20 @@ func Parse(raw any) (*Input, error) {
 		AgentManagerSkills: d.AgentManager.Skills, SkillManagerSources: d.SkillManager.Sources, SkillManagerAppSecret: d.SkillManager.GitHub.App.SecretName, DefaultAgent: d.DefaultAgent, AgentManagerTokenExchange: d.AgentManager.GitHub.TokenExchange.Enabled, AgentManagerCredentialUI: d.AgentManager.Credentials.UIURL, Versions: d.Versions, ContextBots: d.KlausGateway.Slack.ContextBotIDs, ContextBotsComment: d.KlausGateway.Slack.ContextBotIDsComment, ContextBotNames: d.KlausGateway.Slack.ContextBotNames, ContextBotNamesComment: d.KlausGateway.Slack.ContextBotNamesComment, SlashCommand: d.KlausGateway.Slack.SlashCommand, SlashCommandComment: d.KlausGateway.Slack.SlashCommandComment, Gateway: pol.gateway(d.Installation), Teleport: pol.Federation.Teleport, SourceInterval: pol.Flux.SourceInterval,
 		ReleaseCandidates: pol.releaseCandidates(d.Installation)}
 	in.ClusterManagerTokenExchange = d.ClusterManager.GitHub.TokenExchange.Enabled
-	in.WorkspaceGitHub = d.WorkspaceManager.GitHubOAuth
+	in.WorkspaceGitHub = d.WorkspaceManager.GitHub.OAuth.Client
 	in.WorkspacesEnabled = d.Workspaces.Enabled
 	in.MusterSessionCatalogueTTL = d.Muster.SessionCatalogueTTL
 	in.A2AEntry = d.KlausGateway.A2AServer
 	slices.SortFunc(in.A2AEntry.Applications, func(left, right A2AApplication) int { return strings.Compare(left.ID, right.ID) })
-	in.ModelManagerTokenExchange = d.ModelManager.GitHub.TokenExchange.Enabled
+	in.ModelManagerTokenExchange = d.ModelManager.GitHub.OAuth.TokenExchange.Enabled
 	in.ModelManagerOAuthSignIn = d.ModelManager.OAuth.DexClient.Enabled
 	if in.ModelManagerOAuthSignIn && !in.modelManager() {
 		return nil, fmt.Errorf("%w: modelManager.oauth.dexClient.enabled requires Agent Platform chart line 4", ErrInput)
 	}
 	if in.ModelManagerOAuthSignIn && in.ModelManagerTokenExchange {
-		return nil, fmt.Errorf("%w: modelManager.oauth.dexClient.enabled requires modelManager.github.tokenExchange.enabled=false", ErrInput)
+		return nil, fmt.Errorf("%w: modelManager.oauth.dexClient.enabled requires modelManager.github.oauth.tokenExchange.enabled=false", ErrInput)
 	}
-	in.SkillManagerTokenExchange = d.SkillManager.GitHub.TokenExchange.Enabled
+	in.SkillManagerTokenExchange = d.SkillManager.GitHub.OAuth.TokenExchange.Enabled
 	if in.Components, err = pol.components(in.Installation); err != nil {
 		return nil, err
 	}

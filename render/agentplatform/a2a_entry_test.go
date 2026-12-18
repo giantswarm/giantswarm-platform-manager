@@ -25,7 +25,7 @@ func a2aEntryInput(t *testing.T) (map[string]any, map[string]string) {
 	input["klausGateway"] = map[string]any{"a2aServer": map[string]any{
 		"enabled":           true,
 		"staffConnectors":   []any{a2aFixtureStaff},
-		"exchangeSecretRef": map[string]any{fieldName: "a2a-exchange", fieldKey: "client-secret"},
+		"exchangeSecretRef": map[string]any{fieldName: "a2a-exchange", fieldKey: keyClientSecret},
 		"issuers": []any{map[string]any{
 			fieldName: "outside", "issuer": "https://identity.example.com", "audience": a2aFixtureApplication, "connectorId": a2aFixtureConnector,
 			"allowedClients": []any{a2aFixtureApplication}, "jwks": map[string]any{"host": "identity.example.com", "path": "/keys", "port": 443},
