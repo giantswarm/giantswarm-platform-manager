@@ -119,6 +119,9 @@ func (in *Input) componentValues(m render.Map) render.Map {
 		if in.ModelManagerTokenExchange {
 			values = append(values, e("github", in.managerGrantValues(componentModelManager)))
 		}
+		if app := in.modelManagerGitHubClient; app.ClientID != "" {
+			values = append(values, e("github", render.Map{e("oauth", render.Map{e("client", app.values())})}))
+		}
 		if len(values) > 0 {
 			m = append(m, e(componentModelManager, values))
 		}
