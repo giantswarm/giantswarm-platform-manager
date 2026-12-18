@@ -72,6 +72,9 @@ func (in *Input) managerBrokerCredentials(grant managerGrant) render.File {
 func (in *Input) validateAdditionalManagerGrants() error {
 	for _, grant := range in.additionalManagerGrants() {
 		field := grant.input + ".github.tokenExchange.enabled"
+		if grant.component != componentClusterManager {
+			field = grant.input + ".github.oauth.tokenExchange.enabled"
+		}
 		running := map[string]bool{
 			componentClusterManager: in.clusterManager(),
 			componentModelManager:   in.modelManager(),

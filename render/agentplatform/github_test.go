@@ -29,7 +29,7 @@ func TestPortalGitHubThroughOwnMuster(t *testing.T) {
 	}{
 		{"the grant on a portal's installation", func(map[string]any) {}, true},
 		{"no grant server", func(inst map[string]any) {
-			inst["mcpServers"] = []any{map[string]any{"name": server, "url": "https://api.githubcopilot.com/mcp/", "auth": "oauth"}}
+			inst["mcpServers"] = []any{map[string]any{"name": server, "url": "https://api.githubcopilot.com/mcp/", "auth": keyOAuth}}
 		}, false},
 		{"no hosted portal", func(inst map[string]any) { inst["portals"] = inst["portals"].([]any)[1:] }, false},
 		{"a sibling's portal", func(inst map[string]any) {

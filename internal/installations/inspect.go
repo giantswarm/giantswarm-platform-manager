@@ -34,7 +34,8 @@ type Record struct {
 	Private bool `json:"private"`
 	// ChartLine is the agent-platform meta chart line: "4" when
 	// agentPlatform.kagentApiV2 is set in config.yaml.patch, else "3".
-	ChartLine string `json:"chartLine"`
+	ChartLine    string `json:"chartLine"`
+	MCPServerMap bool   `json:"mcpServerMap,omitempty"`
 	// MusterClientID is services.muster.clientId in config.yaml.patch, when
 	// the installation sets one.
 	MusterClientID string `json:"musterClientId,omitempty"`
@@ -100,7 +101,8 @@ type configPatch struct {
 		Kind string `yaml:"kind"`
 	} `yaml:"provider"`
 	AgentPlatform struct {
-		KagentAPIV2 bool `yaml:"kagentApiV2"`
+		KagentAPIV2  bool `yaml:"kagentApiV2"`
+		MCPServerMap bool `yaml:"mcpServerMap"`
 	} `yaml:"agentPlatform"`
 	Services struct {
 		Muster struct {
@@ -165,9 +167,10 @@ type Report struct {
 	Errors   []string `json:"errors,omitempty"`
 	// Portals and Federation are the facts derived from the portals on record
 	// (derive.go); nil until a registry inspection filled them.
-	Portals              []PortalRef `json:"portals,omitempty"`
-	Federation           *Federation `json:"federation,omitempty"`
-	StandaloneTunnelport bool        `json:"-"`
+	Portals                 []PortalRef `json:"portals,omitempty"`
+	Federation              *Federation `json:"federation,omitempty"`
+	StandaloneTunnelport    bool        `json:"-"`
+	NestedFederationSecrets bool        `json:"-"`
 	// Hosted is the portal hosted on the installation with the installations
 	// it shows besides its own (derive.go); nil where it hosts none.
 	Hosted *HostedPortal `json:"hosted,omitempty"`
@@ -424,7 +427,7 @@ func (r *Registry) readRecord(ctx context.Context, c *gh.Client, owner, repo str
 		return nil, fmt.Errorf("the facts on record: %s in %s: %w", ConfigPatchPath(inst.Name), inst.Repositories.Configs, err)
 	}
 	rec := &Record{Name: inst.Name, BaseDomain: inst.BaseDomain, Customer: inst.Customer, Provider: inst.Provider,
-		ChartLine: "3", MusterClientID: p.Services.Muster.ClientID, ClusterIssuer: p.GatewayAPI.ClusterIssuer, Private: bool(p.ManagementCluster.Private)}
+		ChartLine: "3", MCPServerMap: p.AgentPlatform.MCPServerMap, MusterClientID: p.Services.Muster.ClientID, ClusterIssuer: p.GatewayAPI.ClusterIssuer, Private: bool(p.ManagementCluster.Private)}
 	if rec.MusterClientID == "" || rec.ClusterIssuer == "" {
 		// konfigure overlays the patch on the shared default: an installation
 		// without its own client id or issuer runs on the fleet's.
@@ -528,6 +531,9 @@ func (r *Registry) InspectAll(ctx context.Context, c *gh.Client, insts []Install
 func (r *Record) Input() map[string]any {
 	in := map[string]any{"name": r.Name, "baseDomain": r.BaseDomain, "customer": r.Customer, "provider": r.Provider,
 		"private": r.Private, "chartLine": r.ChartLine, "musterClientId": r.MusterClientID, "podCertificateRequest": r.PodCertificateRequest, "portalClientSecret": r.PortalClientSecret}
+	if r.MCPServerMap {
+		in["mcpServerMap"] = true
+	}
 	if r.DexAppVersion != "" {
 		// Optional in the schema: absent where the record says nothing.
 		in["dexAppVersion"] = r.DexAppVersion
@@ -563,6 +569,9 @@ func (r Report) Facts() map[string]any {
 	}
 	if r.StandaloneTunnelport {
 		facts["standaloneTunnelport"] = true
+	}
+	if r.NestedFederationSecrets {
+		facts["nestedFederationSecrets"] = true
 	}
 	if r.Registered != nil {
 		facts["mcpServers"], facts["mcpClients"] = r.Registered.Servers, r.Registered.Clients

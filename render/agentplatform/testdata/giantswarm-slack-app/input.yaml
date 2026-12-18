@@ -40,6 +40,9 @@ input:
       hubs: [gopher]
       registryHub: gopher
       targets: []
+  versions:
+    components:
+      skill-manager: 0.5.0-rc.2
   modelServing:
     enabled: false
   networkPolicy:

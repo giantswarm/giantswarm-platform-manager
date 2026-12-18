@@ -647,7 +647,7 @@ func TestKagentTunnelIsTheM47Removal(t *testing.T) {
 		t.Fatal(err)
 	}
 	rms := readRemovals(rs, facts{factDomain: testDomain})
-	apps := &fileDiff{path: "management-clusters/x/extras/agent-platform/tunnelport/remoteapps.yaml", kind: definitions.KindExtras}
+	apps := &fileDiff{path: "management-clusters/x/extras/agent-platform/federation/remoteapps.yaml", kind: definitions.KindExtras}
 	patch := &fileDiff{path: testPlatformPatch, kind: definitions.KindConfigMap}
 	tunnels := &fileDiff{path: render.TunnelportValuesPath, kind: definitions.KindExtras}
 	for _, tc := range []struct {
