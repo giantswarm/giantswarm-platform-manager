@@ -183,6 +183,11 @@ removals:
     reason: >-
       Kept: the shared Substrate worker budget is sized for this installation's actor limits and runtime overhead; it stays until the definition
       renders worker resources from an input or the shared defaults derive that budget
+  - key: configmap:kagent.config.runtimeDefaults
+    kind: kept
+    reason: >-
+      Kept: the actors' default resources, which the Substrate worker budget above is sized to hold (giantswarm/giantswarm#39980); they stay until
+      the definition renders actor and worker resources from an input
   - key: configmap:kagent.substrateWorkerPool.template.tolerations
     kind: kept
     reason: >-
