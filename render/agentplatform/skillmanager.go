@@ -49,25 +49,34 @@ func (in *Input) skillManagerOAuthValues() render.Map {
 		(!componentFloorAtLeast(hold, "0.6.0") || !holdAdmits(hold, "0.6.0")) {
 		return nil
 	}
-	return in.managerPrivateOAuthClientValues()
+	return in.managerOAuthValues(nil, nil)
 }
 
-func (in *Input) managerPrivateOAuthClientValues() render.Map {
+func (in *Input) managerOAuthValues(authorizationServer, resourceServer render.Map) render.Map {
 	client := in.serverOptions().PrivateClient
-	if client == nil {
-		return nil
-	}
-	documents := render.Map{
-		e("enabled", true),
-		e("preRegistered", []render.Map{client.Map()}),
-	}
-	return render.Map{
-		e("oauth", render.Map{e("authorizationServer", render.Map{e("clientIDMetadataDocuments", documents)})}),
-		e("extraEnv", []render.Map{{
+	var values render.Map
+	if client != nil {
+		documents := render.Map{
+			e("enabled", true),
+			e("preRegistered", []render.Map{client.Map()}),
+		}
+		authorizationServer = append(authorizationServer, e("clientIDMetadataDocuments", documents))
+		values = append(values, e("extraEnv", []render.Map{{
 			e("name", "OAUTH_ALLOW_PRIVATE_IP_REDIRECT_URI_HOSTS"),
 			e("value", in.host(componentMuster)),
-		}}),
+		}}))
 	}
+	var oauth render.Map
+	if len(authorizationServer) > 0 {
+		oauth = append(oauth, e("authorizationServer", authorizationServer))
+	}
+	if len(resourceServer) > 0 {
+		oauth = append(oauth, e("resourceServer", resourceServer))
+	}
+	if len(oauth) > 0 {
+		values = append(render.Map{e("oauth", oauth)}, values...)
+	}
+	return values
 }
 
 func managerValkeyRefs(manager, secret string) []render.Map {

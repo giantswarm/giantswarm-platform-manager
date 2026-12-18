@@ -758,9 +758,11 @@ type document struct {
 	ClusterManager commitChoice `json:"clusterManager"`
 	ModelManager   struct {
 		commitChoice
-		OAuthSignIn struct {
-			Enabled bool `json:"enabled"`
-		} `json:"oauthSignIn"`
+		OAuth struct {
+			DexClient struct {
+				Enabled bool `json:"enabled"`
+			} `json:"dexClient"`
+		} `json:"oauth"`
 	} `json:"modelManager"`
 	AgentManager struct {
 		GitHub struct {
@@ -1005,12 +1007,12 @@ func Parse(raw any) (*Input, error) {
 	in.A2AEntry = d.KlausGateway.A2AServer
 	slices.SortFunc(in.A2AEntry.Applications, func(left, right A2AApplication) int { return strings.Compare(left.ID, right.ID) })
 	in.ModelManagerTokenExchange = d.ModelManager.GitHub.TokenExchange.Enabled
-	in.ModelManagerOAuthSignIn = d.ModelManager.OAuthSignIn.Enabled
+	in.ModelManagerOAuthSignIn = d.ModelManager.OAuth.DexClient.Enabled
 	if in.ModelManagerOAuthSignIn && !in.modelManager() {
-		return nil, fmt.Errorf("%w: modelManager.oauthSignIn.enabled requires Agent Platform chart line 4", ErrInput)
+		return nil, fmt.Errorf("%w: modelManager.oauth.dexClient.enabled requires Agent Platform chart line 4", ErrInput)
 	}
 	if in.ModelManagerOAuthSignIn && in.ModelManagerTokenExchange {
-		return nil, fmt.Errorf("%w: modelManager.oauthSignIn.enabled requires modelManager.github.tokenExchange.enabled=false", ErrInput)
+		return nil, fmt.Errorf("%w: modelManager.oauth.dexClient.enabled requires modelManager.github.tokenExchange.enabled=false", ErrInput)
 	}
 	in.SkillManagerTokenExchange = d.SkillManager.GitHub.TokenExchange.Enabled
 	if in.Components, err = pol.components(in.Installation); err != nil {

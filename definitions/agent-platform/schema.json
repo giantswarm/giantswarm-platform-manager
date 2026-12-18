@@ -465,14 +465,17 @@
       "additionalProperties": false,
       "description": "Model Manager sign-in and commit mode.",
       "properties": {
-        "oauthSignIn": {
+        "oauth": {
           "type": "object", "additionalProperties": false,
-          "properties": {"enabled": {
-            "type": "boolean", "default": false, "x-source": "person",
-            "x-readback": {"file": "configmap", "key": "modelManager.oauthSignIn.enabled"},
-            "x-feature": "runtime",
-            "x-renders": ["configmap:modelManager.oauthSignIn.enabled", "dex:oidc.extraStaticClients.model-manager", "dex:oidc.staticClients.dexK8SAuthenticator.trustedPeers"],
-            "description": "Serve Model Manager's own OAuth issuer and provision its Dex client and Kubernetes audience trust. Enable with a chart that supports modelManager.oauthSignIn."
+          "properties": {"dexClient": {
+            "type": "object", "additionalProperties": false,
+            "properties": {"enabled": {
+              "type": "boolean", "default": false, "x-source": "person",
+              "x-readback": {"file": "configmap", "key": "model-manager.oauth.resourceServer.requireResourceAccessTokens"},
+              "x-feature": "runtime",
+              "x-renders": ["configmap:model-manager.oauth.resourceServer.requireResourceAccessTokens", "dex:oidc.extraStaticClients.model-manager", "dex:oidc.staticClients.dexK8SAuthenticator.trustedPeers"],
+              "description": "Serve Model Manager's own OAuth issuer and provision its Dex client and Kubernetes audience trust. Enable with a chart that supports Model Manager resource-bound OAuth."
+            }}
           }}
         },
         "github": {

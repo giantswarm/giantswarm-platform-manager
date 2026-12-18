@@ -337,9 +337,6 @@ func (in *Input) configmapPatch() render.Map {
 		m = append(m, e("agent-platform-mcps", mcps))
 	}
 	m = in.componentValues(m)
-	if in.ModelManagerOAuthSignIn {
-		m = append(m, e("modelManager", render.Map{e("oauthSignIn", render.Map{e("enabled", true)})}))
-	}
 	if mc := in.DefaultAgent.ModelConfig; mc != "" {
 		m = append(m, e("defaultAgent", render.Map{e("modelConfig", mc)}))
 	}

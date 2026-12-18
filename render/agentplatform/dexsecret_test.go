@@ -81,7 +81,7 @@ func TestConfidentialClientSecretIsAlphanumeric(t *testing.T) {
 
 func TestModelManagerOAuthSignInRegistersDexClient(t *testing.T) {
 	input, secrets := loadInput(t, shapeGiantswarmSlackApp)
-	input["modelManager"] = map[string]any{"oauthSignIn": map[string]any{keyEnabled: true}}
+	input["modelManager"] = map[string]any{"oauth": map[string]any{"dexClient": map[string]any{keyEnabled: true}}}
 	platform, err := Parse(input)
 	require.NoError(t, err)
 	require.True(t, platform.ModelManagerOAuthSignIn)
@@ -119,7 +119,7 @@ func TestModelManagerOAuthSignInRegistersDexClient(t *testing.T) {
 	require.Contains(t, dexValues, "https://"+platform.host(componentModelManager)+"/oauth/callback")
 	require.Contains(t, dexValues, "name: dex-client-model-manager")
 	require.Contains(t, strings.SplitN(dexValues, "extraStaticClients:", 2)[0], "- model-manager")
-	require.Contains(t, platformValues, "modelManager:\n  oauthSignIn:\n    enabled: true")
+	require.Contains(t, platformValues, "resourceServer:\n      requireResourceAccessTokens: true")
 	require.Contains(t, platformValues, "targetPath: valkey.auth.aclUsers.model-manager.password")
 	require.Contains(t, platformValues, "targetPath: podAnnotations.model-manager-valkey-revision")
 }
@@ -127,8 +127,8 @@ func TestModelManagerOAuthSignInRegistersDexClient(t *testing.T) {
 func TestModelManagerOAuthSignInRejectsGitHubTokenExchange(t *testing.T) {
 	input, _ := loadInput(t, shapeGiantswarmSlackApp)
 	input["modelManager"] = map[string]any{
-		"oauthSignIn": map[string]any{keyEnabled: true},
-		"github":      map[string]any{"tokenExchange": map[string]any{keyEnabled: true}},
+		"oauth":  map[string]any{"dexClient": map[string]any{keyEnabled: true}},
+		"github": map[string]any{"tokenExchange": map[string]any{keyEnabled: true}},
 	}
 	_, err := Parse(input)
 	require.ErrorContains(t, err, "modelManager.github.tokenExchange.enabled=false")

@@ -108,7 +108,13 @@ func (in *Input) componentValues(m render.Map) render.Map {
 	if in.modelManager() {
 		var values render.Map
 		if in.ModelManagerOAuthSignIn {
-			values = in.managerPrivateOAuthClientValues()
+			authorizationServer := render.Map{e("openIDProvider", render.Map{
+				e("client", render.Map{
+					e("id", componentModelManager),
+					e("secretKeyRef", render.Map{e("name", "model-manager-dex-client"), e("key", "dex-client-secret")}),
+				}),
+			})}
+			values = in.managerOAuthValues(authorizationServer, render.Map{e("requireResourceAccessTokens", true)})
 		}
 		if in.ModelManagerTokenExchange {
 			values = append(values, e("github", in.managerGrantValues(componentModelManager)))
