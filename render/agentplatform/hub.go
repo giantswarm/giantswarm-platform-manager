@@ -17,6 +17,9 @@ import (
 // are teleport.go's.
 
 const (
+	mcpServerMapMetaFloor  = "4.207.0"
+	mcpServerMapChartFloor = "0.17.0"
+
 	// brokerScopes is what the broker requests at a target's Dex: the cross-client
 	// audience mints tokens the target's API server accepts.
 	brokerScopes = "openid profile email groups audience:server:client_id:dex-k8s-authenticator"
@@ -259,7 +262,36 @@ func (in *Input) identityProviders() render.Map {
 	return providers
 }
 
-// targetServers are the targets' MCP servers in muster's list, each authenticated
+func (in *Input) checkMCPServerMap() error {
+	if !in.Installation.MCPServerMap {
+		return nil
+	}
+	if hold := in.Versions.Chart; in.Installation.ChartLine != lineFour || (hold != "" && !floorAtLeast(hold, mcpServerMapMetaFloor)) {
+		return refuse("agentPlatform.mcpServerMap requires agent-platform 4.207.0 or later on the 4.x line; update versions.chart or turn off the setting on record")
+	}
+	if hold := in.Versions.Components["agent-platform-mcps"]; hold != "" && !floorAtLeast(hold, mcpServerMapChartFloor) {
+		return refuse("agentPlatform.mcpServerMap requires agent-platform-mcps 0.17.0 or later; update versions.components.agent-platform-mcps or turn off the setting on record")
+	}
+	return nil
+}
+
+func (in *Input) hubServerRegistrations() any {
+	remoteServers := in.targetServers()
+	if in.Installation.MCPServerMap {
+		named := render.Map{}
+		for _, server := range remoteServers {
+			named = append(named, e(server.Cluster+"-mcp-"+server.Group, server))
+		}
+		return named
+	}
+	registrations := make([]MCPServer, 0, len(servers)+len(remoteServers))
+	for _, server := range servers {
+		registrations = append(registrations, mcpServerEntry(server, in.Installation.Name))
+	}
+	return append(registrations, remoteServers...)
+}
+
+// targetServers are the targets' MCP servers, each authenticated
 // by the exchange at its target's provider.
 func (in *Input) targetServers() []MCPServer {
 	var list []MCPServer
@@ -343,10 +375,7 @@ func (in *Input) tunnelportRelease(r *render.Result, repo render.Repository, dir
 	}))
 }
 
-func (in *Input) tunnelExtras(r *render.Result, repo render.Repository, dir string) {
-	if !in.Installation.StandaloneTunnelport {
-		in.tunnelportRelease(r, repo, dir)
-	}
+func (in *Input) remoteApps(r *render.Result, repo render.Repository, dir string) {
 	var docs [][]byte
 	for _, t := range in.Installation.Federation.Targets {
 		if !t.Private {

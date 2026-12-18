@@ -17,10 +17,10 @@ const (
 
 func managerGrantDefaults(choices map[string]any) map[string]any {
 	want := map[string]any{
-		"clusterManager.github.tokenExchange.enabled": false,
-		"modelManager.github.tokenExchange.enabled":   false,
-		"skillManager.github.tokenExchange.enabled":   false,
-		inputInlineApproval:                           false,
+		"clusterManager.github.tokenExchange.enabled":     false,
+		"modelManager.github.oauth.tokenExchange.enabled": false,
+		"skillManager.github.oauth.tokenExchange.enabled": false,
+		inputInlineApproval: false,
 	}
 	maps.Copy(want, choices)
 	return want
@@ -52,7 +52,11 @@ func TestManagerGrantReadBack(t *testing.T) {
 				read := files(map[string]string{"acme/configs:" + definition.EnabledMarker("rowan"): patch})
 				got, err := definition.ReadBack(t.Context(), read, readBackInstallation, readBackName, nil)
 				require.NoError(t, err)
-				require.Equal(t, scenario.exchange, got[manager.input+".github.tokenExchange.enabled"])
+				key := manager.input + ".github.oauth.tokenExchange.enabled"
+				if manager.component == grantClusterManager {
+					key = manager.input + ".github.tokenExchange.enabled"
+				}
+				require.Equal(t, scenario.exchange, got[key])
 				require.NotContains(t, got, manager.input+".github.enabled")
 			})
 		}

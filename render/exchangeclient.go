@@ -1,5 +1,7 @@
 package render
 
+import "slices"
+
 // The token-exchange client: the client a hub's muster presents at an
 // installation's Dex to exchange tokens into it. The pair has two sides in two
 // installations' plans — the hub's credentials Secret for the installation and
@@ -53,6 +55,14 @@ func PlatformSecretsPath(installation, file string) string {
 	return "management-clusters/" + installation + "/extras/agent-platform/secrets/" + file
 }
 
+// FederationSecretsPath is the path of a hub's federation-owned credential.
+func FederationSecretsPath(hub, file string, nested bool) string {
+	if nested {
+		return "management-clusters/" + hub + "/extras/agent-platform/federation/secrets/" + file
+	}
+	return PlatformSecretsPath(hub, file)
+}
+
 // ExchangeTarget is the Dex side of the token exchange on one installation:
 // the hubs whose muster exchanges tokens into it (installation.federation.hubs,
 // in the registry's order) and the registry's hub by name
@@ -61,6 +71,7 @@ type ExchangeTarget struct {
 	Installation string
 	Hubs         []string
 	RegistryHub  string
+	Connectors   []HubConnector
 }
 
 // Client is the id of hub's token-exchange client in the installation's Dex
@@ -101,6 +112,9 @@ func (t ExchangeTarget) DexClients() []Map {
 func (t ExchangeTarget) Secret(hub string) (string, File) {
 	client := t.Client(hub)
 	value := ExchangeSecretName(client)
-	f := DexClientSecret(client, value).Peered(value, Peer{Installation: hub, Path: PlatformSecretsPath(hub, ExchangeCredentialsSecret(t.Installation)+".yaml")})
+	nested := slices.ContainsFunc(t.Connectors, func(connector HubConnector) bool {
+		return connector.Hub == hub && connector.NestedFederationSecrets
+	})
+	f := DexClientSecret(client, value).Peered(value, Peer{Installation: hub, Path: FederationSecretsPath(hub, ExchangeCredentialsSecret(t.Installation)+".yaml", nested)})
 	return DexClientSecretFile(client), f
 }
