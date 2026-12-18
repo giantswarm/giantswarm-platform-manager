@@ -65,7 +65,9 @@ func (in *Input) render(secrets map[string]string) (*render.Result, error) {
 		// The record is the installation's own file: the plan edits this key into it and keeps the rest.
 		r.Add(configs, render.RecordPath(name), render.File{Content: []byte(in.recordSelection())})
 	}
-	in.platformExtras(r, clusters, extras+"agent-platform", secrets)
+	platformDir := extras + "agent-platform"
+	federationResources := in.platformExtras(r, clusters, platformDir, secrets)
+	in.federationExtras(r, clusters, platformDir, federationResources)
 	r.Include(clusters, extras+"kustomization.yaml", "./agent-platform/")
 	for _, s := range servers {
 		s.Extras(r, clusters, extras+s.Name, in.serverOptions())
@@ -291,8 +293,19 @@ func (in *Input) configmapPatch() render.Map {
 		components = withValuesFromRefs(components, componentCredentialAPI, revisionRefs(credentialAPIRevisionSecret, credentialAPIRevisionAnnotation))
 	}
 	if in.skillManager() {
-		components = withValuesFromRefs(components, componentValkey, skillManagerValkeyRefs())
+		components = withValuesFromRefs(components, componentValkey, managerValkeyRefs(componentSkillManager, skillManagerValkeySecret))
 		components = withValuesFromRefs(components, componentSkillManager, revisionRefs(skillManagerValkeySecret, "podAnnotations.skill-manager-valkey-revision"))
+	}
+	if in.ModelManagerOAuthSignIn {
+		components = withValuesFromRefs(components, componentValkey, managerValkeyRefs(componentModelManager, modelManagerValkeySecret))
+		components = withValuesFromRefs(components, componentModelManager, revisionRefs(modelManagerValkeySecret, "podAnnotations.model-manager-valkey-revision"))
+	}
+	if in.workspaceGitHubEnabled() {
+		components = withValuesFromRefs(components, componentValkey, workspaceValkeyRefs())
+		m = append(m, e(workspaceManager, in.workspaceManagerValues()))
+	}
+	if in.WorkspacesEnabled != nil {
+		m = append(m, e("workspaces", render.Map{e("enabled", *in.WorkspacesEnabled)}))
 	}
 	components = in.componentHolds(components)
 	m = append(m, e("components", components))
@@ -316,14 +329,7 @@ func (in *Input) configmapPatch() render.Map {
 	targets := in.Installation.Federation.Targets
 	var mcps render.Map
 	if len(targets) > 0 {
-		mcps = append(mcps, e("identityProviders", in.identityProviders()))
-		// A patch replaces the list as a whole, so the template's own entries come first.
-		list := make([]MCPServer, 0, len(servers)+len(targets)*len(servers))
-		for _, s := range servers {
-			list = append(list, mcpServerEntry(s, in.Installation.Name))
-		}
-		list = append(list, in.targetServers()...)
-		mcps = append(mcps, e("mcpServers", list))
+		mcps = append(mcps, e("identityProviders", in.identityProviders()), e("mcpServers", in.hubServerRegistrations()))
 	}
 	if in.edgeJWTProvider() || in.agentManagerRoute() {
 		// The agentgateway controller fetches the in-cluster Dex's keys for
@@ -344,6 +350,7 @@ func (in *Input) configmapPatch() render.Map {
 	if len(in.SkillManagerSources) > 0 {
 		m = append(m, e("skillManager", render.Map{e("sources", in.SkillManagerSources)}))
 	}
+	skillManager := in.skillManagerOAuthValues()
 	if in.SkillManagerAppSecret != "" || in.SkillManagerTokenExchange {
 		github := render.Map{}
 		if in.SkillManagerAppSecret != "" {
@@ -352,7 +359,10 @@ func (in *Input) configmapPatch() render.Map {
 		if in.SkillManagerTokenExchange {
 			github = append(github, in.managerGrantValues(componentSkillManager)...)
 		}
-		m = append(m, e(componentSkillManager, render.Map{e("github", github)}))
+		skillManager = append(skillManager, e("github", github))
+	}
+	if len(skillManager) > 0 {
+		m = append(m, e(componentSkillManager, skillManager))
 	}
 	m = in.organizationsValues(m)
 	m = in.changeOverValues(m)
@@ -381,6 +391,12 @@ func (in *Input) configmapPatch() render.Map {
 	}
 	if in.skillManager() {
 		users = append(users, e(skillManagerValkeyUser, render.Map{e("permissions", "resetchannels -@all")}))
+	}
+	if in.ModelManagerOAuthSignIn {
+		users = append(users, e(componentModelManager, render.Map{e("permissions", "resetchannels -@all")}))
+	}
+	if in.workspaceGitHubEnabled() {
+		users = append(users, e(workspaceManager, render.Map{e("permissions", "resetchannels -@all")}))
 	}
 	m = append(m, e("valkey", render.Map{e("valkey", render.Map{e("auth", render.Map{
 		e("usersExistingSecret", valkeySecret),
@@ -630,7 +646,7 @@ func (in *Input) generatedName(base string) string { return in.Installation.Name
 // the platform (render.ExchangeTarget).
 func (in *Input) exchange() render.ExchangeTarget {
 	fed := in.Installation.Federation
-	return render.ExchangeTarget{Installation: in.Installation.Name, Hubs: fed.Hubs, RegistryHub: fed.RegistryHub}
+	return render.ExchangeTarget{Installation: in.Installation.Name, Hubs: fed.Hubs, RegistryHub: fed.RegistryHub, Connectors: fed.Connectors}
 }
 
 // targetClient is the id of the token-exchange client hub uses in this
@@ -682,6 +698,9 @@ func (in *Input) dexPatch() render.Map {
 		// credential-api asks for the person's Kubernetes token in its own sign-in.
 		peers = append(peers, componentCredentialAPI)
 	}
+	if in.ModelManagerOAuthSignIn {
+		peers = append(peers, componentModelManager)
+	}
 	if len(peers) > 0 {
 		static = append(static, e("dexK8SAuthenticator", render.Map{e("trustedPeers", peers)}))
 	}
@@ -696,6 +715,16 @@ func (in *Input) dexPatch() render.Map {
 	}
 	if in.skillManager() {
 		extra = append(extra, in.skillManagerDexClientEntry())
+	}
+	if in.ModelManagerOAuthSignIn {
+		extra = append(extra, render.Map{
+			e("id", componentModelManager), e("name", componentModelManager),
+			e("secretRef", dexClientRef(componentModelManager)),
+			e("redirectURIs", []string{"https://" + in.host(componentModelManager) + "/oauth/callback"}),
+		})
+	}
+	if in.workspaceGitHubEnabled() {
+		extra = append(extra, in.workspaceDexClientEntry())
 	}
 	if in.credentialAPI() {
 		extra = append(extra, render.Map{e("id", componentCredentialAPI), e("name", componentCredentialAPI),
@@ -895,7 +924,7 @@ func revisionRefs(secret string, targetPaths ...string) []render.Map {
 // (render.Result.Revisions), so a rotation asked for by name draws it too.
 // kagent's oauth2-proxy credentials take the same shape with kagent's own
 // revision (kagentRevisionSecret), which rolls only the proxy.
-func (in *Input) platformExtras(r *render.Result, repo render.Repository, dir string, secrets map[string]string) {
+func (in *Input) platformExtras(r *render.Result, repo render.Repository, dir string, secrets map[string]string) []string {
 	type patch struct {
 		Patch  string     `yaml:"patch"`
 		Target render.Map `yaml:"target"`
@@ -907,8 +936,8 @@ func (in *Input) platformExtras(r *render.Result, repo render.Repository, dir st
 		Patches    []patch  `yaml:"patches,omitempty"`
 	}
 	k := kustomizationWithPatches{APIVersion: kustomizationAPIVersion, Kind: kustomizationKind,
-		Resources: []string{basesRepository + "agent-platform?ref=main", "./secrets"}}
-	if in.hasPrivateTarget() {
+		Resources: []string{basesRepository + "agent-platform?ref=main", "./secrets", "./federation-kustomization.yaml"}}
+	if in.hasPrivateTarget() && !in.Installation.StandaloneTunnelport {
 		k.Resources = append(k.Resources, "./tunnelport")
 	}
 	// Flux watches muster's revision Secret, so the HelmReleases that read it
@@ -924,6 +953,12 @@ func (in *Input) platformExtras(r *render.Result, repo render.Repository, dir st
 		}
 		if in.skillManager() {
 			watched = append(watched, skillManagerValkeySecret)
+		}
+		if in.ModelManagerOAuthSignIn {
+			watched = append(watched, modelManagerValkeySecret)
+		}
+		if in.workspaceGitHubEnabled() {
+			watched = append(watched, workspaceValkeySecret)
 		}
 		for _, name := range watched {
 			k.Patches = append(k.Patches, patch{
@@ -948,13 +983,22 @@ func (in *Input) platformExtras(r *render.Result, repo render.Repository, dir st
 			Target: render.Map{e("kind", "OCIRepository"), e("name", "agent-platform")},
 		})
 	}
-	r.Add(repo, dir+"/kustomization.yaml", yamlFile(k))
+	platformKustomization := yamlFile(k)
+	if in.Installation.StandaloneTunnelport {
+		platformKustomization.MovedResources = []string{"tunnelport"}
+	}
+	r.Add(repo, dir+"/kustomization.yaml", platformKustomization)
 
 	team := teamLabels
 	files := render.Map{}
 	add := func(file string, f render.File) {
 		files = append(files, e(file, nil))
 		r.Add(repo, dir+"/secrets/"+file, f)
+	}
+	var federationSecrets []string
+	addFederation := func(file string, f render.File) {
+		federationSecrets = append(federationSecrets, file)
+		r.Add(repo, render.FederationSecretsPath(in.Installation.Name, file, in.Installation.NestedFederationSecrets), f)
 	}
 	oauthKeys := []render.SecretKey{
 		render.DexClientSecretKey("dex-client-secret", in.generatedName("muster-dex-client-secret")),
@@ -977,6 +1021,16 @@ func (in *Input) platformExtras(r *render.Result, repo render.Repository, dir st
 	}
 	add(dexClientSecretFile("muster"), dexClientSecret("muster", in.generatedName("muster-dex-client-secret")))
 	in.skillManagerSecrets(r, add)
+	if in.ModelManagerOAuthSignIn {
+		valueName := in.generatedName("model-manager-dex-client-secret")
+		add("model-manager-dex-client.yaml", render.Secret("model-manager-dex-client", platformNamespace, team,
+			render.DexClientSecretKey("dex-client-secret", valueName)))
+		add(dexClientSecretFile(componentModelManager), dexClientSecret(componentModelManager, valueName))
+		in.managerValkeySecrets(r, add, modelManagerValkeySecret)
+	}
+	if in.workspaceGitHubEnabled() {
+		in.workspaceGitHubSecrets(add)
+	}
 	if in.kagent() {
 		proxyKeys := []render.SecretKey{
 			render.ValueKey("client-id", "kagent"),
@@ -1002,11 +1056,11 @@ func (in *Input) platformExtras(r *render.Result, repo render.Repository, dir st
 	}
 	for _, c := range in.HubConnectors {
 		// The hub's login client for this Dex, peered with the hub's Dex-side Secret of the client.
-		add(render.ConnectorSecret(c.ID, c.Hub.Hub, in.Installation.Name))
+		add(render.ConnectorSecret(c.ID, c.Hub, in.Installation.Name))
 	}
 	for _, t := range in.federationLogins() {
 		// This hub's login client for t's Dex, peered with t's connector Secret.
-		add(render.HubFederationSecret(in.Installation.Name, t.Installation, in.connector(t)))
+		addFederation(render.HubFederationSecret(in.Installation.Name, t.Installation, in.connector(t)))
 	}
 	for _, c := range in.confidentialClients() {
 		f := dexClientSecret(c.ClientID, in.generatedName(confidentialSecretName(c)))
@@ -1018,7 +1072,7 @@ func (in *Input) platformExtras(r *render.Result, repo render.Repository, dir st
 		add(dexClientSecretFile(c.ClientID), f)
 	}
 	if in.federationBrokers() {
-		in.hubSecrets(add)
+		in.hubSecrets(add, addFederation)
 	}
 	if in.AgentManagerTokenExchange {
 		add(agentManagerBrokerSecret+".yaml", in.agentManagerBrokerCredentials())
@@ -1034,8 +1088,24 @@ func (in *Input) platformExtras(r *render.Result, repo render.Repository, dir st
 	for _, f := range files {
 		names = append(names, f.Key)
 	}
-	r.Add(repo, dir+"/secrets/kustomization.yaml", render.File{Content: kustomization(names...)})
+	r.Add(repo, dir+"/secrets/kustomization.yaml", render.File{
+		Content: kustomization(names...), MovedResources: federationSecrets,
+	})
+	resources := make([]string, 0, len(federationSecrets)+1)
 	if in.hasPrivateTarget() {
-		in.tunnelExtras(r, repo, dir+"/tunnelport")
+		if !in.Installation.StandaloneTunnelport {
+			in.tunnelportRelease(r, repo, dir+"/tunnelport")
+		}
+		in.remoteApps(r, repo, dir+"/federation")
+		resources = append(resources, "remoteapps.yaml")
 	}
+	if in.Installation.NestedFederationSecrets {
+		r.Add(repo, dir+"/federation/secrets/kustomization.yaml", render.File{Content: kustomization(federationSecrets...)})
+		resources = append(resources, "secrets")
+	} else {
+		for _, file := range federationSecrets {
+			resources = append(resources, "../secrets/"+file)
+		}
+	}
+	return resources
 }

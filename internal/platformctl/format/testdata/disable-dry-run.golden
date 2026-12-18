@@ -20,8 +20,10 @@ Pull requests, in order:
              secretRef:
                name: dex-client-own-tool
                key: secret
-  2. giantswarm/oakridge-management-clusters: 34 changes
+  2. giantswarm/oakridge-management-clusters: 36 changes
      delete management-clusters/kestrel/extras/agent-platform/broker-clients.yaml  (not rendered by the definition: nothing that stays renders it under the capability's directory)
+     delete management-clusters/kestrel/extras/agent-platform/federation-kustomization.yaml
+     delete management-clusters/kestrel/extras/agent-platform/federation/kustomization.yaml
      update management-clusters/kestrel/extras/agent-platform/kustomization.yaml
      --- as the commit writes it
        apiVersion: kustomize.config.k8s.io/v1beta1
@@ -86,6 +88,7 @@ Left on record — the disable cannot tell these are agent-platform's; remove th
   giantswarm/oakridge-configs:installations/kestrel/apps/dex-app/configmap-values.yaml.patch extraStaticClients[own-tool] (no capability that stays renders it, its Secret dex-client-own-tool is in no file the disable removes)
 
 After the merge, delete on kestrel in this order — the fleet's Kustomization over the tree does not prune:
+  [ ] Kustomization flux-giantswarm/agent-platform-federation — Flux stops reconciling this inventory
   [ ] HelmRelease flux-giantswarm/agent-platform — Helm uninstalls its chart and every workload it rendered, an umbrella chart's component HelmReleases too; volumes stay with their Namespace
   [ ] HelmRelease flux-giantswarm/mcp-capi — Helm uninstalls its chart and every workload it rendered, an umbrella chart's component HelmReleases too; volumes stay with their Namespace
   [ ] HelmRelease flux-giantswarm/mcp-capi-valkey — Helm uninstalls its chart and every workload it rendered, an umbrella chart's component HelmReleases too; volumes stay with their Namespace

@@ -17,6 +17,9 @@ import (
 // are teleport.go's.
 
 const (
+	mcpServerMapMetaFloor  = "4.207.0"
+	mcpServerMapChartFloor = "0.17.0"
+
 	// brokerScopes is what the broker requests at a target's Dex: the cross-client
 	// audience mints tokens the target's API server accepts.
 	brokerScopes = "openid profile email groups audience:server:client_id:dex-k8s-authenticator"
@@ -259,7 +262,36 @@ func (in *Input) identityProviders() render.Map {
 	return providers
 }
 
-// targetServers are the targets' MCP servers in muster's list, each authenticated
+func (in *Input) checkMCPServerMap() error {
+	if !in.Installation.MCPServerMap {
+		return nil
+	}
+	if hold := in.Versions.Chart; in.Installation.ChartLine != lineFour || (hold != "" && !floorAtLeast(hold, mcpServerMapMetaFloor)) {
+		return refuse("agentPlatform.mcpServerMap requires agent-platform 4.207.0 or later on the 4.x line; update versions.chart or turn off the setting on record")
+	}
+	if hold := in.Versions.Components["agent-platform-mcps"]; hold != "" && !floorAtLeast(hold, mcpServerMapChartFloor) {
+		return refuse("agentPlatform.mcpServerMap requires agent-platform-mcps 0.17.0 or later; update versions.components.agent-platform-mcps or turn off the setting on record")
+	}
+	return nil
+}
+
+func (in *Input) hubServerRegistrations() any {
+	remoteServers := in.targetServers()
+	if in.Installation.MCPServerMap {
+		named := render.Map{}
+		for _, server := range remoteServers {
+			named = append(named, e(server.Cluster+"-mcp-"+server.Group, server))
+		}
+		return named
+	}
+	registrations := make([]MCPServer, 0, len(servers)+len(remoteServers))
+	for _, server := range servers {
+		registrations = append(registrations, mcpServerEntry(server, in.Installation.Name))
+	}
+	return append(registrations, remoteServers...)
+}
+
+// targetServers are the targets' MCP servers, each authenticated
 // by the exchange at its target's provider.
 func (in *Input) targetServers() []MCPServer {
 	var list []MCPServer
@@ -274,7 +306,7 @@ func (in *Input) targetServers() []MCPServer {
 
 // hubSecrets are the extras Secrets of a broker: the broker client's
 // credentials and, per target, the hub's client in the target's Dex.
-func (in *Input) hubSecrets(add func(file string, f render.File)) {
+func (in *Input) hubSecrets(add, addFederation func(file string, f render.File)) {
 	secret := in.brokerClientSecretKey()
 	clients := render.Secret(brokerClients, platformNamespace,
 		map[string]string{"muster.giantswarm.io/type": "broker-client-credentials"},
@@ -295,7 +327,7 @@ func (in *Input) hubSecrets(add func(file string, f render.File)) {
 			// The target's own definition renders the Dex side of the client.
 			f = f.Peered(exchangeSecretName(client), render.Peer{Installation: t.Installation, Path: secretsPath(t.Installation, dexClientSecretFile(client))})
 		}
-		add(t.credentialsSecret()+".yaml", f)
+		addFederation(t.credentialsSecret()+".yaml", f)
 	}
 }
 
@@ -311,12 +343,10 @@ func secretsPath(installation, file string) string {
 // tunnelport values.
 func trustBundleTokenName(hub string) string { return "tunnelport-trust-bundle-token-" + hub }
 
-// tunnelExtras is extras/agent-platform/tunnelport/: the tunnelport operator
-// release in muster's namespace (the trust-bundle Secret it writes is mounted
-// there), its chart polled at the policy's interval, and one RemoteApp per
-// tunnelled app of every private target.
-func (in *Input) tunnelExtras(r *render.Result, repo render.Repository, dir string) {
-	r.Add(repo, dir+"/kustomization.yaml", render.File{Content: kustomization("oci-repository.yaml", "helm-release.yaml", "remoteapps.yaml")})
+func (in *Input) tunnelportRelease(r *render.Result, repo render.Repository, dir string) {
+	r.Add(repo, dir+"/kustomization.yaml", render.File{
+		Content: kustomization("oci-repository.yaml", "helm-release.yaml"), MovedResources: []string{"remoteapps.yaml"},
+	})
 	r.Add(repo, dir+"/oci-repository.yaml", yamlFile(render.Map{
 		e("apiVersion", "source.toolkit.fluxcd.io/v1"), e("kind", "OCIRepository"),
 		e("metadata", render.Map{e("name", "tunnelport"), e("namespace", fluxNamespace)}),
@@ -343,6 +373,9 @@ func (in *Input) tunnelExtras(r *render.Result, repo render.Repository, dir stri
 			}),
 		}),
 	}))
+}
+
+func (in *Input) remoteApps(r *render.Result, repo render.Repository, dir string) {
 	var docs [][]byte
 	for _, t := range in.Installation.Federation.Targets {
 		if !t.Private {
@@ -374,4 +407,19 @@ func (in *Input) tunnelExtras(r *render.Result, repo render.Repository, dir stri
 		}
 	}
 	r.Add(repo, dir+"/remoteapps.yaml", render.File{Content: append([]byte(header), bytes.Join(docs, []byte("---\n"))...)})
+}
+
+func (in *Input) federationExtras(r *render.Result, repo render.Repository, platformDir string, resources []string) {
+	const name = "agent-platform-federation"
+	r.Add(repo, platformDir+"/federation/kustomization.yaml", render.File{Content: kustomization(resources...)})
+	r.Add(repo, platformDir+"/federation-kustomization.yaml", yamlFile(render.Map{
+		e("apiVersion", "kustomize.toolkit.fluxcd.io/v1"),
+		e("kind", "Kustomization"),
+		e("metadata", render.Map{e("name", name), e("namespace", fluxNamespace)}),
+		e("spec", render.Map{
+			e("interval", "10m"), e("path", "./"+platformDir+"/federation"), e("prune", true), e("deletionPolicy", "Orphan"),
+			e("sourceRef", render.Map{e("kind", "GitRepository"), e("name", "management-clusters-fleet"), e("namespace", fluxNamespace)}),
+			e("decryption", render.Map{e("provider", "sops"), e("secretRef", render.Map{e("name", "sops-keys")})}),
+		}),
+	}))
 }

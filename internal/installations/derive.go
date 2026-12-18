@@ -475,11 +475,15 @@ func (r *Registry) derive(ctx context.Context, c *gh.Client, reports []Report, p
 	// Every read at once — a hub brokers for a fleet's worth of targets —
 	// and the reports written only once every read is in, in order.
 	type derived struct {
-		targets []string
-		found   []FederatedTarget
-		errs    []error
-		broker  string
-		brkErr  error
+		targets                 []string
+		found                   []FederatedTarget
+		errs                    []error
+		broker                  string
+		brkErr                  error
+		standaloneTunnelport    bool
+		tunnelportErr           error
+		nestedFederationSecrets bool
+		federationSecretsErr    error
 		// connectors are the installation's hubs with their facts, in the
 		// hubs' order; connErrs what could not be read of each.
 		connectors []render.HubConnector
@@ -499,6 +503,16 @@ func (r *Registry) derive(ctx context.Context, c *gh.Client, reports []Report, p
 	// teleport-fleet's tunnels, read once and only where an installation
 	// has hubs whose Dex it may reach through one.
 	fleet := sync.OnceValues(func() (*fleetTunnels, error) { return readFleetTunnels(ctx, c) })
+	secretLayouts := map[string]func() (bool, error){}
+	secretLayout := func(name string) func() (bool, error) {
+		if read, ok := secretLayouts[name]; ok {
+			return read
+		}
+		inst, _ := r.Find(name)
+		read := sync.OnceValues(func() (bool, error) { return readNestedFederationSecrets(ctx, inst, readAs(c)) })
+		secretLayouts[name] = read
+		return read
+	}
 	results := make([]derived, len(reports))
 	var wg sync.WaitGroup
 	// The agent-platform marker of every installation a portal's entries or
@@ -564,8 +578,13 @@ func (r *Registry) derive(ctx context.Context, c *gh.Client, reports []Report, p
 		hubs := rep.Federation.Hubs
 		res.connectors, res.connErrs = make([]render.HubConnector, len(hubs)), make([]error, len(hubs))
 		for j, hub := range hubs {
+			readLayout := secretLayout(hub)
 			wg.Go(func() {
-				res.connectors[j], res.connErrs[j] = r.hubConnector(ctx, c, hub, byName[hub], hubs)
+				connector, err := r.hubConnector(ctx, c, hub, byName[hub], hubs)
+				if err == nil {
+					connector.NestedFederationSecrets, err = readLayout()
+				}
+				res.connectors[j], res.connErrs[j] = connector, err
 			})
 		}
 		if len(hubs) > 0 {
@@ -573,7 +592,12 @@ func (r *Registry) derive(ctx context.Context, c *gh.Client, reports []Report, p
 			wg.Go(func() { res.tunnels, res.tunErr = hubTunnels(ctx, c, inst, hubs, fleet) })
 		}
 		if len(targets) > 0 {
+			readLayout := secretLayout(rep.Name)
 			wg.Go(func() { res.broker, res.brkErr = brokerClientID(ctx, c, *rep) })
+			wg.Go(func() {
+				res.standaloneTunnelport, res.tunnelportErr = readStandaloneTunnelport(ctx, rep.Installation, readAs(c))
+			})
+			wg.Go(func() { res.nestedFederationSecrets, res.federationSecretsErr = readLayout() })
 		}
 		res.hosted = r.hostedPortal(portals, rep.Name)
 		if res.hosted != nil {
@@ -680,6 +704,14 @@ func (r *Registry) derive(ctx context.Context, c *gh.Client, reports []Report, p
 				rep.fail(fmt.Sprintf("the broker client id: %v", res.brkErr))
 			}
 			rep.Federation.BrokerClientID = res.broker
+			if res.tunnelportErr != nil {
+				rep.fail(fmt.Sprintf("standalone Tunnelport: %v", res.tunnelportErr))
+			}
+			rep.StandaloneTunnelport = res.standaloneTunnelport
+			if res.federationSecretsErr != nil {
+				rep.fail(fmt.Sprintf("federation Secret layout: %v", res.federationSecretsErr))
+			}
+			rep.NestedFederationSecrets = res.nestedFederationSecrets
 		}
 	}
 }

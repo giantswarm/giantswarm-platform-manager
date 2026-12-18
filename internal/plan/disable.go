@@ -12,6 +12,7 @@ import (
 
 	"gopkg.in/yaml.v3"
 
+	"github.com/giantswarm/giantswarm-platform-manager/definitions"
 	"github.com/giantswarm/giantswarm-platform-manager/internal/gh"
 	"github.com/giantswarm/giantswarm-platform-manager/internal/installations"
 	"github.com/giantswarm/giantswarm-platform-manager/render"
@@ -123,7 +124,8 @@ type DisableOptions struct {
 	// Keep names the files a person keeps, by path or repository:path: each
 	// stays as it is with the kustomization entries that name it, its
 	// directory listed where it is.
-	Keep []string
+	Keep         []string
+	DeletedFiles []definitions.DeletedFile
 }
 
 // Disable answers the disable of opts' capability on opts' installation,
@@ -182,6 +184,12 @@ func Disable(ctx context.Context, opts DisableOptions) Disablement {
 			}
 			continue
 		}
+		if _, isFile := opts.Result.Files[inc.Repository][dir.path]; isFile {
+			if !listed && !kept(dir) {
+				unlist[k] = append(unlist[k], inc)
+			}
+			continue
+		}
 		if !slices.Contains(dirs, dir) {
 			dirs = append(dirs, dir)
 		}
@@ -210,6 +218,12 @@ func Disable(ctx context.Context, opts DisableOptions) Disablement {
 			ref := fileRef{resolve(repo), p}
 			rendered[ref.key()] = f
 			refs = append(refs, ref)
+		}
+	}
+	for _, retired := range deletedRefs(opts.Installation, opts.Hub, opts.DeletedFiles) {
+		if _, ok := rendered[retired.ref.key()]; !ok {
+			rendered[retired.ref.key()] = render.File{}
+			refs = append(refs, retired.ref, retired.kustomization)
 		}
 	}
 	var listErrs []Removal
@@ -856,7 +870,7 @@ func kustomizationResources(content []byte) []string {
 func ObjectsIn(content []byte) []Object {
 	var out []Object
 	for _, o := range manifests(content) {
-		if o.Kind != "" && o.Name != "" && o.Kind != kustomizationKind {
+		if o.listed() {
 			out = append(out, o)
 		}
 	}
@@ -864,8 +878,8 @@ func ObjectsIn(content []byte) []Object {
 }
 
 // Checklist orders the objects a person deletes after the disable merged:
-// the HelmReleases first (deleting one uninstalls its chart and what the
-// chart made), their sources and every other object, the Namespaces — each
+// the Flux Kustomizations first, then HelmReleases, their sources and
+// every other object, the Namespaces — each
 // takes what is left inside it —, then the Secrets and ConfigMaps outside
 // them. An object inside a Namespace of the list goes with it: it is left
 // out and named on the Namespace's line. Every object carries what its
@@ -881,6 +895,8 @@ func Checklist(objects []Object) []Object {
 	}
 	rank := func(o Object) int {
 		switch o.Kind {
+		case kustomizationKind:
+			return -1
 		case helmReleaseKind:
 			return 0
 		case namespaceKind:
@@ -914,6 +930,8 @@ func Checklist(objects []Object) []Object {
 // objects of the checklist in o when o is a Namespace.
 func takes(o Object, inside []string) string {
 	switch o.Kind {
+	case kustomizationKind:
+		return "Flux stops reconciling this inventory"
 	case helmReleaseKind:
 		return "Helm uninstalls its chart and every workload it rendered, an umbrella chart's component HelmReleases too; volumes stay with their Namespace"
 	case "OCIRepository", "HelmRepository", "GitRepository", "Bucket":

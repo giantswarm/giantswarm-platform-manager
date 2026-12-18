@@ -101,7 +101,7 @@ func TestReconcileListsTheRemoteAppItTakesOffTheRecord(t *testing.T) {
 	require.False(t, isErr, text)
 	require.Empty(t, findPlan(t, dry, rowan).Checklist, "a reconcile that removes nothing lists nothing")
 
-	repo, path, content := onRecord(t, st, "/tunnelport/remoteapps.yaml")
+	repo, path, content := onRecord(t, st, "/federation/remoteapps.yaml")
 	kagent := "apiVersion: access.giantswarm.io/v1alpha1\nkind: RemoteApp\nmetadata:\n  name: kagent-" + alder + "\n  namespace: " + platformNamespace +
 		"\nspec:\n  appName: kagent-" + alder + "\n  port: 4180\n  tokenName: kagent-" + alder + "-bot-token-" + rowan + "\n"
 	st.ghs.addFile(repo, path, content+"---\n"+kagent)
