@@ -581,6 +581,69 @@
         }
       }
     },
+    "workspaces": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "type": "boolean",
+          "x-source": "person",
+          "x-readback": {"file": "configmap", "key": "workspaces.enabled"},
+          "x-feature": "runtime",
+          "x-renders": ["configmap:workspaces.enabled"],
+          "description": "Whether this installation runs workspace-manager. Its workspace organizations, storage, and provider values are kept from the installation."
+        }
+      }
+    },
+    "workspaceManager": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "githubOAuth": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["provider", "clientID", "clientSecretRef"],
+          "properties": {
+            "provider": {
+              "type": "string",
+              "enum": ["github"],
+              "x-source": "person",
+              "x-readback": {"file": "configmap", "key": "workspace-manager.githubOAuth.provider"},
+              "description": "Enable workspace-manager's own GitHub user grant on an installation with workspaces enabled."
+            },
+            "clientID": {
+              "type": "string",
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "x-source": "person",
+              "x-readback": {"file": "configmap", "key": "workspace-manager.githubOAuth.clientID"},
+              "description": "Public GitHub App client ID. Register the workspace-manager callback for this client with GitHub."
+            },
+            "clientSecretRef": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["name", "key"],
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "x-source": "person",
+                  "x-readback": {"file": "configmap", "key": "workspace-manager.githubOAuth.clientSecretRef.name"},
+                  "description": "Existing GitHub App Secret in the platform namespace."
+                },
+                "key": {
+                  "type": "string",
+                  "minLength": 1,
+                  "x-source": "person",
+                  "x-readback": {"file": "configmap", "key": "workspace-manager.githubOAuth.clientSecretRef.key"},
+                  "description": "Key holding the App's client secret."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "skillManager": {
       "type": "object",
       "additionalProperties": false,
@@ -1354,6 +1417,13 @@
               "x-renders": ["configmap:components.model-manager.versionRange"],
               "description": "A hold on the model-manager chart: the version or range its HelmRelease follows (components.model-manager.versionRange), in place of the meta chart's. Empty, the meta chart's stands. Read back from the configmap patch on record, so a reconcile keeps it; typed, it moves or lifts it."
             },
+            "workspace-manager": {
+              "type": "string", "default": "", "x-source": "person",
+              "x-readback": {"file": "configmap", "key": "components.workspace-manager.versionRange"},
+              "x-feature": "runtime",
+              "x-renders": ["configmap:components.workspace-manager.versionRange"],
+              "description": "Workspace-manager version or range. Direct GitHub grants require 0.20.0-rc.1 or later."
+            },
             "skill-manager": {
               "type": "string", "default": "", "x-source": "person",
               "x-readback": {"file": "configmap", "key": "components.skill-manager.versionRange"},
@@ -1381,6 +1451,13 @@
               "additionalProperties": false,
               "description": "The reasons of the holds on the meta chart's components, by component: the comment above each one's versionRange in the configmap patch.",
               "properties": {
+                "workspace-manager": {
+                  "type": "string", "default": "", "x-source": "person",
+                  "x-readback": {"file": "configmap", "key": "components.workspace-manager.versionRange", "kind": "comment", "skip": "^Held by the input versions\\."},
+                  "x-feature": "runtime",
+                  "x-renders": ["configmap:components.workspace-manager.versionRange"],
+                  "description": "Reason for the workspace-manager version hold."
+                },
                 "agent-platform-mcps": {
                   "type": "string",
                   "default": "",

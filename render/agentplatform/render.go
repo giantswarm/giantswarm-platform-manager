@@ -300,6 +300,13 @@ func (in *Input) configmapPatch() render.Map {
 		components = withValuesFromRefs(components, componentValkey, managerValkeyRefs(componentModelManager, modelManagerValkeySecret))
 		components = withValuesFromRefs(components, componentModelManager, revisionRefs(modelManagerValkeySecret, "podAnnotations.model-manager-valkey-revision"))
 	}
+	if in.workspaceGitHubEnabled() {
+		components = withValuesFromRefs(components, componentValkey, workspaceValkeyRefs())
+		m = append(m, e(workspaceManager, in.workspaceManagerValues()))
+	}
+	if in.WorkspacesEnabled != nil {
+		m = append(m, e("workspaces", render.Map{e("enabled", *in.WorkspacesEnabled)}))
+	}
 	components = in.componentHolds(components)
 	m = append(m, e("components", components))
 
@@ -387,6 +394,9 @@ func (in *Input) configmapPatch() render.Map {
 	}
 	if in.ModelManagerOAuthSignIn {
 		users = append(users, e(componentModelManager, render.Map{e("permissions", "resetchannels -@all")}))
+	}
+	if in.workspaceGitHubEnabled() {
+		users = append(users, e(workspaceManager, render.Map{e("permissions", "resetchannels -@all")}))
 	}
 	m = append(m, e("valkey", render.Map{e("valkey", render.Map{e("auth", render.Map{
 		e("usersExistingSecret", valkeySecret),
@@ -713,6 +723,9 @@ func (in *Input) dexPatch() render.Map {
 			e("redirectURIs", []string{"https://" + in.host(componentModelManager) + "/oauth/callback"}),
 		})
 	}
+	if in.workspaceGitHubEnabled() {
+		extra = append(extra, in.workspaceDexClientEntry())
+	}
 	if in.credentialAPI() {
 		extra = append(extra, render.Map{e("id", componentCredentialAPI), e("name", componentCredentialAPI),
 			e("secretRef", dexClientRef(componentCredentialAPI)),
@@ -944,6 +957,9 @@ func (in *Input) platformExtras(r *render.Result, repo render.Repository, dir st
 		if in.ModelManagerOAuthSignIn {
 			watched = append(watched, modelManagerValkeySecret)
 		}
+		if in.workspaceGitHubEnabled() {
+			watched = append(watched, workspaceValkeySecret)
+		}
 		for _, name := range watched {
 			k.Patches = append(k.Patches, patch{
 				Patch:  strings.TrimRight(render.WatchPatch(name), "\n"),
@@ -1011,6 +1027,9 @@ func (in *Input) platformExtras(r *render.Result, repo render.Repository, dir st
 			render.DexClientSecretKey("dex-client-secret", valueName)))
 		add(dexClientSecretFile(componentModelManager), dexClientSecret(componentModelManager, valueName))
 		in.managerValkeySecrets(r, add, modelManagerValkeySecret)
+	}
+	if in.workspaceGitHubEnabled() {
+		in.workspaceGitHubSecrets(add)
 	}
 	if in.kagent() {
 		proxyKeys := []render.SecretKey{

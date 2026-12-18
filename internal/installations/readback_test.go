@@ -324,7 +324,7 @@ func TestDefaults(t *testing.T) {
 		t.Fatal(err)
 	}
 	// The holds and their reasons, by component: none by default.
-	holds := map[string]any{"muster": "", "valkey": "", "kagent": "", "agent-manager": "", "agent-platform-mcps": "", "klaus-gateway": "", grantClusterManager: "", grantModelManager: "", grantSkillManager: ""}
+	holds := map[string]any{"muster": "", "valkey": "", "kagent": "", "agent-manager": "", "agent-platform-mcps": "", "klaus-gateway": "", grantClusterManager: "", grantModelManager: "", grantSkillManager: "", "workspace-manager": ""}
 	want := map[string]any{"modelServing": map[string]any{keyEnabled: false}, "aiChat": map[string]any{keyEnabled: false, "model": "claude-opus-5", keyProvider: "anthropic"},
 		"scheduling": map[string]any{"singletonsCapacity": "any"}, "networkPolicy": map[string]any{"mcpBackends": map[string]any{}}, "llmRouting": map[string]any{"rateLimits": []any{}, "rateLimitsComment": ""}, "sessions": map[string]any{"idleTTL": ""}, keyInlineApproval: map[string]any{keyEnabled: false}, keySkills: map[string]any{keyRepositories: []any{}},
 		"hive": map[string]any{keyEnabled: false, "plans": map[string]any{keyRepositories: []any{}}, "magazine": map[string]any{"repository": ""},
