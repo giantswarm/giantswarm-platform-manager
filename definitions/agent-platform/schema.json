@@ -706,6 +706,37 @@
               "type": "object",
               "additionalProperties": false,
               "properties": {
+                "client": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["id", "secretKeyRef"],
+                  "properties": {
+                    "id": {
+                      "type": "string", "minLength": 1, "pattern": "^[A-Za-z0-9_-]+$",
+                      "x-source": "person", "x-feature": "runtime",
+                      "x-readback": {"file": "configmap", "key": "skill-manager.github.oauth.client.id"},
+                      "x-renders": ["configmap:skill-manager.github.oauth.client.id"],
+                      "description": "Public client ID of the GitHub App Skill Manager uses for the person's grant."
+                    },
+                    "secretKeyRef": {
+                      "type": "object", "additionalProperties": false, "required": ["name", "key"],
+                      "properties": {
+                        "name": {
+                          "type": "string", "minLength": 1, "x-source": "person", "x-feature": "runtime",
+                          "x-readback": {"file": "configmap", "key": "skill-manager.github.oauth.client.secretKeyRef.name"},
+                          "x-renders": ["configmap:skill-manager.github.oauth.client.secretKeyRef.name"],
+                          "description": "Existing GitHub App Secret in the Skill Manager namespace."
+                        },
+                        "key": {
+                          "type": "string", "minLength": 1, "x-source": "person", "x-feature": "runtime",
+                          "x-readback": {"file": "configmap", "key": "skill-manager.github.oauth.client.secretKeyRef.key"},
+                          "x-renders": ["configmap:skill-manager.github.oauth.client.secretKeyRef.key"],
+                          "description": "Key of the GitHub App client secret in the existing Secret."
+                        }
+                      }
+                    }
+                  }
+                },
                 "tokenExchange": {
                   "type": "object", "additionalProperties": false,
                   "properties": {"enabled": {

@@ -14,6 +14,13 @@ type githubOAuthClient struct {
 	SecretKeyRef corev1.SecretKeySelector `json:"secretKeyRef"`
 }
 
+func (client githubOAuthClient) values() render.Map {
+	return render.Map{
+		e("id", client.ClientID),
+		e("secretKeyRef", render.Map{e("name", client.SecretKeyRef.Name), e("key", client.SecretKeyRef.Key)}),
+	}
+}
+
 // modelManagerGrantChart is the first meta chart whose own
 // components.model-manager.versionRange starts at the model-manager's grant
 // floor or later, its first release candidate with it: the range was

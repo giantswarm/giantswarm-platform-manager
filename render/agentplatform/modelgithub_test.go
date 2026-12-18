@@ -15,7 +15,7 @@ func TestModelManagerGitHubClient(t *testing.T) {
 		keyOAuth: map[string]any{keyDexClient: dexClient},
 		keyGitHub: map[string]any{keyOAuth: map[string]any{keyClient: map[string]any{
 			"id": "github-model-client",
-			"secretKeyRef": map[string]any{
+			keySecretKeyRef: map[string]any{
 				fieldName: "model-manager-app-oauth",
 				fieldKey:  keyClientSecret,
 			},

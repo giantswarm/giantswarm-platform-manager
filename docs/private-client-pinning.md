@@ -29,3 +29,12 @@ For Model Manager to hold the caller's GitHub grant, use Agent Platform
 `modelManager.github.oauth.client.secretKeyRef.{name,key}` alongside dedicated
 sign-in. Register `https://model-manager.<base-domain>/connect/github/callback`
 on the GitHub App and install the App on the GitOps repositories it may write.
+
+## Skill Manager GitHub grants
+
+Use Agent Platform `4.205.0` or later and Skill Manager `0.8.0-rc.1` or later.
+Set `skillManager.github.oauth.client.id` and
+`skillManager.github.oauth.client.secretKeyRef.{name,key}` alongside the
+installation App configured at `skillManager.github.app.secretName`.
+Register `https://skill-manager.<base-domain>/connect/github/callback` on the
+GitHub App. The existing token exchange can stay enabled during the cutover.

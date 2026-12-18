@@ -120,10 +120,7 @@ func (in *Input) componentValues(m render.Map) render.Map {
 			values = append(values, e("github", in.managerGrantValues(componentModelManager)))
 		}
 		if app := in.modelManagerGitHubClient; app.ClientID != "" {
-			values = append(values, e("github", render.Map{e("oauth", render.Map{e("client", render.Map{
-				e("id", app.ClientID),
-				e("secretKeyRef", render.Map{e("name", app.SecretKeyRef.Name), e("key", app.SecretKeyRef.Key)}),
-			})})}))
+			values = append(values, e("github", render.Map{e("oauth", render.Map{e("client", app.values())})}))
 		}
 		if len(values) > 0 {
 			m = append(m, e(componentModelManager, values))

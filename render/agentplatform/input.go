@@ -154,6 +154,7 @@ type Input struct {
 	ModelManagerTokenExchange   bool
 	ModelManagerOAuthSignIn     bool
 	modelManagerGitHubClient    githubOAuthClient
+	skillManagerGitHubClient    githubOAuthClient
 	SkillManagerTokenExchange   bool
 	// SkillManagerSources are the skill-manager's skill sources
 	// (skillManager.sources) as the person wrote them, read back from the
@@ -1040,6 +1041,7 @@ func Parse(raw any) (*Input, error) {
 		return nil, err
 	}
 	in.SkillManagerTokenExchange = d.SkillManager.GitHub.OAuth.TokenExchange.Enabled
+	in.skillManagerGitHubClient = d.SkillManager.GitHub.OAuth.Client
 	if in.Components, err = pol.components(in.Installation); err != nil {
 		return nil, err
 	}
@@ -1206,6 +1208,9 @@ func (in *Input) checkRecord() error {
 		return err
 	}
 	if err := in.validateAdditionalManagerGrants(); err != nil {
+		return err
+	}
+	if err := in.validateSkillManagerGitHubClient(); err != nil {
 		return err
 	}
 	if err := in.validateWorkspaceGitHub(); err != nil {
