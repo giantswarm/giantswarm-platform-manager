@@ -203,7 +203,7 @@ func (in *Input) runsAny() bool {
 // the agent-platform definition renders it from where the platform runs.
 func (in *Input) exchange() render.ExchangeTarget {
 	fed := in.Installation.Federation
-	return render.ExchangeTarget{Installation: in.Installation.Name, Hubs: fed.Hubs, RegistryHub: fed.RegistryHub}
+	return render.ExchangeTarget{Installation: in.Installation.Name, Hubs: fed.Hubs, RegistryHub: fed.RegistryHub, Connectors: fed.Connectors}
 }
 
 // Render renders the fileset of the installation's MCP servers and of the
@@ -312,7 +312,7 @@ func (in *Input) exchangeExtras(r *render.Result, repo render.Repository, dir st
 		r.Add(repo, dir+"/secrets/"+file, f)
 	}
 	for _, c := range connectors {
-		file, f := render.ConnectorSecret(c.ID, c.Hub.Hub, in.Installation.Name)
+		file, f := render.ConnectorSecret(c.ID, c.Hub, in.Installation.Name)
 		files = append(files, file)
 		r.Add(repo, dir+"/secrets/"+file, f)
 	}
