@@ -292,13 +292,8 @@ func (in *Input) configmapPatch() render.Map {
 		components = withValuesFromRefs(components, componentValkey, credentialAPIValkeyRefs())
 		components = withValuesFromRefs(components, componentCredentialAPI, revisionRefs(credentialAPIRevisionSecret, credentialAPIRevisionAnnotation))
 	}
-	if in.skillManager() {
-		components = withValuesFromRefs(components, componentValkey, managerValkeyRefs(componentSkillManager, skillManagerValkeySecret))
-		components = withValuesFromRefs(components, componentSkillManager, revisionRefs(skillManagerValkeySecret, "podAnnotations.skill-manager-valkey-revision"))
-	}
-	if in.ModelManagerOAuthSignIn {
-		components = withValuesFromRefs(components, componentValkey, managerValkeyRefs(componentModelManager, modelManagerValkeySecret))
-		components = withValuesFromRefs(components, componentModelManager, revisionRefs(modelManagerValkeySecret, "podAnnotations.model-manager-valkey-revision"))
+	for _, manager := range in.signInManagers() {
+		components = managerValkeyRefs(components, manager)
 	}
 	if in.workspaceGitHubEnabled() {
 		components = withValuesFromRefs(components, componentValkey, workspaceValkeyRefs())
@@ -369,6 +364,7 @@ func (in *Input) configmapPatch() render.Map {
 	if len(skillManager) > 0 {
 		m = append(m, e(componentSkillManager, skillManager))
 	}
+	m = in.toolchainManagerValues(m)
 	m = in.organizationsValues(m)
 	m = in.changeOverValues(m)
 	m = in.credentialAPIValues(m)
@@ -394,14 +390,11 @@ func (in *Input) configmapPatch() render.Map {
 		// spec.values win over valuesFrom.
 		users = append(users, e(credentialAPIValkeyUser, render.Map{e("permissions", credentialAPIValkeyPermissions)}))
 	}
-	if in.skillManager() {
-		users = append(users, e(skillManagerValkeyUser, render.Map{e("permissions", "resetchannels -@all")}))
-	}
-	if in.ModelManagerOAuthSignIn {
-		users = append(users, e(componentModelManager, render.Map{e("permissions", "resetchannels -@all")}))
+	for _, manager := range in.signInManagers() {
+		users = append(users, e(manager, render.Map{e("permissions", managerValkeyPermissions)}))
 	}
 	if in.workspaceGitHubEnabled() {
-		users = append(users, e(workspaceManager, render.Map{e("permissions", "resetchannels -@all")}))
+		users = append(users, e(workspaceManager, render.Map{e("permissions", managerValkeyPermissions)}))
 	}
 	m = append(m, e("valkey", render.Map{e("valkey", render.Map{e("auth", render.Map{
 		e("usersExistingSecret", valkeySecret),
@@ -718,20 +711,8 @@ func (in *Input) dexPatch() render.Map {
 	if in.portalClient() {
 		extra = append(extra, in.portalDexClient())
 	}
-	if in.skillManager() {
-		extra = append(extra, in.skillManagerDexClientEntry())
-	}
-	if in.ModelManagerOAuthSignIn {
-		issuer := "https://" + in.host(componentModelManager)
-		redirectURIs := []string{issuer + "/oauth/callback"}
-		if in.modelManagerGitHubClient.ClientID != "" {
-			redirectURIs = append(redirectURIs, issuer+"/connect/github")
-		}
-		extra = append(extra, render.Map{
-			e("id", componentModelManager), e("name", componentModelManager),
-			e("secretRef", dexClientRef(componentModelManager)),
-			e("redirectURIs", redirectURIs),
-		})
+	for _, manager := range in.signInManagers() {
+		extra = append(extra, in.managerDexClientEntry(manager))
 	}
 	if in.workspaceGitHubEnabled() {
 		extra = append(extra, in.workspaceDexClientEntry())
@@ -961,11 +942,8 @@ func (in *Input) platformExtras(r *render.Result, repo render.Repository, dir st
 		if in.credentialAPI() {
 			watched = append(watched, credentialAPIValkeySecret, credentialAPIRevisionSecret)
 		}
-		if in.skillManager() {
-			watched = append(watched, skillManagerValkeySecret)
-		}
-		if in.ModelManagerOAuthSignIn {
-			watched = append(watched, modelManagerValkeySecret)
+		for _, manager := range in.signInManagers() {
+			watched = append(watched, managerValkeySecret(manager))
 		}
 		if in.workspaceGitHubEnabled() {
 			watched = append(watched, workspaceValkeySecret)
@@ -1030,13 +1008,8 @@ func (in *Input) platformExtras(r *render.Result, repo render.Repository, dir st
 			render.GeneratedKey(revisionKey, revision, render.Alphanumeric, revisionLength)))
 	}
 	add(dexClientSecretFile("muster"), dexClientSecret("muster", in.generatedName("muster-dex-client-secret")))
-	in.skillManagerSecrets(r, add)
-	if in.ModelManagerOAuthSignIn {
-		valueName := in.generatedName("model-manager-dex-client-secret")
-		add("model-manager-dex-client.yaml", render.Secret("model-manager-dex-client", platformNamespace, team,
-			render.DexClientSecretKey("dex-client-secret", valueName)))
-		add(dexClientSecretFile(componentModelManager), dexClientSecret(componentModelManager, valueName))
-		in.managerValkeySecrets(r, add, modelManagerValkeySecret)
+	for _, manager := range in.signInManagers() {
+		in.managerSignInSecrets(r, add, manager)
 	}
 	if in.workspaceGitHubEnabled() {
 		in.workspaceGitHubSecrets(add)
