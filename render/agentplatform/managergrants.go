@@ -3,8 +3,16 @@ package agentplatform
 import (
 	"fmt"
 
+	corev1 "k8s.io/api/core/v1"
+
 	"github.com/giantswarm/giantswarm-platform-manager/render"
 )
+
+type githubOAuthClient struct {
+	ProviderName string                   `json:"providerName"`
+	ClientID     string                   `json:"id"`
+	SecretKeyRef corev1.SecretKeySelector `json:"secretKeyRef"`
+}
 
 // modelManagerGrantChart is the first meta chart whose own
 // components.model-manager.versionRange starts at the model-manager's grant

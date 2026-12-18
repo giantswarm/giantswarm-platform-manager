@@ -101,7 +101,7 @@ const (
 // it, and the choices a person makes. The renderer reads nothing else.
 type Input struct {
 	A2AEntry          A2AEntry
-	WorkspaceGitHub   workspaceGitHub
+	WorkspaceGitHub   githubOAuthClient
 	WorkspacesEnabled *bool
 	// withoutLogins are the targets whose federation login pair a render
 	// without deferred pairs leaves out (render.Result.WithoutPairs).
@@ -153,6 +153,7 @@ type Input struct {
 	ClusterManagerTokenExchange bool
 	ModelManagerTokenExchange   bool
 	ModelManagerOAuthSignIn     bool
+	modelManagerGitHubClient    githubOAuthClient
 	SkillManagerTokenExchange   bool
 	// SkillManagerSources are the skill-manager's skill sources
 	// (skillManager.sources) as the person wrote them, read back from the
@@ -739,7 +740,7 @@ type document struct {
 	WorkspaceManager struct {
 		GitHub struct {
 			OAuth struct {
-				Client workspaceGitHub `json:"client"`
+				Client githubOAuthClient `json:"client"`
 			} `json:"oauth"`
 		} `json:"github"`
 	} `json:"workspaceManager"`
@@ -963,6 +964,7 @@ type commitChoice struct {
 type managerGitHubChoice struct {
 	githubApp
 	OAuth struct {
+		Client        githubOAuthClient `json:"client"`
 		TokenExchange struct {
 			Enabled bool `json:"enabled"`
 		} `json:"tokenExchange"`
@@ -1027,11 +1029,15 @@ func Parse(raw any) (*Input, error) {
 	slices.SortFunc(in.A2AEntry.Applications, func(left, right A2AApplication) int { return strings.Compare(left.ID, right.ID) })
 	in.ModelManagerTokenExchange = d.ModelManager.GitHub.OAuth.TokenExchange.Enabled
 	in.ModelManagerOAuthSignIn = d.ModelManager.OAuth.DexClient.Enabled
+	in.modelManagerGitHubClient = d.ModelManager.GitHub.OAuth.Client
 	if in.ModelManagerOAuthSignIn && !in.modelManager() {
 		return nil, fmt.Errorf("%w: modelManager.oauth.dexClient.enabled requires Agent Platform chart line 4", ErrInput)
 	}
 	if in.ModelManagerOAuthSignIn && in.ModelManagerTokenExchange {
 		return nil, fmt.Errorf("%w: modelManager.oauth.dexClient.enabled requires modelManager.github.oauth.tokenExchange.enabled=false", ErrInput)
+	}
+	if err := in.validateModelManagerGitHubClient(); err != nil {
+		return nil, err
 	}
 	in.SkillManagerTokenExchange = d.SkillManager.GitHub.OAuth.TokenExchange.Enabled
 	if in.Components, err = pol.components(in.Installation); err != nil {

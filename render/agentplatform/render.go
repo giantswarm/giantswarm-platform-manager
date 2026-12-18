@@ -717,10 +717,15 @@ func (in *Input) dexPatch() render.Map {
 		extra = append(extra, in.skillManagerDexClientEntry())
 	}
 	if in.ModelManagerOAuthSignIn {
+		issuer := "https://" + in.host(componentModelManager)
+		redirectURIs := []string{issuer + "/oauth/callback"}
+		if in.modelManagerGitHubClient.ClientID != "" {
+			redirectURIs = append(redirectURIs, issuer+"/connect/github")
+		}
 		extra = append(extra, render.Map{
 			e("id", componentModelManager), e("name", componentModelManager),
 			e("secretRef", dexClientRef(componentModelManager)),
-			e("redirectURIs", []string{"https://" + in.host(componentModelManager) + "/oauth/callback"}),
+			e("redirectURIs", redirectURIs),
 		})
 	}
 	if in.workspaceGitHubEnabled() {

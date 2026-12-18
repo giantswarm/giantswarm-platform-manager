@@ -22,3 +22,10 @@ Model Manager restarts. On private installations the renderer also pins Muster's
 document in Model Manager. Run `platformctl installation reconcile
 <installation> agent-platform --dry-run --input modelManager.oauth.dexClient.enabled=true`
 to review the generated changes before applying them.
+
+For Model Manager to hold the caller's GitHub grant, use Agent Platform
+`4.208.0-rc.7` or later and Model Manager `2.2.0-rc.10` or later. Set
+`modelManager.github.oauth.client.id` and
+`modelManager.github.oauth.client.secretKeyRef.{name,key}` alongside dedicated
+sign-in. Register `https://model-manager.<base-domain>/connect/github/callback`
+on the GitHub App and install the App on the GitOps repositories it may write.
