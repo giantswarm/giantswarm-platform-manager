@@ -19,6 +19,13 @@ const (
 	grantFixtureInstallation = "graveler"
 )
 
+func managerExchangeInput(component, input string) string {
+	if component == componentClusterManager {
+		return input + ".github.tokenExchange.enabled"
+	}
+	return input + ".github.oauth.tokenExchange.enabled"
+}
+
 var managerGrantCases = []struct {
 	component, input, issuer, minimum, ceiling, older string
 }{
@@ -149,7 +156,7 @@ func TestAdditionalManagerGrantVersionGuards(t *testing.T) {
 				}
 				_, err := Parse(input)
 				require.Error(t, err)
-				require.ErrorContains(t, err, manager.input+".github.tokenExchange.enabled")
+				require.ErrorContains(t, err, managerExchangeInput(manager.component, manager.input))
 			})
 		}
 	}
@@ -169,7 +176,7 @@ func TestModelManagerGrantFloorFromMetaChart(t *testing.T) {
 			refusal: "versions.chart holds a meta chart below 4.185.0-rc.1, the first whose model-manager range starts there; hold versions.components.model-manager at a floor of 1.20.0-rc.10 or later, or versions.chart at 4.185.0-rc.1 or later"},
 		{name: "hold at the floor, an older chart", chart: "4.184.0", hold: ">=1.20.0-rc.10 <2.0.0-0"},
 		{name: "hold below the floor, the newest chart", hold: "1.20.0-rc.9",
-			refusal: "modelManager.github.tokenExchange.enabled requires a versions.components.model-manager floor of 1.20.0-rc.10 or later"},
+			refusal: "modelManager.github.oauth.tokenExchange.enabled requires a versions.components.model-manager floor of 1.20.0-rc.10 or later"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			input, _ := managerGrantInput(t, 1<<1, false)
@@ -199,14 +206,14 @@ func TestAdditionalManagerGrantRequiresRunningManager(t *testing.T) {
 			resolved, err := Parse(input)
 			require.NoError(t, err)
 			resolved.Installation.ChartLine = lineThree
-			require.ErrorContains(t, resolved.validateAdditionalManagerGrants(), manager.input+".github.tokenExchange.enabled")
+			require.ErrorContains(t, resolved.validateAdditionalManagerGrants(), managerExchangeInput(manager.component, manager.input))
 		})
 	}
 }
 
 func TestAdditionalManagerGrantRejectsBrokerCollisions(t *testing.T) {
 	for index, manager := range managerGrantCases {
-		for _, kind := range []string{"client", "target"} {
+		for _, kind := range []string{keyClient, "target"} {
 			t.Run(manager.component+"/"+kind, func(t *testing.T) {
 				input, _ := managerGrantInput(t, 1<<index, false)
 				other, _ := loadInput(t, shapeHubPrivateTarget)

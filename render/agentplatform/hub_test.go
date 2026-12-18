@@ -6,9 +6,58 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/require"
+	"gopkg.in/yaml.v3"
 
 	"github.com/giantswarm/giantswarm-platform-manager/render"
 )
+
+func TestHubMCPServerMap(t *testing.T) {
+	for _, test := range []struct {
+		name, line, metaHold, childHold, refused string
+		enabled                                  bool
+	}{
+		{name: "lists by default", line: "4"},
+		{name: "opted in", line: "4", enabled: true},
+		{name: "compatible holds", line: "4", enabled: true, metaHold: "4.207.0", childHold: ">=0.17.0 <0.18.0"},
+		{name: "old line", line: "3", enabled: true, refused: "agent-platform 4.207.0"},
+		{name: "old meta hold", line: "4", enabled: true, metaHold: "4.206.1", refused: "agent-platform 4.207.0"},
+		{name: "old child hold", line: "4", enabled: true, childHold: "0.16.1", refused: "agent-platform-mcps 0.17.0"},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			input, secrets := loadInput(t, shapeSecondHub)
+			installation := input["installation"].(map[string]any)
+			installation["chartLine"] = test.line
+			installation["mcpServerMap"] = test.enabled
+			if test.metaHold != "" || test.childHold != "" {
+				input[keyVersions] = map[string]any{keyChart: test.metaHold, keyComponents: map[string]any{"agent-platform-mcps": test.childHold}}
+			}
+			result, err := Render(input, secrets, render.ModeCommit)
+			if test.refused != "" {
+				require.ErrorContains(t, err, test.refused)
+				return
+			}
+			require.NoError(t, err)
+			var patch struct {
+				MCPs map[string]any `yaml:"agent-platform-mcps"`
+			}
+			path := "giantswarm/giantswarm-configs/installations/warren/apps/agent-platform/configmap-values.yaml.patch"
+			require.NoError(t, yaml.Unmarshal(result.Tree()[path], &patch))
+			require.NotContains(t, patch.MCPs, "mcpServersByName")
+			if !test.enabled {
+				require.IsType(t, []any{}, patch.MCPs["mcpServers"])
+				return
+			}
+			registrations, ok := patch.MCPs["mcpServers"].(map[string]any)
+			require.True(t, ok)
+			require.NotEmpty(t, registrations)
+			for name, registration := range registrations {
+				entry := registration.(map[string]any)
+				require.NotEqual(t, "warren", entry["cluster"])
+				require.Equal(t, entry["cluster"].(string)+"-mcp-"+entry["group"].(string), name)
+			}
+		})
+	}
+}
 
 func TestStandaloneTunnelportKeepsFederation(t *testing.T) {
 	input, secrets := loadInput(t, shapeHubPrivateTarget)
@@ -27,9 +76,34 @@ func TestStandaloneTunnelportKeepsFederation(t *testing.T) {
 		require.NotContains(t, files, tunnel+file)
 	}
 	require.Equal(t, []string{"tunnelport"}, files[platform+"kustomization.yaml"].MovedResources)
-	require.Equal(t, legacy.Files[repository][tunnel+"remoteapps.yaml"], files[tunnel+"remoteapps.yaml"])
+	require.Contains(t, files, platform+"federation/remoteapps.yaml")
+	require.NotContains(t, files, tunnel+"remoteapps.yaml")
+	require.Equal(t, legacy.Files[repository][platform+"federation/remoteapps.yaml"], files[platform+"federation/remoteapps.yaml"])
 	require.Equal(t, legacy.Files[repository][platform+"federation/kustomization.yaml"], files[platform+"federation/kustomization.yaml"])
 	require.Equal(t, legacy.Files[render.TeleportFleet], standalone.Files[render.TeleportFleet])
+}
+
+func TestNestedFederationSecretsKeepManifestsAndPeerValues(t *testing.T) {
+	input, secrets := loadInput(t, shapeHubPrivateTarget)
+	legacy, err := Render(input, secrets, render.ModeCommit)
+	require.NoError(t, err)
+	input["installation"].(map[string]any)["nestedFederationSecrets"] = true
+	nested, err := Render(input, secrets, render.ModeCommit)
+	require.NoError(t, err)
+
+	const repository = render.Repository("giantswarm/giantswarm-management-clusters")
+	const platform = "management-clusters/gopher/extras/agent-platform/"
+	for _, credential := range []string{"dex-client-federation-burrow-secret.yaml", "burrow-token-exchange-credentials.yaml"} {
+		oldPath := platform + "secrets/" + credential
+		newPath := platform + "federation/secrets/" + credential
+		require.NotContains(t, nested.Files[repository], oldPath)
+		require.Contains(t, nested.Files[repository], newPath)
+		require.Equal(t, legacy.Files[repository][oldPath], nested.Files[repository][newPath])
+		require.Contains(t, string(nested.Files[repository][platform+"federation/secrets/kustomization.yaml"].Content), credential)
+	}
+	require.Contains(t, string(nested.Files[repository][platform+"federation/kustomization.yaml"].Content), "  - secrets\n")
+	require.Equal(t, legacy.Files[repository][platform+"federation/remoteapps.yaml"], nested.Files[repository][platform+"federation/remoteapps.yaml"])
+	require.Equal(t, legacy.Files[repository][platform+"secrets/muster-broker-clients.yaml"], nested.Files[repository][platform+"secrets/muster-broker-clients.yaml"])
 }
 
 // The registry's hub's broker carries the GitHub grant target with the GitHub
@@ -79,7 +153,7 @@ func TestPrivatePlatformTargetTunnels(t *testing.T) {
 		t.Fatal(err)
 	}
 	tree := result.Tree()
-	remoteapps := string(tree["giantswarm/giantswarm-management-clusters/management-clusters/gopher/extras/agent-platform/tunnelport/remoteapps.yaml"])
+	remoteapps := string(tree["giantswarm/giantswarm-management-clusters/management-clusters/gopher/extras/agent-platform/federation/remoteapps.yaml"])
 	tunnels := string(tree["giantswarm/teleport-fleet/kubernetes/envs/prod/values.yaml"])
 	for _, want := range []string{
 		"  name: agentgateway-burrow\n", "  appName: agentgateway-burrow\n  port: 8080\n  tokenName: agentgateway-burrow-bot-token\n  probe:\n    path: /healthz\n",
@@ -211,7 +285,7 @@ func TestTunnelTokensPerHub(t *testing.T) {
 		t.Fatal(err)
 	}
 	tree := result.Tree()
-	remoteapps := string(tree["giantswarm/giantswarm-management-clusters/management-clusters/warren/extras/agent-platform/tunnelport/remoteapps.yaml"])
+	remoteapps := string(tree["giantswarm/giantswarm-management-clusters/management-clusters/warren/extras/agent-platform/federation/remoteapps.yaml"])
 	tunnels := string(tree["giantswarm/teleport-fleet/kubernetes/envs/prod/values.yaml"])
 	for _, want := range []string{
 		"  appName: dex-marmot\n  port: 5556\n  tokenName: dex-marmot-bot-token-warren\n",

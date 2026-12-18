@@ -3,7 +3,7 @@
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:
-  - ../tunnelport/remoteapps.yaml
+  - remoteapps.yaml
   - ../secrets/dex-client-federation-burrow-secret.yaml
   - ../secrets/dex-client-federation-marmot-secret.yaml
   - ../secrets/burrow-token-exchange-credentials.yaml

@@ -18,6 +18,7 @@ const (
 const (
 	skillManagerValkeyUser   = componentSkillManager
 	skillManagerValkeySecret = "skill-manager-valkey" // #nosec G101 -- a Secret name, not a value
+	modelManagerValkeySecret = "model-manager-valkey" // #nosec G101 -- a Secret name, not a value
 )
 
 // skillManagerRedirectURI is where Dex sends a sign-in at the skill-manager's
@@ -40,9 +41,47 @@ func (in *Input) skillManagerDexClientEntry() render.Map {
 		e("redirectURIs", []string{in.skillManagerRedirectURI()})}
 }
 
-func skillManagerValkeyRefs() []render.Map {
-	return []render.Map{{e("kind", "Secret"), e("name", skillManagerValkeySecret), e("valuesKey", "password"),
-		e("targetPath", "valkey.auth.aclUsers."+skillManagerValkeyUser+".password")}}
+func (in *Input) skillManagerOAuthValues() render.Map {
+	if !in.skillManager() || !holdAdmits(in.Versions.Chart, "4.205.0") {
+		return nil
+	}
+	if hold := in.Versions.Components[componentSkillManager]; hold != "" &&
+		(!componentFloorAtLeast(hold, "0.6.0") || !holdAdmits(hold, "0.6.0")) {
+		return nil
+	}
+	return in.managerOAuthValues(nil, nil)
+}
+
+func (in *Input) managerOAuthValues(authorizationServer, resourceServer render.Map) render.Map {
+	client := in.serverOptions().PrivateClient
+	var values render.Map
+	if client != nil {
+		documents := render.Map{
+			e("enabled", true),
+			e("preRegistered", []render.Map{client.Map()}),
+		}
+		authorizationServer = append(authorizationServer, e("clientIDMetadataDocuments", documents))
+		values = append(values, e("extraEnv", []render.Map{{
+			e("name", "OAUTH_ALLOW_PRIVATE_IP_REDIRECT_URI_HOSTS"),
+			e("value", in.host(componentMuster)),
+		}}))
+	}
+	var oauth render.Map
+	if len(authorizationServer) > 0 {
+		oauth = append(oauth, e("authorizationServer", authorizationServer))
+	}
+	if len(resourceServer) > 0 {
+		oauth = append(oauth, e("resourceServer", resourceServer))
+	}
+	if len(oauth) > 0 {
+		values = append(render.Map{e("oauth", oauth)}, values...)
+	}
+	return values
+}
+
+func managerValkeyRefs(manager, secret string) []render.Map {
+	return []render.Map{{e("kind", "Secret"), e("name", secret), e("valuesKey", "password"),
+		e("targetPath", "valkey.auth.aclUsers."+manager+".password")}}
 }
 
 func (in *Input) skillManagerSecrets(r *render.Result, add func(file string, f render.File)) {
@@ -52,10 +91,14 @@ func (in *Input) skillManagerSecrets(r *render.Result, add func(file string, f r
 	add(skillManagerDexClientSecret+".yaml", render.Secret(skillManagerDexClientSecret, platformNamespace, teamLabels,
 		render.DexClientSecretKey(skillManagerDexClientSecretKey, in.skillManagerDexClientSecretValue())))
 	add(dexClientSecretFile(skillManagerDexClient), dexClientSecret(skillManagerDexClient, in.skillManagerDexClientSecretValue()))
-	password := in.generated("password", "skill-manager-valkey-password", render.Alphanumeric, 32)
-	revisionName := in.generatedName("skill-manager-valkey-revision")
+	in.managerValkeySecrets(r, add, skillManagerValkeySecret)
+}
+
+func (in *Input) managerValkeySecrets(r *render.Result, add func(file string, f render.File), secret string) {
+	password := in.generated("password", secret+"-password", render.Alphanumeric, 32)
+	revisionName := in.generatedName(secret + "-revision")
 	revision := render.GeneratedKey(revisionKey, revisionName, render.Alphanumeric, revisionLength)
 	r.Revision(revisionName, password, revision)
-	add(skillManagerValkeySecret+".yaml", render.Secret(skillManagerValkeySecret, platformNamespace, teamLabels, password))
-	add(skillManagerValkeySecret+"-flux.yaml", render.Secret(skillManagerValkeySecret, fluxNamespace, teamLabels, password, revision))
+	add(secret+".yaml", render.Secret(secret, platformNamespace, teamLabels, password))
+	add(secret+"-flux.yaml", render.Secret(secret, fluxNamespace, teamLabels, password, revision))
 }

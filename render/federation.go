@@ -160,11 +160,11 @@ func TunnelDexValues(connectors []FederatedConnector) Map {
 // ConnectorSecret is the target's Secret of connector in Dex's namespace: the
 // hub's client id in plaintext and the generated secret, peered with the hub's
 // Dex-side Secret of the client (HubFederationSecret).
-func ConnectorSecret(connector, hub, target string) (string, File) {
-	value := FederationSecretName(hub, target)
+func ConnectorSecret(connector string, hub HubConnector, target string) (string, File) {
+	value := FederationSecretName(hub.Hub, target)
 	f := Secret(ConnectorSecretName(connector), DexNamespace, nil,
 		GeneratedKey(connectorClientSecretKey, value, Base64, 32)).
-		Peered(value, Peer{Installation: hub, Path: PlatformSecretsPath(hub, DexClientSecretFile(FederationClient(target)))})
+		Peered(value, Peer{Installation: hub.Hub, Path: FederationSecretsPath(hub.Hub, DexClientSecretFile(FederationClient(target)), hub.NestedFederationSecrets)})
 	return ConnectorSecretFile(connector), f
 }
 

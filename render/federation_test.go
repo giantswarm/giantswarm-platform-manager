@@ -3,6 +3,8 @@ package render
 import (
 	"strings"
 	"testing"
+
+	"github.com/stretchr/testify/require"
 )
 
 // The two sides of a federation login share one generated value: the hub's
@@ -10,8 +12,8 @@ import (
 // Secret, each naming the other's file as its peer, so a plan never draws
 // the secret on one side alone.
 func TestFederationSecretsPeerEachOther(t *testing.T) {
-	hubFile, hub := HubFederationSecret("gopher", "plover", "giantswarm-simple-oidc")
-	targetFile, target := ConnectorSecret("giantswarm-simple-oidc", "gopher", "plover")
+	hubFile, hub := HubFederationSecret(gopher, "plover", "giantswarm-simple-oidc")
+	targetFile, target := ConnectorSecret("giantswarm-simple-oidc", HubConnector{Hub: gopher}, "plover")
 	if hubFile != "dex-client-federation-plover-secret.yaml" || targetFile != "dex-connector-giantswarm-simple-oidc-secret.yaml" {
 		t.Fatalf("the files: %s, %s", hubFile, targetFile)
 	}
@@ -25,7 +27,7 @@ func TestFederationSecretsPeerEachOther(t *testing.T) {
 	if h.Peer == nil || *h.Peer != (Peer{Installation: "plover", Path: PlatformSecretsPath("plover", targetFile)}) {
 		t.Errorf("the hub side's peer: %+v", h.Peer)
 	}
-	if g.Peer == nil || *g.Peer != (Peer{Installation: "gopher", Path: PlatformSecretsPath("gopher", hubFile)}) {
+	if g.Peer == nil || *g.Peer != (Peer{Installation: gopher, Path: PlatformSecretsPath(gopher, hubFile)}) {
 		t.Errorf("the target side's peer: %+v", g.Peer)
 	}
 	content := string(target.Content)
@@ -33,6 +35,22 @@ func TestFederationSecretsPeerEachOther(t *testing.T) {
 		if !strings.Contains(content, want) {
 			t.Errorf("the connector Secret lacks %q:\n%s", want, content)
 		}
+	}
+}
+
+func TestNestedHubCredentialPathsAreUsedByBothDexPeers(t *testing.T) {
+	hub := HubConnector{Hub: gopher, NestedFederationSecrets: true}
+	_, connector := ConnectorSecret("giantswarm-simple-oidc", hub, "plover")
+	_, exchange := (ExchangeTarget{Installation: "plover", RegistryHub: hub.Hub, Connectors: []HubConnector{hub}}).Secret(hub.Hub)
+	for _, tt := range []struct {
+		file File
+		path string
+	}{
+		{connector, "dex-client-federation-plover-secret.yaml"},
+		{exchange, "plover-token-exchange-credentials.yaml"},
+	} {
+		require.Len(t, tt.file.Generated, 1)
+		require.Equal(t, &Peer{Installation: hub.Hub, Path: "management-clusters/gopher/extras/agent-platform/federation/secrets/" + tt.path}, tt.file.Generated[0].Peer)
 	}
 }
 

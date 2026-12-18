@@ -12,6 +12,12 @@ import (
 var renamedInputs = []struct{ from, to string }{
 	{"agentManager.skills.appSecretName", "agentManager.skills.github.app.secretName"},
 	{"agentManager.githubTokenExchange.enabled", "agentManager.github.tokenExchange.enabled"},
+	{"modelManager.github.tokenExchange.enabled", "modelManager.github.oauth.tokenExchange.enabled"},
+	{"skillManager.github.tokenExchange.enabled", "skillManager.github.oauth.tokenExchange.enabled"},
+	{"workspaceManager.githubOAuth.provider", "workspaceManager.github.oauth.client.providerName"},
+	{"workspaceManager.githubOAuth.clientID", "workspaceManager.github.oauth.client.id"},
+	{"workspaceManager.githubOAuth.clientSecretRef.name", "workspaceManager.github.oauth.client.secretKeyRef.name"},
+	{"workspaceManager.githubOAuth.clientSecretRef.key", "workspaceManager.github.oauth.client.secretKeyRef.key"},
 }
 
 // droppedInputs are former inputs no current input replaces: the managers'
