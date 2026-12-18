@@ -18,6 +18,10 @@
 #
 # The M numbers are the wave-1 migration list's (M1–M11) and continue removals.yaml's (M30…).
 migrations:
+  - key: extras:agent-platform/federation/remoteapps.yaml
+    reason: "Moved: the RemoteApps live inside the federation inventory with the same Flux ownership · M52"
+  - key: extras:agent-platform/federation/kustomization.yaml resources[remoteapps.yaml]
+    reason: "Moved: the federation inventory includes the RemoteApps from its own directory · M52"
   - key: extras:agent-platform/federation/kustomization.yaml resources[../secrets/dex-client-federation-<name>-secret.yaml]
     reason: "Moved: Flux inventories the login client federation-<name>'s Secret with the hub federation resources · M51"
   - key: extras:agent-platform/federation/kustomization.yaml resources[../secrets/<name>-token-exchange-credentials.yaml]

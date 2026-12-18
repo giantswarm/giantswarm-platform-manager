@@ -55,10 +55,13 @@ const (
 
 // The keys of the choices' documents the refusal cases build.
 const (
-	keyEnabled = "enabled"
-	keyGitHub  = "github"
-	keySkills  = "skills"
-	keySlack   = "slack"
+	keyEnabled      = "enabled"
+	keyGitHub       = "github"
+	keyOAuth        = "oauth"
+	keyClient       = "client"
+	keyClientSecret = "client-secret"
+	keySkills       = "skills"
+	keySlack        = "slack"
 	// keyRepositories is the repositories list of a skills or plans choice.
 	keyRepositories = "repositories"
 	// keyToken and keyMint are the agent-manager skills inputs naming the
@@ -1346,7 +1349,7 @@ func platformPatch(t *testing.T, result *render.Result) string {
 func TestLLMRateLimits(t *testing.T) {
 	limits := []any{
 		map[string]any{keyTokens: 8000000, keyUnit: unitMinutes},
-		map[string]any{"requests": 600, keyUnit: unitMinutes, "burst": 60, "key": `source.unverifiedWorkload.namespace + "/" + source.unverifiedWorkload.serviceAccount`},
+		map[string]any{"requests": 600, keyUnit: unitMinutes, "burst": 60, fieldKey: `source.unverifiedWorkload.namespace + "/" + source.unverifiedWorkload.serviceAccount`},
 	}
 	patchOf := func(t *testing.T, llm map[string]any) string {
 		t.Helper()

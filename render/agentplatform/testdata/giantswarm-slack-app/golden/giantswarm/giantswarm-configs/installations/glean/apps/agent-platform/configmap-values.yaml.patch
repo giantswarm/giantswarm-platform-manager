@@ -60,6 +60,8 @@ components:
         valuesKey: revision
         targetPath: podAnnotations.muster-credentials-revision
   skill-manager:
+    # Held by the input versions.components.skill-manager: a reconcile keeps it; --input versions.components.skill-manager=<version> moves it, an empty value lifts it.
+    versionRange: "0.5.0-rc.2"
     valuesFromRefs:
       - kind: Secret
         name: muster-credentials-revision

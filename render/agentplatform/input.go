@@ -100,7 +100,9 @@ const (
 // registry and the repositories), the fleet policy (policy.yaml) applied to
 // it, and the choices a person makes. The renderer reads nothing else.
 type Input struct {
-	A2AEntry A2AEntry
+	A2AEntry          A2AEntry
+	WorkspaceGitHub   workspaceGitHub
+	WorkspacesEnabled *bool
 	// withoutLogins are the targets whose federation login pair a render
 	// without deferred pairs leaves out (render.Result.WithoutPairs).
 	withoutLogins []string
@@ -150,6 +152,7 @@ type Input struct {
 	AgentManagerCredentialUI    string
 	ClusterManagerTokenExchange bool
 	ModelManagerTokenExchange   bool
+	ModelManagerOAuthSignIn     bool
 	SkillManagerTokenExchange   bool
 	// SkillManagerSources are the skill-manager's skill sources
 	// (skillManager.sources) as the person wrote them, read back from the
@@ -304,6 +307,7 @@ type Installation struct {
 	Provider                string `json:"provider"`
 	Private                 bool   `json:"private"`
 	ChartLine               string `json:"chartLine"`
+	MCPServerMap            bool   `json:"mcpServerMap,omitempty"`
 	MusterClientID          string `json:"musterClientId"`
 	// ClusterIssuer is the cert-manager ClusterIssuer of the installation's
 	// Gateway API hosts, where the record says: the serving slice's models
@@ -323,8 +327,9 @@ type Installation struct {
 	// AgentPlatform says the capability is on record for the installation:
 	// its marker file exists, whoever put it there. False is a fresh enable;
 	// either moves to the chart line the policy declares (selectLine).
-	AgentPlatform        bool `json:"agentPlatform"`
-	StandaloneTunnelport bool `json:"standaloneTunnelport,omitempty"`
+	AgentPlatform           bool `json:"agentPlatform"`
+	StandaloneTunnelport    bool `json:"standaloneTunnelport,omitempty"`
+	NestedFederationSecrets bool `json:"nestedFederationSecrets,omitempty"`
 	// PodCertificateRequest says the cluster serves certificates.k8s.io
 	// PodCertificateRequest, which Agent Substrate needs on the 4 line: the
 	// cluster on record (its App, or its Flux HelmRelease) enables the feature
@@ -728,6 +733,16 @@ func (p *policy) hubExchangeConnectors(inst Installation) (map[string]string, er
 // document is the input document as the schema shapes it.
 type document struct {
 	Installation Installation `json:"installation"`
+	Workspaces   struct {
+		Enabled *bool `json:"enabled"`
+	} `json:"workspaces"`
+	WorkspaceManager struct {
+		GitHub struct {
+			OAuth struct {
+				Client workspaceGitHub `json:"client"`
+			} `json:"oauth"`
+		} `json:"github"`
+	} `json:"workspaceManager"`
 	ModelServing struct {
 		Enabled bool `json:"enabled"`
 	} `json:"modelServing"`
@@ -753,8 +768,15 @@ type document struct {
 	} `json:"skills"`
 	Hive           Hive         `json:"hive"`
 	ClusterManager commitChoice `json:"clusterManager"`
-	ModelManager   commitChoice `json:"modelManager"`
-	AgentManager   struct {
+	ModelManager   struct {
+		commitChoice
+		OAuth struct {
+			DexClient struct {
+				Enabled bool `json:"enabled"`
+			} `json:"dexClient"`
+		} `json:"oauth"`
+	} `json:"modelManager"`
+	AgentManager struct {
 		GitHub struct {
 			TokenExchange struct {
 				Enabled bool `json:"enabled"`
@@ -940,6 +962,11 @@ type commitChoice struct {
 
 type managerGitHubChoice struct {
 	githubApp
+	OAuth struct {
+		TokenExchange struct {
+			Enabled bool `json:"enabled"`
+		} `json:"tokenExchange"`
+	} `json:"oauth"`
 	TokenExchange struct {
 		Enabled bool `json:"enabled"`
 	} `json:"tokenExchange"`
@@ -993,11 +1020,20 @@ func Parse(raw any) (*Input, error) {
 		AgentManagerSkills: d.AgentManager.Skills, SkillManagerSources: d.SkillManager.Sources, SkillManagerAppSecret: d.SkillManager.GitHub.App.SecretName, DefaultAgent: d.DefaultAgent, AgentManagerTokenExchange: d.AgentManager.GitHub.TokenExchange.Enabled, AgentManagerCredentialUI: d.AgentManager.Credentials.UIURL, Versions: d.Versions, ContextBots: d.KlausGateway.Slack.ContextBotIDs, ContextBotsComment: d.KlausGateway.Slack.ContextBotIDsComment, ContextBotNames: d.KlausGateway.Slack.ContextBotNames, ContextBotNamesComment: d.KlausGateway.Slack.ContextBotNamesComment, SlashCommand: d.KlausGateway.Slack.SlashCommand, SlashCommandComment: d.KlausGateway.Slack.SlashCommandComment, Gateway: pol.gateway(d.Installation), Teleport: pol.Federation.Teleport, SourceInterval: pol.Flux.SourceInterval,
 		ReleaseCandidates: pol.releaseCandidates(d.Installation)}
 	in.ClusterManagerTokenExchange = d.ClusterManager.GitHub.TokenExchange.Enabled
+	in.WorkspaceGitHub = d.WorkspaceManager.GitHub.OAuth.Client
+	in.WorkspacesEnabled = d.Workspaces.Enabled
 	in.MusterSessionCatalogueTTL = d.Muster.SessionCatalogueTTL
 	in.A2AEntry = d.KlausGateway.A2AServer
 	slices.SortFunc(in.A2AEntry.Applications, func(left, right A2AApplication) int { return strings.Compare(left.ID, right.ID) })
-	in.ModelManagerTokenExchange = d.ModelManager.GitHub.TokenExchange.Enabled
-	in.SkillManagerTokenExchange = d.SkillManager.GitHub.TokenExchange.Enabled
+	in.ModelManagerTokenExchange = d.ModelManager.GitHub.OAuth.TokenExchange.Enabled
+	in.ModelManagerOAuthSignIn = d.ModelManager.OAuth.DexClient.Enabled
+	if in.ModelManagerOAuthSignIn && !in.modelManager() {
+		return nil, fmt.Errorf("%w: modelManager.oauth.dexClient.enabled requires Agent Platform chart line 4", ErrInput)
+	}
+	if in.ModelManagerOAuthSignIn && in.ModelManagerTokenExchange {
+		return nil, fmt.Errorf("%w: modelManager.oauth.dexClient.enabled requires modelManager.github.oauth.tokenExchange.enabled=false", ErrInput)
+	}
+	in.SkillManagerTokenExchange = d.SkillManager.GitHub.OAuth.TokenExchange.Enabled
 	if in.Components, err = pol.components(in.Installation); err != nil {
 		return nil, err
 	}
@@ -1021,6 +1057,9 @@ func Parse(raw any) (*Input, error) {
 	in.Governance.withoutPlatformServers()
 	in.InlineApproval = d.InlineApproval.Enabled
 	in.CredentialAPI = d.CredentialAPI
+	if err := in.checkMCPServerMap(); err != nil {
+		return nil, err
+	}
 	in.selectLine(pol.targetLine(in.Installation))
 	if err := in.checkRecord(); err != nil {
 		return nil, err
@@ -1161,6 +1200,9 @@ func (in *Input) checkRecord() error {
 		return err
 	}
 	if err := in.validateAdditionalManagerGrants(); err != nil {
+		return err
+	}
+	if err := in.validateWorkspaceGitHub(); err != nil {
 		return err
 	}
 	if in.SessionIdleTTL != "" && in.Installation.ChartLine != lineFour {
