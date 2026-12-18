@@ -100,7 +100,9 @@ const (
 // registry and the repositories), the fleet policy (policy.yaml) applied to
 // it, and the choices a person makes. The renderer reads nothing else.
 type Input struct {
-	A2AEntry A2AEntry
+	A2AEntry          A2AEntry
+	WorkspaceGitHub   workspaceGitHub
+	WorkspacesEnabled *bool
 	// withoutLogins are the targets whose federation login pair a render
 	// without deferred pairs leaves out (render.Result.WithoutPairs).
 	withoutLogins []string
@@ -730,6 +732,12 @@ func (p *policy) hubExchangeConnectors(inst Installation) (map[string]string, er
 // document is the input document as the schema shapes it.
 type document struct {
 	Installation Installation `json:"installation"`
+	Workspaces   struct {
+		Enabled *bool `json:"enabled"`
+	} `json:"workspaces"`
+	WorkspaceManager struct {
+		GitHubOAuth workspaceGitHub `json:"githubOAuth"`
+	} `json:"workspaceManager"`
 	ModelServing struct {
 		Enabled bool `json:"enabled"`
 	} `json:"modelServing"`
@@ -995,6 +1003,8 @@ func Parse(raw any) (*Input, error) {
 		AgentManagerSkills: d.AgentManager.Skills, SkillManagerSources: d.SkillManager.Sources, SkillManagerAppSecret: d.SkillManager.GitHub.App.SecretName, DefaultAgent: d.DefaultAgent, AgentManagerTokenExchange: d.AgentManager.GitHub.TokenExchange.Enabled, AgentManagerCredentialUI: d.AgentManager.Credentials.UIURL, Versions: d.Versions, ContextBots: d.KlausGateway.Slack.ContextBotIDs, ContextBotsComment: d.KlausGateway.Slack.ContextBotIDsComment, ContextBotNames: d.KlausGateway.Slack.ContextBotNames, ContextBotNamesComment: d.KlausGateway.Slack.ContextBotNamesComment, SlashCommand: d.KlausGateway.Slack.SlashCommand, SlashCommandComment: d.KlausGateway.Slack.SlashCommandComment, Gateway: pol.gateway(d.Installation), Teleport: pol.Federation.Teleport, SourceInterval: pol.Flux.SourceInterval,
 		ReleaseCandidates: pol.releaseCandidates(d.Installation)}
 	in.ClusterManagerTokenExchange = d.ClusterManager.GitHub.TokenExchange.Enabled
+	in.WorkspaceGitHub = d.WorkspaceManager.GitHubOAuth
+	in.WorkspacesEnabled = d.Workspaces.Enabled
 	in.MusterSessionCatalogueTTL = d.Muster.SessionCatalogueTTL
 	in.A2AEntry = d.KlausGateway.A2AServer
 	slices.SortFunc(in.A2AEntry.Applications, func(left, right A2AApplication) int { return strings.Compare(left.ID, right.ID) })
@@ -1166,6 +1176,9 @@ func (in *Input) checkRecord() error {
 		return err
 	}
 	if err := in.validateAdditionalManagerGrants(); err != nil {
+		return err
+	}
+	if err := in.validateWorkspaceGitHub(); err != nil {
 		return err
 	}
 	if in.SessionIdleTTL != "" && in.Installation.ChartLine != lineFour {

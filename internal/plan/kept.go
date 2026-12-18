@@ -88,6 +88,28 @@ func keepSubtrees(ren, cur *yaml.Node, paths []string, kept *[]Kept) {
 	}
 }
 
+func keepWorkspaceManagerValues(ren, cur *yaml.Node, kept *[]Kept) {
+	const manager = "workspace-manager"
+	var parents []string
+	if at(ren, "workspaces", "enabled") != nil {
+		parents = append(parents, "workspaces")
+	}
+	if at(ren, manager, "githubOAuth", "provider") != nil {
+		parents = append(parents, manager, manager+".oauth")
+	}
+	var paths []string
+	for _, path := range parents {
+		parent := at(cur, strings.Split(path, ".")...)
+		if parent == nil || parent.Kind != yaml.MappingNode {
+			continue
+		}
+		for i := 0; i+1 < len(parent.Content); i += 2 {
+			paths = append(paths, path+"."+parent.Content[i].Value)
+		}
+	}
+	keepSubtrees(ren, cur, paths, kept)
+}
+
 // mappingAt is the mapping under the key path keys in ren, each mapping on
 // the way that ren lacks created where the record's mapping cur has its key
 // (insert), with the record's key node and its comments; nil where a key on

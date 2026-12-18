@@ -259,6 +259,43 @@ func TestKeepSubtreesLeavesTheRendersOwnKeyAndAPathThroughAScalar(t *testing.T) 
 	}
 }
 
+func TestKeepWorkspaceManagerValues(t *testing.T) {
+	current := []byte(`workspace-manager:
+  providers:
+    - name: github
+  muster:
+    mcpServer:
+      auth:
+        requiredAudiences: [dex-k8s-authenticator]
+  oauth:
+    trustedAudiences: [legacy-client]
+    encryptionKey:
+      secretKeyRef:
+        name: workspace-manager-oauth
+`)
+	rendered := []byte(`workspace-manager:
+  githubOAuth:
+    provider: github
+  oauth:
+    encryptionKey:
+      secretKeyRef:
+        name: workspace-manager-oauth
+`)
+	out, _, err := keepAudiences(rendered, current)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, values, err := mapping(out)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, path := range []string{"providers", "muster.mcpServer.auth.requiredAudiences", "oauth.trustedAudiences", "oauth.encryptionKey.secretKeyRef.name"} {
+		if at(values, append([]string{"workspace-manager"}, strings.Split(path, ".")...)...) == nil {
+			t.Errorf("workspace-manager.%s is missing from the merged values", path)
+		}
+	}
+}
+
 func TestKeptPlatformKeysReadTheDefinition(t *testing.T) {
 	for _, want := range []string{"muster.muster.oauth.server.trustedIssuers", "muster.muster.oauth.server.dex.connectorId", "muster.muster.oauth.server.providerTokenRefreshThreshold", "kagent.controller.nodeSelector", "postgres.affinity", "postgres.databases", "kagent.controller.volumes", "kagent.harnesses", "components.toolchain-manager", "toolchain-manager", "kagent.controller.sessionToolImageEgressOrigins", "agent-manager.agentChart", "components.default-agent.versionRange", "agentManager.migration", "agentgateway.topologySpreadConstraints", "kagent.substrateWorkerPool.template.tolerations", "kagent.config.runtimeDefaults"} {
 		if !slices.Contains(keptPlatformKeys, want) {
