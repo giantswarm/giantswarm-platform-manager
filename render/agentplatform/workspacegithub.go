@@ -13,12 +13,12 @@ const (
 )
 
 type workspaceGitHub struct {
-	Provider        string `json:"provider"`
-	ClientID        string `json:"clientID"`
+	Provider        string `json:"providerName"`
+	ClientID        string `json:"id"`
 	ClientSecretRef struct {
 		Name string `json:"name"`
 		Key  string `json:"key"`
-	} `json:"clientSecretRef"`
+	} `json:"secretKeyRef"`
 }
 
 func (in *Input) workspaceGitHubEnabled() bool {
@@ -29,7 +29,7 @@ func (in *Input) validateWorkspaceGitHub() error {
 	if !in.workspaceGitHubEnabled() {
 		return nil
 	}
-	const input = "workspaceManager.githubOAuth"
+	const input = "workspaceManager.github.oauth.client"
 	if in.Installation.ChartLine != lineFour || !in.kagent() || in.WorkspacesEnabled == nil || !*in.WorkspacesEnabled {
 		return refuse(input + " requires workspaces enabled with kagent on the 4 chart line")
 	}
@@ -40,7 +40,7 @@ func (in *Input) validateWorkspaceGitHub() error {
 		return refuse(input + " requires a workspace-manager version floor of " + workspaceManagerGrantFloor + " or later")
 	}
 	if in.WorkspaceGitHub.ClientID == "" || in.WorkspaceGitHub.ClientSecretRef.Name == "" || in.WorkspaceGitHub.ClientSecretRef.Key == "" {
-		return refuse(input + " requires clientID and clientSecretRef.name and .key")
+		return refuse(input + " requires id and secretKeyRef.name and .key")
 	}
 	return nil
 }

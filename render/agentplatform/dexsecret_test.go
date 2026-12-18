@@ -78,3 +78,58 @@ func TestConfidentialClientSecretIsAlphanumeric(t *testing.T) {
 		require.Truef(t, found, "no declaration of %s", name)
 	}
 }
+
+func TestModelManagerOAuthSignInRegistersDexClient(t *testing.T) {
+	input, secrets := loadInput(t, shapeGiantswarmSlackApp)
+	input["modelManager"] = map[string]any{keyOAuth: map[string]any{"dexClient": map[string]any{keyEnabled: true}}}
+	platform, err := Parse(input)
+	require.NoError(t, err)
+	require.True(t, platform.ModelManagerOAuthSignIn)
+	result, err := Render(input, secrets, render.ModeCommit)
+	require.NoError(t, err)
+
+	var secretPaths []string
+	var storagePaths []string
+	generated := platform.generatedName("model-manager-dex-client-secret")
+	storagePassword := platform.generatedName(modelManagerValkeySecret + "-password")
+	for _, files := range result.Files {
+		for path, file := range files {
+			for _, value := range file.Generated {
+				if value.Name == generated {
+					secretPaths = append(secretPaths, path[strings.LastIndex(path, "/")+1:])
+				}
+				if value.Name == storagePassword {
+					storagePaths = append(storagePaths, path[strings.LastIndex(path, "/")+1:])
+				}
+			}
+		}
+	}
+	require.ElementsMatch(t, []string{"model-manager-dex-client.yaml", "dex-client-model-manager-secret.yaml"}, secretPaths)
+	require.ElementsMatch(t, []string{"model-manager-valkey.yaml", "model-manager-valkey-flux.yaml"}, storagePaths)
+
+	var dexValues, platformValues string
+	for path, content := range result.Tree() {
+		switch {
+		case strings.HasSuffix(path, "apps/dex-app/configmap-values.yaml.patch"):
+			dexValues = string(content)
+		case strings.HasSuffix(path, "apps/agent-platform/configmap-values.yaml.patch"):
+			platformValues = string(content)
+		}
+	}
+	require.Contains(t, dexValues, "https://"+platform.host(componentModelManager)+"/oauth/callback")
+	require.Contains(t, dexValues, "name: dex-client-model-manager")
+	require.Contains(t, strings.SplitN(dexValues, "extraStaticClients:", 2)[0], "- model-manager")
+	require.Contains(t, platformValues, "resourceServer:\n      requireResourceAccessTokens: true")
+	require.Contains(t, platformValues, "targetPath: valkey.auth.aclUsers.model-manager.password")
+	require.Contains(t, platformValues, "targetPath: podAnnotations.model-manager-valkey-revision")
+}
+
+func TestModelManagerOAuthSignInRejectsGitHubTokenExchange(t *testing.T) {
+	input, _ := loadInput(t, shapeGiantswarmSlackApp)
+	input["modelManager"] = map[string]any{
+		"oauth":   map[string]any{"dexClient": map[string]any{keyEnabled: true}},
+		keyGitHub: map[string]any{"tokenExchange": map[string]any{keyEnabled: true}},
+	}
+	_, err := Parse(input)
+	require.ErrorContains(t, err, "modelManager.github.oauth.tokenExchange.enabled=false")
+}

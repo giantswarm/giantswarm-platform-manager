@@ -293,8 +293,12 @@ func (in *Input) configmapPatch() render.Map {
 		components = withValuesFromRefs(components, componentCredentialAPI, revisionRefs(credentialAPIRevisionSecret, credentialAPIRevisionAnnotation))
 	}
 	if in.skillManager() {
-		components = withValuesFromRefs(components, componentValkey, skillManagerValkeyRefs())
+		components = withValuesFromRefs(components, componentValkey, managerValkeyRefs(componentSkillManager, skillManagerValkeySecret))
 		components = withValuesFromRefs(components, componentSkillManager, revisionRefs(skillManagerValkeySecret, "podAnnotations.skill-manager-valkey-revision"))
+	}
+	if in.ModelManagerOAuthSignIn {
+		components = withValuesFromRefs(components, componentValkey, managerValkeyRefs(componentModelManager, modelManagerValkeySecret))
+		components = withValuesFromRefs(components, componentModelManager, revisionRefs(modelManagerValkeySecret, "podAnnotations.model-manager-valkey-revision"))
 	}
 	if in.workspaceGitHubEnabled() {
 		components = withValuesFromRefs(components, componentValkey, workspaceValkeyRefs())
@@ -387,6 +391,9 @@ func (in *Input) configmapPatch() render.Map {
 	}
 	if in.skillManager() {
 		users = append(users, e(skillManagerValkeyUser, render.Map{e("permissions", "resetchannels -@all")}))
+	}
+	if in.ModelManagerOAuthSignIn {
+		users = append(users, e(componentModelManager, render.Map{e("permissions", "resetchannels -@all")}))
 	}
 	if in.workspaceGitHubEnabled() {
 		users = append(users, e(workspaceManager, render.Map{e("permissions", "resetchannels -@all")}))
@@ -691,6 +698,9 @@ func (in *Input) dexPatch() render.Map {
 		// credential-api asks for the person's Kubernetes token in its own sign-in.
 		peers = append(peers, componentCredentialAPI)
 	}
+	if in.ModelManagerOAuthSignIn {
+		peers = append(peers, componentModelManager)
+	}
 	if len(peers) > 0 {
 		static = append(static, e("dexK8SAuthenticator", render.Map{e("trustedPeers", peers)}))
 	}
@@ -705,6 +715,13 @@ func (in *Input) dexPatch() render.Map {
 	}
 	if in.skillManager() {
 		extra = append(extra, in.skillManagerDexClientEntry())
+	}
+	if in.ModelManagerOAuthSignIn {
+		extra = append(extra, render.Map{
+			e("id", componentModelManager), e("name", componentModelManager),
+			e("secretRef", dexClientRef(componentModelManager)),
+			e("redirectURIs", []string{"https://" + in.host(componentModelManager) + "/oauth/callback"}),
+		})
 	}
 	if in.workspaceGitHubEnabled() {
 		extra = append(extra, in.workspaceDexClientEntry())
@@ -937,6 +954,9 @@ func (in *Input) platformExtras(r *render.Result, repo render.Repository, dir st
 		if in.skillManager() {
 			watched = append(watched, skillManagerValkeySecret)
 		}
+		if in.ModelManagerOAuthSignIn {
+			watched = append(watched, modelManagerValkeySecret)
+		}
 		if in.workspaceGitHubEnabled() {
 			watched = append(watched, workspaceValkeySecret)
 		}
@@ -1001,6 +1021,13 @@ func (in *Input) platformExtras(r *render.Result, repo render.Repository, dir st
 	}
 	add(dexClientSecretFile("muster"), dexClientSecret("muster", in.generatedName("muster-dex-client-secret")))
 	in.skillManagerSecrets(r, add)
+	if in.ModelManagerOAuthSignIn {
+		valueName := in.generatedName("model-manager-dex-client-secret")
+		add("model-manager-dex-client.yaml", render.Secret("model-manager-dex-client", platformNamespace, team,
+			render.DexClientSecretKey("dex-client-secret", valueName)))
+		add(dexClientSecretFile(componentModelManager), dexClientSecret(componentModelManager, valueName))
+		in.managerValkeySecrets(r, add, modelManagerValkeySecret)
+	}
 	if in.workspaceGitHubEnabled() {
 		in.workspaceGitHubSecrets(add)
 	}

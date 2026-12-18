@@ -13,17 +13,27 @@ func TestWorkspaceGitHubProvisioning(t *testing.T) {
 	input["workspaces"] = map[string]any{keyEnabled: true}
 	input["workspaceManager"] = map[string]any{
 		"githubOAuth": map[string]any{
-			"provider":        "github",
+			"provider":        gsGitHub,
 			"clientID":        "github-client-id",
-			"clientSecretRef": map[string]any{fieldName: "github-app-credentials", "key": "client-secret"},
+			"clientSecretRef": map[string]any{fieldName: "github-app-credentials", fieldKey: keyClientSecret},
 		},
 	}
 	input["versions"] = map[string]any{
 		keyChart:      workspaceGrantChartFloor,
 		keyComponents: map[string]any{workspaceManager: workspaceManagerGrantFloor},
 	}
+	legacy, err := Parse(input)
+	require.NoError(t, err)
+	input["workspaceManager"] = map[string]any{
+		keyGitHub: map[string]any{keyOAuth: map[string]any{keyClient: map[string]any{
+			"providerName": gsGitHub, "id": "github-client-id",
+			"secretKeyRef": map[string]any{fieldName: "github-app-credentials", fieldKey: keyClientSecret},
+		}}},
+	}
+
 	resolved, err := Parse(input)
 	require.NoError(t, err)
+	require.Equal(t, legacy.WorkspaceGitHub, resolved.WorkspaceGitHub)
 	result, err := Render(input, supplied, render.ModeCommit)
 	require.NoError(t, err)
 
