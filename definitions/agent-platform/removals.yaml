@@ -597,7 +597,8 @@ removals:
     kind: kept
     reason: >-
       Kept: toolchain-manager carries this installation's own source owners and agents GitHub App install link; the block stays with the
-      toolchains switch until the definition takes them as a choice
+      toolchains switch until the definition takes them as a choice. With toolchainManager.github.oauth.client the definition renders the
+      GitHub client and keeps every other key of the block
   - key: configmap:kagent.controller.sessionToolImageEgressOrigins
     kind: kept
     reason: >-

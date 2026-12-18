@@ -155,7 +155,12 @@ type Input struct {
 	ModelManagerOAuthSignIn     bool
 	modelManagerGitHubClient    githubOAuthClient
 	skillManagerGitHubClient    githubOAuthClient
-	SkillManagerTokenExchange   bool
+	// toolchainManagerGitHubClient is the GitHub App OAuth client whose
+	// grants toolchain-manager holds for each person
+	// (toolchainManager.github.oauth.client), read back from the configmap
+	// patch on record.
+	toolchainManagerGitHubClient githubOAuthClient
+	SkillManagerTokenExchange    bool
 	// SkillManagerSources are the skill-manager's skill sources
 	// (skillManager.sources) as the person wrote them, read back from the
 	// configmap patch on record.
@@ -794,6 +799,13 @@ type document struct {
 		Sources []SkillSource       `json:"sources"`
 		GitHub  managerGitHubChoice `json:"github"`
 	} `json:"skillManager"`
+	ToolchainManager struct {
+		GitHub struct {
+			OAuth struct {
+				Client githubOAuthClient `json:"client"`
+			} `json:"oauth"`
+		} `json:"github"`
+	} `json:"toolchainManager"`
 	KlausGateway struct {
 		A2AServer A2AEntry `json:"a2aServer"`
 		Slack     struct {
@@ -1042,6 +1054,7 @@ func Parse(raw any) (*Input, error) {
 	}
 	in.SkillManagerTokenExchange = d.SkillManager.GitHub.OAuth.TokenExchange.Enabled
 	in.skillManagerGitHubClient = d.SkillManager.GitHub.OAuth.Client
+	in.toolchainManagerGitHubClient = d.ToolchainManager.GitHub.OAuth.Client
 	if in.Components, err = pol.components(in.Installation); err != nil {
 		return nil, err
 	}
@@ -1211,6 +1224,9 @@ func (in *Input) checkRecord() error {
 		return err
 	}
 	if err := in.validateSkillManagerGitHubClient(); err != nil {
+		return err
+	}
+	if err := in.checkToolchainManagerGitHub(); err != nil {
 		return err
 	}
 	if err := in.validateWorkspaceGitHub(); err != nil {
