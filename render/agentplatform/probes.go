@@ -53,6 +53,9 @@ func (in *Input) probes() []render.Probe {
 		}
 		p = append(p, conditionProbe(platformWorkloadsDimension, featureRuntime, platformNamespace, "Deployment", c.deployment, "Available", conditionTrue))
 	}
+	if in.workspaceGitHubEnabled() {
+		p = append(p, conditionProbe(platformWorkloadsDimension, featureRuntime, platformNamespace, "Deployment", workspaceManager, "Available", conditionTrue))
+	}
 	if in.kagent() {
 		p = append(p,
 			conditionProbe("live-kagent-workloads", featureRuntime, kagentNamespace, "Deployment", "kagent-controller", "Available", conditionTrue),
@@ -269,6 +272,9 @@ func (in *Input) helmReleases() []string {
 	if in.credentialAPI() {
 		names = append(names, componentCredentialAPI)
 	}
+	if in.workspaceGitHubEnabled() {
+		names = append(names, workspaceManager, componentValkey)
+	}
 	for _, s := range servers {
 		names = append(names, s.Name, s.Name+"-valkey")
 	}
@@ -332,6 +338,9 @@ func (in *Input) dexRedirectClients() []dexRedirectClient {
 	}
 	if in.credentialAPI() {
 		clients = append(clients, dexRedirectClient{id: componentCredentialAPI, redirectURI: in.credentialAPIRedirectURI()})
+	}
+	if in.workspaceGitHubEnabled() {
+		clients = append(clients, dexRedirectClient{id: workspaceManager, redirectURI: in.workspaceIssuer() + "/oauth/callback"})
 	}
 	for _, c := range in.confidentialClients() {
 		for _, uri := range c.RedirectURIs {

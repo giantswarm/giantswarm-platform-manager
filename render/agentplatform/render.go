@@ -296,6 +296,13 @@ func (in *Input) configmapPatch() render.Map {
 		components = withValuesFromRefs(components, componentValkey, skillManagerValkeyRefs())
 		components = withValuesFromRefs(components, componentSkillManager, revisionRefs(skillManagerValkeySecret, "podAnnotations.skill-manager-valkey-revision"))
 	}
+	if in.workspaceGitHubEnabled() {
+		components = withValuesFromRefs(components, componentValkey, workspaceValkeyRefs())
+		m = append(m, e(workspaceManager, in.workspaceManagerValues()))
+	}
+	if in.WorkspacesEnabled != nil {
+		m = append(m, e("workspaces", render.Map{e("enabled", *in.WorkspacesEnabled)}))
+	}
 	components = in.componentHolds(components)
 	m = append(m, e("components", components))
 
@@ -380,6 +387,9 @@ func (in *Input) configmapPatch() render.Map {
 	}
 	if in.skillManager() {
 		users = append(users, e(skillManagerValkeyUser, render.Map{e("permissions", "resetchannels -@all")}))
+	}
+	if in.workspaceGitHubEnabled() {
+		users = append(users, e(workspaceManager, render.Map{e("permissions", "resetchannels -@all")}))
 	}
 	m = append(m, e("valkey", render.Map{e("valkey", render.Map{e("auth", render.Map{
 		e("usersExistingSecret", valkeySecret),
@@ -696,6 +706,9 @@ func (in *Input) dexPatch() render.Map {
 	if in.skillManager() {
 		extra = append(extra, in.skillManagerDexClientEntry())
 	}
+	if in.workspaceGitHubEnabled() {
+		extra = append(extra, in.workspaceDexClientEntry())
+	}
 	if in.credentialAPI() {
 		extra = append(extra, render.Map{e("id", componentCredentialAPI), e("name", componentCredentialAPI),
 			e("secretRef", dexClientRef(componentCredentialAPI)),
@@ -924,6 +937,9 @@ func (in *Input) platformExtras(r *render.Result, repo render.Repository, dir st
 		if in.skillManager() {
 			watched = append(watched, skillManagerValkeySecret)
 		}
+		if in.workspaceGitHubEnabled() {
+			watched = append(watched, workspaceValkeySecret)
+		}
 		for _, name := range watched {
 			k.Patches = append(k.Patches, patch{
 				Patch:  strings.TrimRight(render.WatchPatch(name), "\n"),
@@ -985,6 +1001,9 @@ func (in *Input) platformExtras(r *render.Result, repo render.Repository, dir st
 	}
 	add(dexClientSecretFile("muster"), dexClientSecret("muster", in.generatedName("muster-dex-client-secret")))
 	in.skillManagerSecrets(r, add)
+	if in.workspaceGitHubEnabled() {
+		in.workspaceGitHubSecrets(add)
+	}
 	if in.kagent() {
 		proxyKeys := []render.SecretKey{
 			render.ValueKey("client-id", "kagent"),
