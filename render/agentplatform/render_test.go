@@ -729,7 +729,7 @@ func TestRefusals(t *testing.T) {
 		// The meta chart's values schema refuses an additional peer without a namespace.
 		{"an MCP backend's additional peer with an empty namespace", clone(func(m map[string]any) {
 			m["networkPolicy"] = map[string]any{"mcpBackends": map[string]any{"tickets": map[string]any{"namespace": "mcp-tickets", "ports": []any{8080},
-				"additionalPeers": []any{map[string]any{"namespace": "", "matchLabels": map[string]any{"app": "gateway"}}}}}}
+				"additionalPeers": []any{map[string]any{"namespace": "", "matchLabels": map[string]any{keyApp: "gateway"}}}}}}
 		}), secrets, ErrInput, "networkPolicy/mcpBackends/tickets/additionalPeers/0/namespace"},
 		{"MCP backends on the 3 line", mcpBackends("mcp-tickets", 8080), secrets, ErrInput, "networkPolicy.mcpBackends"},
 		{"targets without a broker client", clone(func(m map[string]any) {
