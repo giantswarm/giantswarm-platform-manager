@@ -12,17 +12,8 @@ const (
 	workspaceManagerGrantFloor = "0.20.0-rc.1"
 )
 
-type workspaceGitHub struct {
-	Provider        string `json:"providerName"`
-	ClientID        string `json:"id"`
-	ClientSecretRef struct {
-		Name string `json:"name"`
-		Key  string `json:"key"`
-	} `json:"secretKeyRef"`
-}
-
 func (in *Input) workspaceGitHubEnabled() bool {
-	return in.WorkspaceGitHub.Provider == "github"
+	return in.WorkspaceGitHub.ProviderName == "github"
 }
 
 func (in *Input) validateWorkspaceGitHub() error {
@@ -39,7 +30,7 @@ func (in *Input) validateWorkspaceGitHub() error {
 	if !floorAtLeast(in.Versions.Components[workspaceManager], workspaceManagerGrantFloor) {
 		return refuse(input + " requires a workspace-manager version floor of " + workspaceManagerGrantFloor + " or later")
 	}
-	if in.WorkspaceGitHub.ClientID == "" || in.WorkspaceGitHub.ClientSecretRef.Name == "" || in.WorkspaceGitHub.ClientSecretRef.Key == "" {
+	if in.WorkspaceGitHub.ClientID == "" || in.WorkspaceGitHub.SecretKeyRef.Name == "" || in.WorkspaceGitHub.SecretKeyRef.Key == "" {
 		return refuse(input + " requires id and secretKeyRef.name and .key")
 	}
 	return nil
@@ -65,8 +56,8 @@ func (in *Input) workspaceManagerValues() render.Map {
 		e("audiences", []string{in.Installation.MusterClientID, "dex-k8s-authenticator"}),
 		e("openIDProvider", true), e("acceptedTypHeaders", []string{"", "JWT"})}
 	return render.Map{
-		e("githubOAuth", render.Map{e("provider", app.Provider), e("clientID", app.ClientID),
-			e("clientSecretRef", render.Map{e("name", app.ClientSecretRef.Name), e("key", app.ClientSecretRef.Key)})}),
+		e("githubOAuth", render.Map{e("provider", app.ProviderName), e("clientID", app.ClientID),
+			e("clientSecretRef", render.Map{e("name", app.SecretKeyRef.Name), e("key", app.SecretKeyRef.Key)})}),
 		e("oauth", render.Map{
 			e("encryptionKey", render.Map{e("secretKeyRef", render.Map{e("name", workspaceOAuthSecret), e("key", "encryption-key")})}),
 			e("authorizationServer", render.Map{e("enabled", true), e("issuer", in.workspaceIssuer()), e("openIDProvider", openIDProvider)}),
