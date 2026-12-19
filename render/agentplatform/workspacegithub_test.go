@@ -27,7 +27,7 @@ func TestWorkspaceGitHubProvisioning(t *testing.T) {
 	input["workspaceManager"] = map[string]any{
 		keyGitHub: map[string]any{keyOAuth: map[string]any{keyClient: map[string]any{
 			"providerName": gsGitHub, "id": "github-client-id",
-			"secretKeyRef": map[string]any{fieldName: "github-app-credentials", fieldKey: keyClientSecret},
+			keySecretKeyRef: map[string]any{fieldName: "github-app-credentials", fieldKey: keyClientSecret},
 		}}},
 	}
 

@@ -351,13 +351,18 @@ func (in *Input) configmapPatch() render.Map {
 		m = append(m, e("skillManager", render.Map{e("sources", in.SkillManagerSources)}))
 	}
 	skillManager := in.skillManagerOAuthValues()
-	if in.SkillManagerAppSecret != "" || in.SkillManagerTokenExchange {
+	if in.SkillManagerAppSecret != "" || in.SkillManagerTokenExchange || in.skillManagerGitHubClient.ClientID != "" {
 		github := render.Map{}
 		if in.SkillManagerAppSecret != "" {
 			github = append(github, e("app", render.Map{e("secretName", in.SkillManagerAppSecret)}))
 		}
 		if in.SkillManagerTokenExchange {
 			github = append(github, in.managerGrantValues(componentSkillManager)...)
+		} else if in.skillManagerGitHubClient.ClientID != "" {
+			github = append(github, e("enabled", true))
+		}
+		if app := in.skillManagerGitHubClient; app.ClientID != "" {
+			github = append(github, e("oauth", render.Map{e("client", app.values())}))
 		}
 		skillManager = append(skillManager, e("github", github))
 	}
@@ -717,10 +722,15 @@ func (in *Input) dexPatch() render.Map {
 		extra = append(extra, in.skillManagerDexClientEntry())
 	}
 	if in.ModelManagerOAuthSignIn {
+		issuer := "https://" + in.host(componentModelManager)
+		redirectURIs := []string{issuer + "/oauth/callback"}
+		if in.modelManagerGitHubClient.ClientID != "" {
+			redirectURIs = append(redirectURIs, issuer+"/connect/github")
+		}
 		extra = append(extra, render.Map{
 			e("id", componentModelManager), e("name", componentModelManager),
 			e("secretRef", dexClientRef(componentModelManager)),
-			e("redirectURIs", []string{"https://" + in.host(componentModelManager) + "/oauth/callback"}),
+			e("redirectURIs", redirectURIs),
 		})
 	}
 	if in.workspaceGitHubEnabled() {
