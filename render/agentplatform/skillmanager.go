@@ -8,6 +8,11 @@ import "github.com/giantswarm/giantswarm-platform-manager/render"
 // skillManagerDexClientSecret in the skill-manager's namespace.
 const skillManagerDexClient = componentSkillManager
 
+const (
+	skillManagerGitHubChartFloor = "4.205.0"
+	skillManagerGitHubFloor      = "0.8.0-rc.1"
+)
+
 // skillManagerDexClientSecret holds the skill-manager's Dex client secret
 // under skillManagerDexClientSecretKey, the key helm-mcp-lib reads.
 const (
@@ -36,9 +41,30 @@ func (in *Input) skillManagerDexClientSecretValue() string {
 
 // skillManagerDexClientEntry is the skill-manager's client in the Dex patch.
 func (in *Input) skillManagerDexClientEntry() render.Map {
+	redirectURIs := []string{in.skillManagerRedirectURI()}
+	if in.skillManagerGitHubClient.ClientID != "" {
+		redirectURIs = append(redirectURIs, "https://"+in.host(componentSkillManager)+"/connect/github")
+	}
 	return render.Map{e("id", skillManagerDexClient), e("name", skillManagerDexClient),
 		e("secretRef", dexClientRef(skillManagerDexClient)),
-		e("redirectURIs", []string{in.skillManagerRedirectURI()})}
+		e("redirectURIs", redirectURIs)}
+}
+
+func (in *Input) validateSkillManagerGitHubClient() error {
+	if in.skillManagerGitHubClient.ClientID == "" {
+		return nil
+	}
+	const input = "skillManager.github.oauth.client"
+	if !in.skillManager() || !floorAtLeast(in.Versions.Chart, skillManagerGitHubChartFloor) {
+		return refuse(input + " requires Skill Manager on the 4 chart line and a versions.chart floor of " + skillManagerGitHubChartFloor + " or later")
+	}
+	if !floorAtLeast(in.Versions.Components[componentSkillManager], skillManagerGitHubFloor) {
+		return refuse(input + " requires a skill-manager version floor of " + skillManagerGitHubFloor + " or later")
+	}
+	if in.SkillManagerAppSecret == "" {
+		return refuse(input + " requires skillManager.github.app.secretName for the skills App's installation access")
+	}
+	return nil
 }
 
 func (in *Input) skillManagerOAuthValues() render.Map {
