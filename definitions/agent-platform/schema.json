@@ -123,6 +123,19 @@
             "brokerClientId": {"type": "string", "x-source": "generated", "x-feature": "federation", "x-renders": ["configmap:muster.muster.oauth.server.tokenExchangeBroker.brokerClients.<id>", "configmap:muster.muster.oauth.server.tokenExchangeBroker.clientAudiences.<id>", "extras:agent-platform/secrets/muster-broker-client-credentials.yaml"], "description": "Dex client id of the hub's token-exchange broker client; registered once, read back from the hub's patch afterwards. Required on a hub."}
           }
         },
+        "githubProvider": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["name", "appId"],
+          "x-source": "registry",
+          "x-feature": "tool-access",
+          "x-renders": ["configmap:muster.muster.oauth.server.tokenExchangeBroker.targets.github.grantIssuer", "backstage:app-config:gs.github.muster"],
+          "description": "The first named workspace-manager.providers entry of kind github with values.app.id. Where the portal GitHub grant renders, the broker uses https://github.com/apps/<id> and gs.github.muster names the provider App instead of the server.",
+          "properties": {
+            "name": {"type": "string", "minLength": 1},
+            "appId": {"type": "string", "minLength": 1}
+          }
+        },
         "mcpServers": {
           "type": "array",
           "default": [],
@@ -140,7 +153,7 @@
               "url": {"type": "string", "minLength": 1, "description": "spec.url: where muster reaches the server."},
               "auth": {"type": "string", "enum": ["none", "forward", "exchange", "oauth"], "description": "How muster authenticates to the server, in the agent-platform-mcps chart's words: none; forward, the person's own ID token (auth.forwardToken); exchange, a token exchanged at another Dex (auth.tokenExchange); oauth, a grant at the server's own authorization server (auth.authorizationServer)."},
               "dexTokenEndpoint": {"type": "string", "description": "For exchange: the token endpoint of the Dex the exchange runs at (auth.tokenExchange.dexTokenEndpoint)."},
-              "githubGrant": {"type": "boolean", "default": false, "description": "For oauth: the server holds the person's own GitHub grant (auth.authorizationServer.issuer https://github.com/login/oauth with grantScope subject). On an installation that is neither the registry's hub nor a broker for targets and that hosts its own portal, the broker releases the grant to that portal: muster's broker gets the github grant target and the portal's broker client (backstage), muster trusts this installation's Dex as the issuer of the portal's subject tokens (an issuer on record stays as it is), and the portal's Component gets gs.github on this server, gs.clusterTokenBroker on this muster and the broker client's credentials, their secret drawn once for both Secrets. People connect GitHub on this installation, and the portal holds no GitHub App. The Hive's plans backend reads GitHub through the same server (hive.enabled)."},
+              "githubGrant": {"type": "boolean", "default": false, "description": "For oauth: the server holds the person's own GitHub grant (auth.authorizationServer.issuer https://github.com/login/oauth with grantScope subject). On an installation that is neither the registry's hub nor a broker for targets and that hosts its own portal, the broker releases the grant to that portal: muster's broker gets the github grant target and the portal's broker client (backstage), muster trusts this installation's Dex as the issuer of the portal's subject tokens (an issuer on record stays as it is), and the portal's Component gets gs.github on the provider App where configured, otherwise on this server, gs.clusterTokenBroker on this muster and the broker client's credentials, their secret drawn once for both Secrets. People connect GitHub on this installation, and the portal holds no GitHub App. The Hive's plans backend reads GitHub through the same server (hive.enabled)."},
               "toolPrefix": {"type": "string", "description": "spec.toolPrefix: the prefix muster exposes the server's tools under; empty, the server's name. For a server of muster's namespace the tools are x_<prefix>_<tool>, and the portal's muster blocks (the Hive's backends and gs.github) name the prefix where it differs from the name; for a server outside it, see namespace."},
               "board": {"type": "boolean", "default": false, "description": "The server serves the roadmap board: pro, by muster's type label (metadata.labels muster.giantswarm.io/type: mcp-pro). The Hive's roadmap backend runs its board tools as the signed-in person (hive.enabled)."}
             }
