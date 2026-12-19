@@ -1874,3 +1874,49 @@ func TestVerifyCapabilityInputsCarryTheKeptEntries(t *testing.T) {
 		}
 	}
 }
+
+func TestVerifyGitHubProviderGrant(t *testing.T) {
+	st := newStack(t)
+	fixtures(st.ghs)
+	portal := strings.Replace(portalConfig(hub, alder, birch), "        gs:\n", "        gs:\n          clusterTokenBroker:\n            tokenUrl: https://muster."+hub+".example.test/token\n", 1)
+	st.ghs.addFile(hubMCs, installations.PortalConfigPath(hub), portal)
+	c := st.mcpClient(t, aliceToken)
+	path := installations.AgentPlatformPatchPath(hub)
+	patch, _ := st.ghs.file(hubConfigs, path)
+	patch = strings.Replace(patch, "      server:\n", `      server:
+        tokenExchangeBroker:
+          brokerClients:
+            broker: {}
+`, 1)
+	st.ghs.addFile(hubConfigs, path, patch)
+	args := map[string]any{tools.ArgInputs: kagentEnabled(), tools.ArgContent: true}
+	for _, f := range verifyArgs(t, c, hub, args).Files {
+		if f.Path == path {
+			patch = f.Content
+		}
+	}
+	const legacy = "grantIssuer: https://github.com/login/oauth"
+	if !strings.Contains(patch, legacy) {
+		t.Fatal("missing server grant on hub")
+	}
+	patch += `
+workspace-manager:
+  providers:
+    - {name: other, kind: gitlab, values: {app: {id: 456}}}
+    - {name: incomplete, kind: github}
+    - {name: github, kind: github, values: {app: {id: 123}}}
+`
+	st.ghs.addFile(hubConfigs, path, patch)
+	stale := anyDimension(t, verifyWith(t, c, hub, kagentEnabled()), "token-exchange-broker")
+	if stale.Mark != verify.Drifted || len(stale.Differences) != 1 ||
+		stale.Differences[0].Path != "muster.muster.oauth.server.tokenExchangeBroker.targets.github.grantIssuer" ||
+		stale.Differences[0].Rendered != "https://github.com/apps/123" {
+		t.Fatalf("stale broker %s: %+v", stale.Mark, stale.Differences)
+	}
+	st.ghs.addFile(hubConfigs, path, strings.Replace(patch, legacy, "grantIssuer: https://github.com/apps/123", 1))
+	res := verifyArgs(t, c, hub, args)
+	d := anyDimension(t, res, "token-exchange-broker")
+	if d.Mark != verify.AsDefined {
+		t.Fatalf("broker %s: %+v", d.Mark, d.Differences)
+	}
+}
