@@ -111,7 +111,7 @@ func (in *Input) componentValues(m render.Map) render.Map {
 			authorizationServer := render.Map{e("openIDProvider", render.Map{
 				e("client", render.Map{
 					e("id", componentModelManager),
-					e("secretKeyRef", render.Map{e("name", "model-manager-dex-client"), e("key", "dex-client-secret")}),
+					e("secretKeyRef", render.Map{e("name", managerDexClientSecret(componentModelManager)), e("key", managerDexClientSecretKey)}),
 				}),
 			})}
 			values = in.managerOAuthValues(authorizationServer, render.Map{e("requireResourceAccessTokens", true)})

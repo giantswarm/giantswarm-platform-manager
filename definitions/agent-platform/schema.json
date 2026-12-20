@@ -807,6 +807,56 @@
         }
       }
     },
+    "toolchainManager": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "The toolchain-manager's own GitHub grants. The installation turns the toolchain-manager on by hand (components.toolchain-manager, kept).",
+      "properties": {
+        "github": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "oauth": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "client": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["id", "secretKeyRef"],
+                  "properties": {
+                    "id": {
+                      "type": "string", "minLength": 1, "pattern": "^[A-Za-z0-9_-]+$",
+                      "x-source": "person", "x-feature": "runtime",
+                      "x-readback": {"file": "configmap", "key": "toolchain-manager.github.oauth.client.id"},
+                      "x-renders": ["configmap:toolchain-manager.github.oauth.client.id", "configmap:valkey.valkey.auth.aclUsers.toolchain-manager", "dex-configmap:oidc.extraStaticClients.toolchain-manager"],
+                      "description": "Public client ID of the GitHub App toolchain-manager holds each person's grant of, instead of muster's grant. Sets up the toolchain-manager Dex client, its client Secrets and its own Valkey user, from which the meta chart derives the manager's authorization server and OAuth storage. Needs the 4 chart line, the meta chart release that derives them (none released yet) and toolchain-manager 0.8.0 or later. Read back from the configmap patch on record."
+                    },
+                    "secretKeyRef": {
+                      "type": "object", "additionalProperties": false, "required": ["name", "key"],
+                      "properties": {
+                        "name": {
+                          "type": "string", "minLength": 1, "x-source": "person", "x-feature": "runtime",
+                          "x-readback": {"file": "configmap", "key": "toolchain-manager.github.oauth.client.secretKeyRef.name"},
+                          "x-renders": ["configmap:toolchain-manager.github.oauth.client.secretKeyRef.name"],
+                          "description": "Existing GitHub App Secret in the toolchain-manager namespace."
+                        },
+                        "key": {
+                          "type": "string", "minLength": 1, "x-source": "person", "x-feature": "runtime",
+                          "x-readback": {"file": "configmap", "key": "toolchain-manager.github.oauth.client.secretKeyRef.key"},
+                          "x-renders": ["configmap:toolchain-manager.github.oauth.client.secretKeyRef.key"],
+                          "description": "Key of the GitHub App client secret in the existing Secret."
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "defaultAgent": {
       "type": "object",
       "additionalProperties": false,
