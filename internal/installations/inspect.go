@@ -181,7 +181,8 @@ type Report struct {
 	// the agent-platform values on record turn them on (readWorkspaces): off
 	// where the platform is not on record; nil where the installation or the
 	// values could not be read.
-	Workspaces *Workspaces `json:"workspaces,omitempty"`
+	Workspaces     *Workspaces `json:"workspaces,omitempty"`
+	githubProvider *githubProvider
 }
 
 // Detail is how much of an installation list_installations reads.
@@ -366,7 +367,8 @@ func (r *Report) readWorkspaces(ctx context.Context, read Reader) {
 		r.Workspaces = &Workspaces{}
 		return
 	}
-	ws, err := readWorkspaces(ctx, read, r.Installation)
+	ws, provider, err := readWorkspaces(ctx, read, r.Installation)
+	r.githubProvider = provider
 	switch {
 	case err != nil:
 		r.Errors = append(r.Errors, err.Error())
@@ -572,6 +574,9 @@ func (r Report) Facts() map[string]any {
 	}
 	if r.NestedFederationSecrets {
 		facts["nestedFederationSecrets"] = true
+	}
+	if r.githubProvider != nil {
+		facts["githubProvider"] = r.githubProvider
 	}
 	if r.Registered != nil {
 		facts["mcpServers"], facts["mcpClients"] = r.Registered.Servers, r.Registered.Clients

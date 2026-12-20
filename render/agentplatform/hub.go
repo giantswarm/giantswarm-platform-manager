@@ -39,8 +39,8 @@ const (
 	tunnelportChart  = "oci://gsoci.azurecr.io/charts/giantswarm/tunnelport"
 	tunnelportSemver = ">=1.0.4"
 	// githubGrantTarget is the broker's grant target on the registry's hub
-	// (installation.hub): it releases the person's own GitHub grant — the one
-	// the GitHub MCP servers pin with grantScope subject — to the hub's broker
+	// (installation.hub): it releases the person's own GitHub grant — from the
+	// provider App or the subject-scoped GitHub MCP server — to the hub's broker
 	// client, an access token and its expiry, never the refresh token. The
 	// hub's Dev Portal backs its GitHub auth API with it, so the portal needs
 	// no GitHub App. A customer aggregator brokers for its siblings but holds
@@ -204,7 +204,11 @@ func (in *Input) brokerValues() render.Map {
 	targets := render.Map{}
 	if in.federationBrokers() && in.grantsGitHub() {
 		names = append(names, githubGrantTarget)
-		targets = append(targets, e(githubGrantTarget, render.Map{e("grantIssuer", githubGrantIssuer)}))
+		issuer := githubGrantIssuer
+		if provider := in.Installation.GitHubProvider; provider != nil {
+			issuer = "https://github.com/apps/" + provider.AppID
+		}
+		targets = append(targets, e(githubGrantTarget, render.Map{e("grantIssuer", issuer)}))
 	}
 	for _, t := range in.Installation.Federation.Targets {
 		names = append(names, t.Installation)
