@@ -42,7 +42,7 @@ func TestReadWorkspaces(t *testing.T) {
 			}
 			return c.patch, c.readErr
 		}
-		got, err := readWorkspaces(t.Context(), read, c.inst)
+		got, _, err := readWorkspaces(t.Context(), read, c.inst)
 		if c.wantErr != "" {
 			if err == nil || !strings.HasPrefix(err.Error(), c.wantErr) {
 				t.Errorf("%s: error %v, want one starting %q", c.name, err, c.wantErr)

@@ -307,6 +307,10 @@ type Connectors struct {
 
 // Installation is the record; see the schema for each field.
 type Installation struct {
+	GitHubProvider *struct {
+		Name  string `json:"name"`
+		AppID string `json:"appId"`
+	} `json:"githubProvider,omitempty"`
 	KubernetesUsernameClaim string `json:"kubernetesUsernameClaim,omitempty"`
 	Name                    string `json:"name"`
 	BaseDomain              string `json:"baseDomain"`
