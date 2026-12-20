@@ -221,7 +221,7 @@ func TestPlan(t *testing.T) {
 		"muster-valkey-password (alphanumeric, 32): x, y", "rotates: muster-valkey-password (forced by y) — a new value replaces the one on record in x;",
 		"muster-registration-token (base64, 32): z", "kept: the value on record in z stands, nothing is written", "You supply at commit: kagent.modelKey",
 		"muster-oauth-encryption-key (base64, 32): w", "rotates on request: muster-oauth-encryption-key — a new value replaces the one on record in w;",
-		"kept: the value on record in w stands; secrets/dex-client-muster-secret.yaml#stringData.secret takes it (copy it from w#stringData.dex-client-secret with sops), a Dex client's Secret platformctl installation dex-split writes with the client moved out of the dex-app patch — the manager decrypts nothing, and the commit is refused until it is on record",
+		"kept: the value on record in w stands; secrets/dex-client-muster-secret.yaml#stringData.secret takes it (copy it from w#stringData.dex-client-secret with sops), a Dex client's Secret: once Dex reads it, delete the client's inline secret from the encrypted dex-app patch — the manager decrypts nothing, and the commit is refused until it is on record",
 		"rotates: kagent-cookie-secret (forced by v: the render changes it beyond the keys it lacks) — a new value replaces the one on record in v;",
 		"generated at commit: no file on record holds it, a new value is drawn; pendingIn, the files on record without its key: x: no write, y: no write",
 		"drawn by your vault: no file on record holds it; x#stringData.COOKIE takes a value drawn there (set it with sops; alphanumeric, 32) — the commit rewrites no encrypted file for one key, and is refused until it is on record",
