@@ -108,14 +108,23 @@ func (in *Input) brokerClientSecretKey() render.SecretKey {
 	return in.generated("client-secret", brokerClientSecret, render.Base64, 32)
 }
 
+// Only the portal grant switches to a provider App. Hive still calls tools
+// on the registered server and needs its namespace and tool prefix.
+func (in *Input) portalGitHubMuster() render.Map {
+	if provider := in.Installation.GitHubProvider; provider != nil {
+		return render.Map{e("installation", in.Installation.Name), e("app", provider.Name)}
+	}
+	return in.serverMuster(in.grantServer())
+}
+
 // portalGitHubConfig is the fragment's gs block: the broker at this
 // installation's muster with the portal's client, and GitHub through the
-// grant server, named as the Hive's plans backend names it (serverMuster).
+// provider App or registered server.
 func (in *Input) portalGitHubConfig() render.Map {
 	return render.Map{
 		e("clusterTokenBroker", render.Map{e("clientId", brokerClientIDEnv), e("clientSecret", brokerClientSecretEnv),
 			e("tokenUrl", "https://"+in.host("muster")+"/oauth/token")}),
-		e(gsGitHub, render.Map{e("brokerAudience", githubGrantTarget), e("muster", in.serverMuster(in.grantServer()))}),
+		e(gsGitHub, render.Map{e("brokerAudience", githubGrantTarget), e("muster", in.portalGitHubMuster())}),
 	}
 }
 
