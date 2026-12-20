@@ -27,6 +27,30 @@ func (in *Input) signInManagers() []string {
 	return managers
 }
 
+// klausGatewayValkeyUserChart is the first meta chart that grants
+// klaus-gateway's own Valkey user its keys and logs the gateway in as it
+// (giantswarm/agent-platform#1746). Below it the declared user has no
+// permissions and the gateway stays on the default user.
+const klausGatewayValkeyUserChart = "4.208.0-rc.14"
+
+// klausGatewayValkeyUser says whether klaus-gateway logs in to the platform
+// Valkey as its own user: where it runs, on the 4 line, with no versions.chart
+// hold below klausGatewayValkeyUserChart.
+func (in *Input) klausGatewayValkeyUser() bool {
+	return in.klausGateway() && in.Installation.ChartLine == lineFour && holdAdmits(in.Versions.Chart, klausGatewayValkeyUserChart)
+}
+
+// valkeyUsers are the platform Valkey's clients that log in as their own
+// user of their component's name, its password in managerValkeySecret: the
+// sign-in managers and klaus-gateway, in render order.
+func (in *Input) valkeyUsers() []string {
+	users := in.signInManagers()
+	if in.klausGatewayValkeyUser() {
+		users = append(users, componentKlausGateway)
+	}
+	return users
+}
+
 // managerGitHubClient is the GitHub App OAuth client whose grants the
 // manager holds for each person; a zero ClientID where it holds none.
 func (in *Input) managerGitHubClient(manager string) githubOAuthClient {
