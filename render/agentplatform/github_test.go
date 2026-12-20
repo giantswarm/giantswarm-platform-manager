@@ -4,6 +4,9 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/stretchr/testify/require"
+	"gopkg.in/yaml.v3"
+
 	"github.com/giantswarm/giantswarm-platform-manager/render"
 )
 
@@ -65,5 +68,21 @@ func TestPortalGitHubThroughOwnMuster(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func TestPortalGitHubProviderApp(t *testing.T) {
+	for _, name := range []string{"github", "personal-github"} {
+		input, secrets := loadInput(t, shapePortalGitHubGrant)
+		input["installation"].(map[string]any)["githubProvider"] = map[string]any{fieldName: name, "appId": "123"}
+		result, err := Render(input, secrets, render.ModeCommit)
+		if err != nil {
+			t.Fatal(err)
+		}
+		require.Contains(t, treeFile(t, result, "/apps/agent-platform/configmap-values.yaml.patch"), "github:\n              grantIssuer: https://github.com/apps/123\n")
+		var config, fragment map[string]any
+		require.NoError(t, yaml.Unmarshal([]byte(treeFile(t, result, "/app-config.yaml")), &config))
+		require.NoError(t, yaml.Unmarshal([]byte(str(get(config, "data", portalAppConfigFile))), &fragment))
+		require.Equal(t, map[string]any{"installation": "otter", "app": name}, get(fragment, "gs", "github", "muster"))
 	}
 }
