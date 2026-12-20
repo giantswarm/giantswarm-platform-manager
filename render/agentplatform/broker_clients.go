@@ -3,10 +3,11 @@ package agentplatform
 // A manager's isolated broker client is identified by both its ID and Secret.
 // A fleet client may use the same ID with its own credential Secret.
 var managerBrokerClients = map[string]string{
-	componentAgentManager:   agentManagerBrokerSecret,
-	componentClusterManager: componentClusterManager + "-github-broker",
-	componentModelManager:   componentModelManager + "-github-broker",
-	componentSkillManager:   componentSkillManager + "-github-broker",
+	componentAgentManager:     agentManagerBrokerSecret,
+	componentConnectorManager: connectorManagerBrokerSecret,
+	componentClusterManager:   componentClusterManager + "-github-broker",
+	componentModelManager:     componentModelManager + "-github-broker",
+	componentSkillManager:     componentSkillManager + "-github-broker",
 }
 
 // IsManagerBrokerClient says whether a broker client on record, by its id and
