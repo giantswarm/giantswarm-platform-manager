@@ -292,8 +292,8 @@ func (in *Input) configmapPatch() render.Map {
 		components = withValuesFromRefs(components, componentValkey, credentialAPIValkeyRefs())
 		components = withValuesFromRefs(components, componentCredentialAPI, revisionRefs(credentialAPIRevisionSecret, credentialAPIRevisionAnnotation))
 	}
-	for _, manager := range in.signInManagers() {
-		components = managerValkeyRefs(components, manager)
+	for _, user := range in.valkeyUsers() {
+		components = managerValkeyRefs(components, user)
 	}
 	if in.workspaceGitHubEnabled() {
 		components = withValuesFromRefs(components, componentValkey, workspaceValkeyRefs())
@@ -390,8 +390,8 @@ func (in *Input) configmapPatch() render.Map {
 		// spec.values win over valuesFrom.
 		users = append(users, e(credentialAPIValkeyUser, render.Map{e("permissions", credentialAPIValkeyPermissions)}))
 	}
-	for _, manager := range in.signInManagers() {
-		users = append(users, e(manager, render.Map{e("permissions", managerValkeyPermissions)}))
+	for _, user := range in.valkeyUsers() {
+		users = append(users, e(user, render.Map{e("permissions", managerValkeyPermissions)}))
 	}
 	if in.workspaceGitHubEnabled() {
 		users = append(users, e(workspaceManager, render.Map{e("permissions", managerValkeyPermissions)}))
@@ -942,8 +942,8 @@ func (in *Input) platformExtras(r *render.Result, repo render.Repository, dir st
 		if in.credentialAPI() {
 			watched = append(watched, credentialAPIValkeySecret, credentialAPIRevisionSecret)
 		}
-		for _, manager := range in.signInManagers() {
-			watched = append(watched, managerValkeySecret(manager))
+		for _, user := range in.valkeyUsers() {
+			watched = append(watched, managerValkeySecret(user))
 		}
 		if in.workspaceGitHubEnabled() {
 			watched = append(watched, workspaceValkeySecret)
@@ -1010,6 +1010,9 @@ func (in *Input) platformExtras(r *render.Result, repo render.Repository, dir st
 	add(dexClientSecretFile("muster"), dexClientSecret("muster", in.generatedName("muster-dex-client-secret")))
 	for _, manager := range in.signInManagers() {
 		in.managerSignInSecrets(r, add, manager)
+	}
+	if in.klausGatewayValkeyUser() {
+		in.managerValkeySecrets(r, add, managerValkeySecret(componentKlausGateway))
 	}
 	if in.workspaceGitHubEnabled() {
 		in.workspaceGitHubSecrets(add)
