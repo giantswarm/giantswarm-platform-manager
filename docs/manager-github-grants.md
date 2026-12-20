@@ -13,6 +13,8 @@ The cluster- and skill-manager inputs require an explicit `versions.components.<
 
 GPM generates `<manager>-github-broker` in `agent-platform`, with `client-id` and `client-secret`. Both the manager and muster reference it. The OAuth client Secrets in the table belong to the existing Apps and must already be bound; GPM does not generate App credentials.
 
+For organization connectors, set `connectorManager.enabled=true` with a `versions.components.connector-manager` hold at or above `0.6.0-rc.1`. Set `connectorManager.commit.audience=agent-manager` to enable commit mode on an installation that already has the agent-manager GitHub grant, organization commit mode, and credential-api commit recipients. The chart derives the exchange configuration from the isolated `connector-manager-github-broker` client, whose only audience is the existing agent-manager App grant.
+
 Skill-manager reuses the read-only `giantswarm-agent-skills` App. Its installation credential remains `skillManager.github.app.secretName`, for example `giantswarm-agent-skills-app`, alongside its separate OAuth client reference. Listings withhold private sources without requesting consent; reading or pinning a private skill can request the person's grant.
 
 The rendered `github.enabled` accompanies `github.tokenExchange`; turning the exchange off removes the manager's `github` block, so commit mode is off. No input renders the GitHub App pin, and a former `<manager>.github.enabled` input is dropped when a request or a recorded action is read. Former top-level `githubTokenExchange` values are read as migration inputs and removed from the rendered values.

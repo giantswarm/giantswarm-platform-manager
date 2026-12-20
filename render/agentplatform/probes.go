@@ -275,6 +275,9 @@ func (in *Input) helmReleases() []string {
 	if in.workspaceGitHubEnabled() {
 		names = append(names, workspaceManager, componentValkey)
 	}
+	if in.ConnectorManager.Enabled {
+		names = append(names, componentConnectorManager)
+	}
 	for _, s := range servers {
 		names = append(names, s.Name, s.Name+"-valkey")
 	}

@@ -1068,6 +1068,11 @@ func (in *Input) platformExtras(r *render.Result, repo render.Repository, dir st
 		add(grant.brokerSecret()+".yaml", in.managerBrokerCredentials(grant))
 		r.Revision(revision, in.managerBrokerKey(grant))
 	}
+	if in.ConnectorManager.Commit.Audience != "" {
+		grant := managerGrant{component: componentConnectorManager}
+		add(grant.brokerSecret()+".yaml", in.managerBrokerCredentials(grant))
+		r.Revision(revision, in.managerBrokerKey(grant))
+	}
 	in.componentSecrets(add, secrets)
 	in.credentialAPISecrets(r, add)
 	names := make([]string, 0, len(files))
