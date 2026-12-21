@@ -83,7 +83,7 @@ func (in *Input) probes() []render.Probe {
 	if in.credentialAPI() {
 		// The page's script proves the gateway routes credentials.<domain> to
 		// the service; the sign-in and the page need an operation.
-		p = append(p, httpProbe(credentialAPIPageDimension, featureSecrets, "https://"+in.host("credentials")+"/credentials/app.js", render.Expectation{
+		p = append(p, httpProbe(credentialAPIPageDimension, featureSecrets, CredentialAPIOrigin(in.Installation.BaseDomain)+"/credentials/app.js", render.Expectation{
 			Status: 200, BodyContains: "document.getElementById('confirmation')",
 		}))
 	}

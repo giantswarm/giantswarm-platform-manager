@@ -416,6 +416,10 @@ type PortalInstallationRouting struct {
 	MusterEnabled         bool `json:"musterEnabled"`
 	KagentEnabled         bool `json:"kagentEnabled"`
 	UseAgentgatewayTunnel bool `json:"useAgentgatewayTunnel,omitempty"`
+	// CredentialAPIOrigin is the origin of the installation's credential-api
+	// page (CredentialAPIOrigin) where it runs credential-api on record;
+	// empty elsewhere.
+	CredentialAPIOrigin string `json:"credentialApiOrigin,omitempty"`
 }
 
 // PortalInstallation is an installation a portal shows that runs the agent

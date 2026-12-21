@@ -183,6 +183,9 @@ type Report struct {
 	// values could not be read.
 	Workspaces     *Workspaces `json:"workspaces,omitempty"`
 	githubProvider *githubProvider
+	// credentialAPI says whether the installation runs credential-api on
+	// record (readCredentialAPI); nil where it was not read.
+	credentialAPI *bool
 }
 
 // Detail is how much of an installation list_installations reads.
@@ -354,8 +357,26 @@ func (r *Registry) inspect(ctx context.Context, c *gh.Client, inst Installation,
 	}
 	if rep.Readable {
 		rep.readWorkspaces(ctx, readAs(c))
+		if detail == Full {
+			rep.readCredentialAPI(ctx, readAs(c))
+		}
 	}
 	return rep
+}
+
+// readCredentialAPI fills whether the installation runs credential-api on
+// record: off where the platform is not on record. Unreadable, it stays
+// unknown: derive reads it again for a portal that lists the installation
+// and fails the report there.
+func (r *Report) readCredentialAPI(ctx context.Context, read Reader) {
+	enabled := false
+	if r.enabled(AgentPlatform) {
+		var err error
+		if enabled, err = readCredentialAPI(ctx, read, r.Installation); err != nil {
+			return
+		}
+	}
+	r.credentialAPI = &enabled
 }
 
 // readWorkspaces fills the report's workspaces from the agent-platform values
