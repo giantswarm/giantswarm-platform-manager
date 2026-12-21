@@ -20,6 +20,7 @@ const (
 	keyManagers      = "managers"
 	modelManagerSA   = "system:serviceaccount:model-manager:model-manager"
 	modelPrefix      = "tenant-credential-model-"
+	keyClaimMappings = "apiServerClaimMappings"
 )
 
 // credentialAPIInput is the credential-api shape's input with mutate applied.
@@ -74,6 +75,7 @@ func TestCredentialAPIRefusals(t *testing.T) {
 	}{
 		{"managers without the switch", func(m map[string]any) { managers(m)[keyEnabled] = false }, inputCredentialAPI},
 		{"a chart hold below the release", func(m map[string]any) { m["versions"] = map[string]any{"chart": "~4.186.0"} }, credentialAPIChart},
+		{"an audit log with Secret values", func(m map[string]any) { m["installation"].(map[string]any)["auditsSecretValues"] = true }, "auditPolicy.extraRules"},
 		{"a user that is no ServiceAccount", func(m map[string]any) {
 			managers(m)[keyManagers] = map[string]any{"system:serviceaccount:model-manager": []any{modelPrefix}}
 		}, "system:serviceaccount:model-manager"},
@@ -300,6 +302,46 @@ func TestCredentialAPIPeer(t *testing.T) {
 			require.NoError(t, yaml.Unmarshal(dex.Content, &patch))
 			require.Equal(t, c.peer, slices.Contains(patch.OIDC.StaticClients.Authenticator.TrustedPeers, componentCredentialAPI))
 			require.Equal(t, []string{componentCredentialAPI}, dex.OwnedPeers)
+		})
+	}
+}
+
+// usernameFrom is an API server's claim mapping with usernames from claim.
+func usernameFrom(claim string) map[string]any {
+	return ClaimMappings{Username: PrefixedClaim{Claim: claim}, Groups: PrefixedClaim{Claim: "groups"}}.Input()
+}
+
+// TestCredentialAPIClaimMappings renders the API server's mapping on record
+// where credential-api impersonates people, and leaves the key out where an
+// older chart may refuse it or the record does not say.
+func TestCredentialAPIClaimMappings(t *testing.T) {
+	recorded := &ClaimMappings{Username: PrefixedClaim{Claim: "email", Prefix: "oidc:"}, Groups: PrefixedClaim{Claim: "groups", Prefix: "oidc:"}}
+	cases := []struct {
+		name   string
+		mutate func(m map[string]any)
+		want   *ClaimMappings
+	}{
+		{"on record", func(map[string]any) {}, recorded},
+		{"not on record", func(m map[string]any) { delete(m["installation"].(map[string]any), keyClaimMappings) }, nil},
+		{"a credential-api hold below 0.10.0", func(m map[string]any) {
+			m["versions"] = map[string]any{keyComponents: map[string]any{componentCredentialAPI: ">=0.9.0 <0.10.0"}} //nolint:gosec // a version range, no credential
+		}, nil},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			result, err := Render(credentialAPIInput(t, func(m map[string]any) {
+				m["installation"].(map[string]any)[keyClaimMappings] = recorded.Input()
+				c.mutate(m)
+			}), nil, render.ModeCommit)
+			require.NoError(t, err)
+			var values struct {
+				CredentialAPI struct {
+					ClaimMappings *ClaimMappings `yaml:"claimMappings"`
+				} `yaml:"credential-api"`
+			}
+			patch := result.Files[render.Repository("giantswarm/giantswarm-configs")]["installations/quartz/apps/agent-platform/configmap-values.yaml.patch"]
+			require.NoError(t, yaml.Unmarshal(patch.Content, &values))
+			require.Equal(t, c.want, values.CredentialAPI.ClaimMappings)
 		})
 	}
 }

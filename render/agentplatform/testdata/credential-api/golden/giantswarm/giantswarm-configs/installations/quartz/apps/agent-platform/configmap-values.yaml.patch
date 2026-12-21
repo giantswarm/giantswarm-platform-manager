@@ -133,6 +133,13 @@ clusterManager:
         - matchPattern: '*.blob.core.windows.net'
 credential-api:
   installation: quartz
+  claimMappings:
+    username:
+      claim: email
+      prefix: ""
+    groups:
+      claim: groups
+      prefix: ""
   managers:
     system:serviceaccount:model-manager:model-manager:
       - tenant-credential-model-

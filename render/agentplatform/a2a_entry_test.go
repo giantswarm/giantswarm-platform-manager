@@ -18,7 +18,7 @@ const a2aFieldBaseDomain = "baseDomain"
 func a2aEntryInput(t *testing.T) (map[string]any, map[string]string) {
 	t.Helper()
 	input, secrets := loadInput(t, shapeOrganizationsApply)
-	input["installation"].(map[string]any)["kubernetesUsernameClaim"] = "sub"
+	input["installation"].(map[string]any)[keyClaimMappings] = usernameFrom("sub")
 	input["installation"].(map[string]any)["federation"].(map[string]any)["connectors"] = []any{
 		map[string]any{"hub": portalCaseOwn, "customer": portalTenant, a2aFieldBaseDomain: "gopher.example.com", "first": true},
 	}
@@ -169,13 +169,13 @@ func TestA2AEntryRefusals(t *testing.T) {
 	}{
 		{"implicit RBAC", func(input map[string]any) { delete(input, "tenants") }, "explicit RBAC"},
 		{"email usernames", func(input map[string]any) {
-			input["installation"].(map[string]any)["kubernetesUsernameClaim"] = a2aEmailUsernames
+			input["installation"].(map[string]any)[keyClaimMappings] = usernameFrom(a2aEmailUsernames)
 		}, "or trustAssertedEmail on the issuer"},
 		{"unknown usernames", func(input map[string]any) {
-			delete(input["installation"].(map[string]any), "kubernetesUsernameClaim")
+			delete(input["installation"].(map[string]any), keyClaimMappings)
 		}, "or trustAssertedEmail on the issuer"},
 		{"trusted email still distinct from staff connectors", func(input map[string]any) {
-			input["installation"].(map[string]any)["kubernetesUsernameClaim"] = a2aEmailUsernames
+			input["installation"].(map[string]any)[keyClaimMappings] = usernameFrom(a2aEmailUsernames)
 			a2aChoice(input)["issuers"].([]any)[0].(map[string]any)["trustAssertedEmail"] = true
 			a2aChoice(input)["staffConnectors"] = []any{a2aFixtureConnector}
 		}, "distinct from staffConnectors"},
@@ -218,7 +218,7 @@ func TestA2AEntryPrivateInstallationAllowsDexJWKS(t *testing.T) {
 
 func TestA2AEntryTrustAssertedEmail(t *testing.T) {
 	input, _ := a2aEntryInput(t)
-	input["installation"].(map[string]any)["kubernetesUsernameClaim"] = a2aEmailUsernames
+	input["installation"].(map[string]any)[keyClaimMappings] = usernameFrom(a2aEmailUsernames)
 	a2aChoice(input)["issuers"].([]any)[0].(map[string]any)["trustAssertedEmail"] = true
 	parsed, err := Parse(input)
 	require.NoError(t, err)
