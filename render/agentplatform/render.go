@@ -1014,6 +1014,9 @@ func (in *Input) platformExtras(r *render.Result, repo render.Repository, dir st
 	if in.klausGatewayValkeyUser() {
 		in.managerValkeySecrets(r, add, managerValkeySecret(componentKlausGateway))
 	}
+	if in.musterValkeyUser() {
+		in.managerValkeySecrets(r, add, managerValkeySecret(componentMuster))
+	}
 	if in.workspaceGitHubEnabled() {
 		in.workspaceGitHubSecrets(add)
 	}
