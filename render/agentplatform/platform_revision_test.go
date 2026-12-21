@@ -130,8 +130,14 @@ func TestMusterCredentialsRevision(t *testing.T) {
 				if component == componentValkey && ref["name"] == credentialAPIValkeySecret {
 					continue // credential-api's Valkey password (TestCredentialAPIValkeyUser)
 				}
-				if ref["name"] == skillManagerValkeySecret && (component == componentValkey || component == componentSkillManager) {
+				if ref["name"] == managerValkeySecret(componentSkillManager) && (component == componentValkey || component == componentSkillManager) {
 					continue
+				}
+				if ref["name"] == managerValkeySecret(componentKlausGateway) && (component == componentValkey || component == componentKlausGateway) {
+					continue // klaus-gateway's Valkey user (TestKlausGatewayValkeyUser)
+				}
+				if ref["name"] == managerValkeySecret(componentMuster) && (component == componentValkey || component == componentMuster) {
+					continue // muster's Valkey user (TestMusterValkeyUser)
 				}
 				if ref["kind"] != "Secret" || ref["name"] != musterRevisionSecret || ref["valuesKey"] != revisionKey {
 					t.Errorf("%s: components.%s.valuesFromRefs entry %v", shape, component, ref)

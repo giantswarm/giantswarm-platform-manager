@@ -26,6 +26,10 @@ components:
         name: muster-credentials-revision
         valuesKey: revision
         targetPath: podAnnotations.muster-credentials-revision
+      - kind: Secret
+        name: klaus-gateway-valkey
+        valuesKey: revision
+        targetPath: podAnnotations.klaus-gateway-valkey-revision
   cluster-manager:
     enabled: true
     valuesFromRefs:
@@ -53,6 +57,10 @@ components:
         name: skill-manager-valkey
         valuesKey: password
         targetPath: valkey.auth.aclUsers.skill-manager.password
+      - kind: Secret
+        name: klaus-gateway-valkey
+        valuesKey: password
+        targetPath: valkey.auth.aclUsers.klaus-gateway.password
   model-manager:
     valuesFromRefs:
       - kind: Secret
@@ -278,4 +286,6 @@ valkey:
         default:
           passwordKey: valkey-password
         skill-manager:
+          permissions: resetchannels -@all
+        klaus-gateway:
           permissions: resetchannels -@all
