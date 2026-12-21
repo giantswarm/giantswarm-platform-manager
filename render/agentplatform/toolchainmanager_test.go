@@ -70,7 +70,11 @@ func TestToolchainManagerGitHubClient(t *testing.T) {
 }
 
 func TestToolchainManagerGitHubClientRefusals(t *testing.T) {
+	chart := ToolchainManagerGitHubChart
+	t.Cleanup(func() { ToolchainManagerGitHubChart = chart })
+
 	input, _, _ := toolchainManagerGitHubInput(t)
+	ToolchainManagerGitHubChart = ""
 	_, err := Parse(input)
 	require.ErrorContains(t, err, "none is released yet")
 
