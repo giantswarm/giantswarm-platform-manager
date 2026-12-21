@@ -296,6 +296,47 @@ func TestKeepWorkspaceManagerValues(t *testing.T) {
 	}
 }
 
+func TestKeepToolchainManagerValuesBesideItsGitHubClient(t *testing.T) {
+	current := []byte(`components:
+  toolchain-manager:
+    enabled: true
+toolchain-manager:
+  sourceOwners: [giantswarm]
+  github:
+    appInstallURL: https://github.com/apps/agents/installations/new
+    oauth:
+      client:
+        id: former-client
+`)
+	rendered := []byte(`components:
+  toolchain-manager:
+    valuesFromRefs:
+      - kind: Secret
+        name: toolchain-manager-valkey
+toolchain-manager:
+  github:
+    oauth:
+      client:
+        id: github-toolchain-client
+`)
+	out, _, err := keepAudiences(rendered, current)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, values, err := mapping(out)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, path := range []string{"components.toolchain-manager.enabled", "components.toolchain-manager.valuesFromRefs", "toolchain-manager.sourceOwners", "toolchain-manager.github.appInstallURL"} {
+		if at(values, strings.Split(path, ".")...) == nil {
+			t.Errorf("%s is missing from the merged values", path)
+		}
+	}
+	if n := at(values, "toolchain-manager", "github", "oauth", "client", "id"); n == nil || n.Value != "github-toolchain-client" {
+		t.Errorf("the rendered client is the definition's, got %v", n)
+	}
+}
+
 func TestKeptPlatformKeysReadTheDefinition(t *testing.T) {
 	for _, want := range []string{"muster.muster.oauth.server.trustedIssuers", "muster.muster.oauth.server.dex.connectorId", "muster.muster.oauth.server.providerTokenRefreshThreshold", "kagent.controller.nodeSelector", "postgres.affinity", "postgres.databases", "kagent.controller.volumes", "kagent.harnesses", "components.toolchain-manager", "toolchain-manager", "kagent.controller.sessionToolImageEgressOrigins", "agent-manager.agentChart", "components.default-agent.versionRange", "agentManager.migration", "agentgateway.topologySpreadConstraints", "kagent.substrateWorkerPool.template.tolerations", "kagent.config.runtimeDefaults"} {
 		if !slices.Contains(keptPlatformKeys, want) {
