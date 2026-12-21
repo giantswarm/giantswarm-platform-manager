@@ -10,7 +10,7 @@ require (
 	github.com/fluxcd/pkg/apis/meta v1.40.0
 	github.com/fluxcd/pkg/chartutil v1.37.0
 	github.com/getsops/sops/v3 v3.13.3
-	github.com/giantswarm/gitops-commit v0.24.0
+	github.com/giantswarm/gitops-commit v0.25.0
 	github.com/giantswarm/go-selfupdate v1.7.7
 	github.com/giantswarm/mcp-oauth v1.42.0
 	github.com/giantswarm/mcp-toolkit v0.23.6
