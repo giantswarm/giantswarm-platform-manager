@@ -16,9 +16,9 @@ const inputToolchainManagerGitHubClient = "toolchainManager.github.oauth.client"
 // ToolchainManagerGitHubChart is the first meta chart that derives
 // toolchain-manager's authorization server, OAuth storage and connect route
 // from its Dex client and Valkey user, with a toolchain-manager range from
-// 0.8.0 on, the first that takes github.oauth.client. UNSET until it is cut:
-// while it is unset the input is refused (fail closed); tests set it.
-var ToolchainManagerGitHubChart = ""
+// 0.8.0 on, the first that takes github.oauth.client (giantswarm/agent-platform#1740).
+// While it is empty the input is refused (fail closed); tests set it.
+var ToolchainManagerGitHubChart = "4.208.0-rc.11"
 
 // toolchainManagerGitHub says whether toolchain-manager holds people's GitHub
 // grants itself; checkToolchainManagerGitHub has refused it where it cannot.
