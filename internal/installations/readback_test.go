@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"maps"
 	"reflect"
 	"strings"
 	"testing"
@@ -319,12 +320,16 @@ func TestUnsetNamesThePersonChoicesWithoutAValue(t *testing.T) {
 
 // Defaults is the document the schema's defaults make, installation aside.
 func TestDefaults(t *testing.T) {
+	const commitKey = "commit"
 	got, err := (Capability{Name: AgentPlatform}).Defaults()
 	if err != nil {
 		t.Fatal(err)
 	}
 	// The holds and their reasons, by component: none by default.
 	holds := map[string]any{"muster": "", "valkey": "", "kagent": "", "agent-manager": "", "agent-platform-mcps": "", "klaus-gateway": "", grantClusterManager: "", grantModelManager: "", grantSkillManager: "", "workspace-manager": ""}
+	componentHolds := maps.Clone(holds)
+	componentHolds["connector-manager"] = ""
+	componentHolds["credential-api"] = ""
 	want := map[string]any{"modelServing": map[string]any{keyEnabled: false}, "aiChat": map[string]any{keyEnabled: false, "model": "claude-opus-5", keyProvider: "anthropic"},
 		"scheduling": map[string]any{"singletonsCapacity": "any"}, "networkPolicy": map[string]any{"mcpBackends": map[string]any{}}, "llmRouting": map[string]any{"rateLimits": []any{}, "rateLimitsComment": ""}, "sessions": map[string]any{"idleTTL": ""}, keyInlineApproval: map[string]any{keyEnabled: false}, keySkills: map[string]any{keyRepositories: []any{}},
 		"hive": map[string]any{keyEnabled: false, "plans": map[string]any{keyRepositories: []any{}}, "magazine": map[string]any{"repository": ""},
@@ -338,11 +343,12 @@ func TestDefaults(t *testing.T) {
 		"agentManager": map[string]any{keyCredentials: map[string]any{keyCredentialUI: ""}, keyGitHub: map[string]any{grantExchangeField: map[string]any{keyEnabled: false}}, keySkills: map[string]any{keyRepositories: []any{}, keyGitHub: map[string]any{keyApp: map[string]any{"secretName": ""}}, "gitAuthSecretName": "", "mintGitAuthSecret": false}},
 		"defaultAgent": map[string]any{keyEnabled: true, "modelConfig": ""},
 		"skillManager": map[string]any{"sources": []any{}, keyGitHub: map[string]any{authOAuth: map[string]any{grantExchangeField: map[string]any{keyEnabled: false}}, keyApp: map[string]any{"secretName": ""}}},
-		"versions":     map[string]any{"chart": "", "components": holds, "reasons": map[string]any{"chart": "", "components": holds}}}
+		"versions":     map[string]any{"chart": "", "components": componentHolds, "reasons": map[string]any{"chart": "", "components": holds}}}
 
-	want["organizations"] = map[string]any{keyEnabled: false, "apiHostnames": []any{}, "commit": map[string]any{keyEnabled: false}, "portal": map[string]any{keyEnabled: false}}
+	want["organizations"] = map[string]any{keyEnabled: false, "apiHostnames": []any{}, commitKey: map[string]any{keyEnabled: false}, "portal": map[string]any{keyEnabled: false}}
 	want["governance"] = map[string]any{"mode": "trusted", "governedServers": map[string]any{}}
-	want["credentialApi"] = map[string]any{keyEnabled: false, "managers": map[string]any{}, "commit": map[string]any{"recipients": []any{}}}
+	want["credentialApi"] = map[string]any{keyEnabled: false, "managers": map[string]any{}, commitKey: map[string]any{"recipients": []any{}}}
+	want["connectorManager"] = map[string]any{keyEnabled: false, commitKey: map[string]any{"audience": ""}}
 	want["platformPublicNamespace"] = map[string]any{"changeOver": false, "privateHosts": []any{}}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("defaults %v, want %v", got, want)

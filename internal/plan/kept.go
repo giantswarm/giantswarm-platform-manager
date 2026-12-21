@@ -88,18 +88,26 @@ func keepSubtrees(ren, cur *yaml.Node, paths []string, kept *[]Kept) {
 	}
 }
 
-func keepWorkspaceManagerValues(ren, cur *yaml.Node, kept *[]Kept) {
-	const manager = "workspace-manager"
-	var parents []string
-	if at(ren, "workspaces", "enabled") != nil {
-		parents = append(parents, "workspaces")
-	}
-	if at(ren, manager, "githubOAuth", "provider") != nil {
-		parents = append(parents, manager, manager+".oauth")
-	}
+// ownValueParents are blocks the definition renders part of, inside or
+// beside a kept block of the installation's own: where the render carries
+// one as a mapping, each key the record holds under it and the render lacks
+// is carried in, so a rendered input never drops the installation's own
+// keys beside it.
+var ownValueParents = []string{
+	"workspaces",
+	"workspace-manager", "workspace-manager.oauth",
+	"components.toolchain-manager",
+	"toolchain-manager", "toolchain-manager.github", "toolchain-manager.github.oauth",
+}
+
+func keepOwnValues(ren, cur *yaml.Node, kept *[]Kept) {
 	var paths []string
-	for _, path := range parents {
-		parent := at(cur, strings.Split(path, ".")...)
+	for _, path := range ownValueParents {
+		keys := strings.Split(path, ".")
+		if r := at(ren, keys...); r == nil || r.Kind != yaml.MappingNode {
+			continue
+		}
+		parent := at(cur, keys...)
 		if parent == nil || parent.Kind != yaml.MappingNode {
 			continue
 		}
