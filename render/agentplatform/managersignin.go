@@ -40,13 +40,38 @@ func (in *Input) klausGatewayValkeyUser() bool {
 	return in.klausGateway() && in.Installation.ChartLine == lineFour && holdAdmits(in.Versions.Chart, klausGatewayValkeyUserChart)
 }
 
+// MusterValkeyUserChart is the first meta chart that grants muster its own
+// Valkey user and logs muster in as it (giantswarm/agent-platform#1753) with a
+// default muster range at or above musterValkeyUserFloor. Empty while no such
+// release exists, and then no installation declares the user.
+var MusterValkeyUserChart = ""
+
+// musterValkeyUserFloor is the first muster that logs in as a named Valkey
+// user (giantswarm/muster#2205); the meta chart refuses the user on a muster
+// range below it.
+const musterValkeyUserFloor = "5.80.0-rc.8"
+
+// musterValkeyUser says whether muster logs in to the platform Valkey as its
+// own user: on the 4 line, with no versions.chart hold below
+// MusterValkeyUserChart and no muster hold below musterValkeyUserFloor.
+func (in *Input) musterValkeyUser() bool {
+	if MusterValkeyUserChart == "" || in.Installation.ChartLine != lineFour || !holdAdmits(in.Versions.Chart, MusterValkeyUserChart) {
+		return false
+	}
+	hold := in.Versions.Components[componentMuster]
+	return hold == "" || floorAtLeast(hold, musterValkeyUserFloor)
+}
+
 // valkeyUsers are the platform Valkey's clients that log in as their own
 // user of their component's name, its password in managerValkeySecret: the
-// sign-in managers and klaus-gateway, in render order.
+// sign-in managers, klaus-gateway and muster, in render order.
 func (in *Input) valkeyUsers() []string {
 	users := in.signInManagers()
 	if in.klausGatewayValkeyUser() {
 		users = append(users, componentKlausGateway)
+	}
+	if in.musterValkeyUser() {
+		users = append(users, componentMuster)
 	}
 	return users
 }
@@ -71,7 +96,14 @@ func managerDexClientSecret(manager string) string { return manager + "-dex-clie
 
 // managerValkeySecret is the Secret that carries the manager's Valkey
 // password, in the platform namespace and, with its revision, in Flux's.
-func managerValkeySecret(manager string) string { return manager + "-valkey" }
+// muster's is muster-valkey-user: muster-valkey-password already names the
+// default user's generated password.
+func managerValkeySecret(manager string) string {
+	if manager == componentMuster {
+		return manager + "-valkey-user"
+	}
+	return manager + "-valkey"
+}
 
 // managerIssuer is the manager's own authorization server.
 func (in *Input) managerIssuer(manager string) string { return "https://" + in.host(manager) }
