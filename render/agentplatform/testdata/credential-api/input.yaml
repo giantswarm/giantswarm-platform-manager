@@ -16,9 +16,6 @@ input:
     collectionsStage: testing
     musterClientId: 00000000-0000-4000-8000-000000000009
     podCertificateRequest: true
-    apiServerClaimMappings:
-      username: {claim: email, prefix: ""}
-      groups: {claim: groups, prefix: ""}
     federation:
       hubs: []
       registryHub: quartz
