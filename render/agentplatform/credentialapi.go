@@ -60,13 +60,8 @@ const credentialAPIRevisionSecret = "credential-api-credentials-revision" // #no
 // targetPath as a Helm --set path.
 const credentialAPIRevisionAnnotation = "podAnnotations.credential-api-credentials-revision" // #nosec G101 -- a values path, not a value
 
-// credentialAPIValkeyUser is credential-api's user on the platform Valkey,
-// and credentialAPIValkeyPermissions its ACL: its own key prefix and the
-// four commands its session store issues, no channels.
-const (
-	credentialAPIValkeyUser        = "credential-api" // #nosec G101 -- a user name, not a value
-	credentialAPIValkeyPermissions = "resetchannels -@all ~credential-api:* +get +set +getdel +del"
-)
+// credentialAPIValkeyUser is credential-api's user on the platform Valkey.
+const credentialAPIValkeyUser = "credential-api" // #nosec G101 -- a user name, not a value
 
 // credentialAPIValkeySecret holds credential-api's Valkey password in the
 // Flux namespace, where the Valkey HelmRelease reads it into the user's

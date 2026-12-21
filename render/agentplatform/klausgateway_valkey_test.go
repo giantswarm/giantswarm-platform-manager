@@ -13,8 +13,9 @@ import (
 // the gateway runs: the user with the placeholder permissions the meta chart
 // replaces, its password read into the Valkey release and its revision onto
 // the gateway's pods, and its Secret in the platform and Flux namespaces. A
-// versions.chart hold below klausGatewayValkeyUserChart renders none of it.
+// versions.chart hold below legacyKlausGatewayValkeyUserChart renders none of it.
 func TestKlausGatewayValkeyUser(t *testing.T) {
+	withValkeyACLUserChart(t, "")
 	const (
 		secret         = "klaus-gateway-valkey"
 		permissionsKey = "permissions"
@@ -26,7 +27,7 @@ func TestKlausGatewayValkeyUser(t *testing.T) {
 		want bool
 	}{
 		{name: "unheld", want: true},
-		{name: "hold on the release", hold: klausGatewayValkeyUserChart, want: true},
+		{name: "hold on the release", hold: legacyKlausGatewayValkeyUserChart, want: true},
 		{name: "hold below it", hold: "4.208.0-rc.13", want: false},
 	} {
 		t.Run(c.name, func(t *testing.T) {
@@ -50,7 +51,7 @@ func TestKlausGatewayValkeyUser(t *testing.T) {
 				require.NotContains(t, treeFile(t, result, "/secrets/kustomization.yaml"), secret)
 				return
 			}
-			require.Equal(t, map[string]any{permissionsKey: managerValkeyPermissions}, users[componentKlausGateway])
+			require.Equal(t, map[string]any{permissionsKey: legacyValkeyACLUserPermissions}, users[componentKlausGateway])
 			require.Contains(t, components[componentValkey].(map[string]any)[keyValuesFromRefs], passwordRef)
 			require.Contains(t, components[componentKlausGateway].(map[string]any)[keyValuesFromRefs], revisionRef)
 			for _, file := range []string{"/secrets/" + secret + ".yaml", "/secrets/" + secret + "-flux.yaml"} {

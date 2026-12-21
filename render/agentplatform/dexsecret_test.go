@@ -82,6 +82,7 @@ func TestConfidentialClientSecretIsAlphanumeric(t *testing.T) {
 const keyDexClient = "dexClient"
 
 func TestModelManagerOAuthSignInRegistersDexClient(t *testing.T) {
+	withValkeyACLUserChart(t, "")
 	input, secrets := loadInput(t, shapeGiantswarmSlackApp)
 	input["modelManager"] = map[string]any{keyOAuth: map[string]any{keyDexClient: map[string]any{keyEnabled: true}}}
 	platform, err := Parse(input)
@@ -93,7 +94,7 @@ func TestModelManagerOAuthSignInRegistersDexClient(t *testing.T) {
 	var secretPaths []string
 	var storagePaths []string
 	generated := platform.generatedName("model-manager-dex-client-secret")
-	storagePassword := platform.generatedName(managerValkeySecret(componentModelManager) + "-password")
+	storagePassword := platform.generatedName(legacyValkeyACLUserSecret(componentModelManager) + "-password")
 	for _, files := range result.Files {
 		for path, file := range files {
 			for _, value := range file.Generated {

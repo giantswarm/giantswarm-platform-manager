@@ -120,6 +120,7 @@ func TestCredentialAPIRefusals(t *testing.T) {
 // carries the same value. muster's Valkey Secret stays as it is. Without
 // credential-api only the default user.
 func TestCredentialAPIValkeyUser(t *testing.T) {
+	withValkeyACLUserChart(t, "")
 	for _, on := range []bool{true, false} {
 		input := credentialAPIInput(t, func(m map[string]any) {
 			if !on {
@@ -156,7 +157,7 @@ func TestCredentialAPIValkeyUser(t *testing.T) {
 		}
 		user, ok := values.Valkey.Valkey.Auth.ACLUsers[credentialAPIValkeyUser]
 		refs := slices.DeleteFunc(values.Components.Valkey.ValuesFromRefs, func(r ref) bool {
-			return r.Name == managerValkeySecret(componentSkillManager)
+			return r.Name == legacyValkeyACLUserSecret(componentSkillManager)
 		})
 		secrets := result.Files[render.Repository("giantswarm/giantswarm-management-clusters")]
 		dir := "management-clusters/quartz/extras/agent-platform/secrets/"

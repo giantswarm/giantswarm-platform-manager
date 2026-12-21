@@ -39,6 +39,7 @@ func toolchainManagerGitHubInput(t *testing.T) (map[string]any, map[string]strin
 }
 
 func TestToolchainManagerGitHubClient(t *testing.T) {
+	withValkeyACLUserChart(t, "")
 	withToolchainManagerGitHubRelease(t)
 	input, supplied, client := toolchainManagerGitHubInput(t)
 
@@ -49,7 +50,7 @@ func TestToolchainManagerGitHubClient(t *testing.T) {
 	require.NoError(t, yaml.Unmarshal([]byte(treeFile(t, result, "/apps/agent-platform/configmap-values.yaml.patch")), &values))
 	require.Equal(t, map[string]any{keyGitHub: map[string]any{keyOAuth: map[string]any{keyClient: client}}}, values[componentToolchainManager])
 	users := values[componentValkey].(map[string]any)[componentValkey].(map[string]any)["auth"].(map[string]any)["aclUsers"].(map[string]any)
-	require.Equal(t, map[string]any{"permissions": managerValkeyPermissions}, users[componentToolchainManager])
+	require.Equal(t, map[string]any{"permissions": legacyValkeyACLUserPermissions}, users[componentToolchainManager])
 	components := values[keyComponents].(map[string]any)
 	require.Contains(t, components[componentValkey].(map[string]any)[keyValuesFromRefs], map[string]any{
 		fieldKind: kindSecret, fieldName: toolchainManagerValkey, keyValuesKey: "password", keyTargetPath: "valkey.auth.aclUsers.toolchain-manager.password",

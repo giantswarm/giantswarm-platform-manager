@@ -292,11 +292,10 @@ func (in *Input) configmapPatch() render.Map {
 		components = withValuesFromRefs(components, componentValkey, credentialAPIValkeyRefs())
 		components = withValuesFromRefs(components, componentCredentialAPI, revisionRefs(credentialAPIRevisionSecret, credentialAPIRevisionAnnotation))
 	}
-	for _, user := range in.valkeyUsers() {
-		components = managerValkeyRefs(components, user)
+	if !in.chartOwnsValkeyACLUsers() {
+		components = in.legacyValkeyACLUserRefs(components)
 	}
 	if in.workspaceGitHubEnabled() {
-		components = withValuesFromRefs(components, componentValkey, workspaceValkeyRefs())
 		m = append(m, e(workspaceManager, in.workspaceManagerValues()))
 	}
 	if in.WorkspacesEnabled != nil {
@@ -384,17 +383,10 @@ func (in *Input) configmapPatch() render.Map {
 		})}))
 	}
 	users := render.Map{e("default", render.Map{e("passwordKey", "valkey-password")})}
-	if in.credentialAPI() {
-		// No password here: the Valkey HelmRelease reads it from
-		// credentialAPIValkeySecret (credentialAPIValkeyRefs), and Flux lets
-		// spec.values win over valuesFrom.
-		users = append(users, e(credentialAPIValkeyUser, render.Map{e("permissions", credentialAPIValkeyPermissions)}))
-	}
-	for _, user := range in.valkeyUsers() {
-		users = append(users, e(user, render.Map{e("permissions", managerValkeyPermissions)}))
-	}
-	if in.workspaceGitHubEnabled() {
-		users = append(users, e(workspaceManager, render.Map{e("permissions", managerValkeyPermissions)}))
+	if in.chartOwnsValkeyACLUsers() {
+		users = append(users, in.valkeyACLUserDeclarations()...)
+	} else {
+		users = append(users, in.legacyValkeyACLUserDeclarations()...)
 	}
 	m = append(m, e("valkey", render.Map{e("valkey", render.Map{e("auth", render.Map{
 		e("usersExistingSecret", valkeySecret),
@@ -784,7 +776,9 @@ const valkeyPods = "app.kubernetes.io/name=valkey,app.kubernetes.io/instance=val
 // and the cluster-manager where the policy runs them, the model-manager
 // wherever the 4 line runs (the meta chart's default), and the skill-manager
 // wherever the meta chart runs it (beside the agent-manager, from
-// skillManagerChart on). TestRenderConsumption holds the list to the
+// skillManagerChart on), and the toolchain-manager and the workspace-manager
+// where their own Valkey user's password is in valkeySecret
+// (chartOwnsValkeyACLUsers). TestRenderConsumption holds the list to the
 // charts: every pod that reads either Secret is a consumer's, and the
 // revision changes its pod template.
 var musterConsumers = []musterConsumer{
@@ -795,6 +789,8 @@ var musterConsumers = []musterConsumer{
 	{component: componentClusterManager, deployment: componentClusterManager, revision: []string{podRevisionAnnotation}, runs: (*Input).clusterManager},
 	{component: componentModelManager, deployment: componentModelManager, revision: []string{podRevisionAnnotation}, runs: (*Input).modelManager},
 	{component: componentSkillManager, deployment: componentSkillManager, revision: []string{podRevisionAnnotation}, runs: (*Input).skillManager},
+	{component: componentToolchainManager, deployment: componentToolchainManager, revision: []string{podRevisionAnnotation}, runs: (*Input).toolchainManagerValkeyACLUser},
+	{component: workspaceManager, deployment: workspaceManager, revision: []string{podRevisionAnnotation}, runs: (*Input).workspaceManagerValkeyACLUser},
 }
 
 func always(*Input) bool { return true }
@@ -942,11 +938,8 @@ func (in *Input) platformExtras(r *render.Result, repo render.Repository, dir st
 		if in.credentialAPI() {
 			watched = append(watched, credentialAPIValkeySecret, credentialAPIRevisionSecret)
 		}
-		for _, user := range in.valkeyUsers() {
-			watched = append(watched, managerValkeySecret(user))
-		}
-		if in.workspaceGitHubEnabled() {
-			watched = append(watched, workspaceValkeySecret)
+		if !in.chartOwnsValkeyACLUsers() {
+			watched = append(watched, in.legacyValkeyACLUserSecretNames()...)
 		}
 		for _, name := range watched {
 			k.Patches = append(k.Patches, patch{
@@ -994,6 +987,9 @@ func (in *Input) platformExtras(r *render.Result, repo render.Repository, dir st
 		in.generated("oauth-encryption-key", "muster-oauth-encryption-key", render.Base64, 32),
 	}
 	valkeyKeys := []render.SecretKey{in.generated("valkey-password", "muster-valkey-password", render.Alphanumeric, 32)}
+	if in.chartOwnsValkeyACLUsers() {
+		valkeyKeys = append(valkeyKeys, in.valkeyACLUserPasswords()...)
+	}
 	revision := in.generatedName("muster-credentials-revision")
 	if in.musterRevision() {
 		oauthKeys = append(oauthKeys, render.GeneratedKey("credentials-revision", revision, render.Alphanumeric, revisionLength))
@@ -1009,13 +1005,10 @@ func (in *Input) platformExtras(r *render.Result, repo render.Repository, dir st
 	}
 	add(dexClientSecretFile("muster"), dexClientSecret("muster", in.generatedName("muster-dex-client-secret")))
 	for _, manager := range in.signInManagers() {
-		in.managerSignInSecrets(r, add, manager)
+		in.managerSignInSecrets(add, manager)
 	}
-	if in.klausGatewayValkeyUser() {
-		in.managerValkeySecrets(r, add, managerValkeySecret(componentKlausGateway))
-	}
-	if in.musterValkeyUser() {
-		in.managerValkeySecrets(r, add, managerValkeySecret(componentMuster))
+	if !in.chartOwnsValkeyACLUsers() {
+		in.legacyValkeyACLUserSecrets(r, add)
 	}
 	if in.workspaceGitHubEnabled() {
 		in.workspaceGitHubSecrets(add)

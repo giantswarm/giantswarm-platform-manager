@@ -7,7 +7,6 @@ import (
 const (
 	workspaceManager           = "workspace-manager"
 	workspaceOAuthSecret       = "workspace-manager-oauth"  // #nosec G101 -- a Secret name, not a value
-	workspaceValkeySecret      = "workspace-manager-valkey" // #nosec G101 -- a Secret name, not a value
 	workspaceGrantChartFloor   = "4.208.0-rc.3"
 	workspaceManagerGrantFloor = "0.20.0-rc.1"
 )
@@ -66,18 +65,10 @@ func (in *Input) workspaceManagerValues() render.Map {
 	}
 }
 
-func workspaceValkeyRefs() []render.Map {
-	return []render.Map{{e("kind", "Secret"), e("name", workspaceValkeySecret), e("valuesKey", "password"),
-		e("targetPath", "valkey.auth.aclUsers."+workspaceManager+".password")}}
-}
-
 func (in *Input) workspaceGitHubSecrets(add func(string, render.File)) {
 	dexSecretValue := in.generatedName("workspace-manager-dex-client-secret")
 	add("dex-client-workspace-manager.yaml", dexClientSecret(workspaceManager, dexSecretValue))
 	add(workspaceOAuthSecret+".yaml", render.Secret(workspaceOAuthSecret, platformNamespace, teamLabels,
 		render.DexClientSecretKey("dex-client-secret", dexSecretValue),
 		in.generated("encryption-key", "workspace-manager-oauth-encryption-key", render.Base64, 32)))
-	password := in.generated("password", "workspace-manager-valkey-password", render.Alphanumeric, 32)
-	add(workspaceValkeySecret+".yaml", render.Secret(workspaceValkeySecret, platformNamespace, teamLabels, password))
-	add(workspaceValkeySecret+"-flux.yaml", render.Secret(workspaceValkeySecret, fluxNamespace, teamLabels, password))
 }
