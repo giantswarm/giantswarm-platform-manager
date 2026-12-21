@@ -124,7 +124,7 @@ func keepAudiences(rendered, current []byte) ([]byte, []Kept, error) {
 	keepIssuers(at(ren, issuers...), at(cur, issuers...), &kept)
 	keepPrivateHosts(ren, cur, &kept)
 	keepSubtrees(ren, cur, keptPaths(ren, keptPlatformKeys, heldPlatformKeys), &kept)
-	keepWorkspaceManagerValues(ren, cur, &kept)
+	keepOwnValues(ren, cur, &kept)
 	if err := enforceBrokerIssuer(ren, exchangeIssuer); err != nil {
 		return nil, nil, err
 	}
