@@ -39,6 +39,7 @@ func TestClaimMappingsOnRecord(t *testing.T) {
 		{"structured, sub without a prefix", legacy + "      usernameClaim: sub\n" + structured, mapped("sub", "", "", ""), ""},
 		{"structured, Dex as a further issuer", other + structured + second + "            claimMappings:\n              username: {claim: email, prefix: 'dex:'}\n              groups: {claim: roles}\n", mapped("email", "dex:", "roles", ""), ""},
 		{"structured, an expression", other + structured + second + "            claimMappings:\n              username: {expression: claims.email}\n", nil, "expression"},
+		{"no OIDC issuer", "global:\n  controlPlane: {}\n", nil, ""},
 		{"no issuer of the installation's Dex", other, nil, "no issuer https://dex.maple.example.io"},
 	}
 	for _, c := range cases {

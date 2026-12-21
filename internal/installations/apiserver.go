@@ -89,7 +89,8 @@ func readAPIServer(ctx context.Context, read Reader, inst Installation) (APIServ
 	return facts, nil
 }
 
-// mappingsOf is how the API server maps the ID tokens of issuer. Without
+// mappingsOf is how the API server maps the ID tokens of issuer; nil where the
+// values name no issuer at all. Without
 // structured authentication the chart sets the --oidc-* flags, where a username
 // claim other than email with no prefix takes "<issuer>#", and the prefix "-"
 // is none.
@@ -97,6 +98,10 @@ func (o oidcValues) mappingsOf(issuer string) (*agentplatform.ClaimMappings, err
 	issuers := []oidcIssuer{o.oidcIssuer}
 	if o.StructuredAuthentication.Enabled {
 		issuers = append(issuers, o.StructuredAuthentication.Issuers...)
+	}
+	issuers = slices.DeleteFunc(issuers, func(i oidcIssuer) bool { return i.IssuerURL == "" })
+	if len(issuers) == 0 {
+		return nil, nil
 	}
 	i := slices.IndexFunc(issuers, func(i oidcIssuer) bool { return strings.TrimSuffix(i.IssuerURL, "/") == issuer })
 	if i < 0 {
