@@ -39,12 +39,13 @@ var (
 // The meta chart's components the definition names: muster and its Valkey,
 // which every installation runs, and the components beside them.
 const (
-	componentMuster         = "muster"
-	componentValkey         = "valkey"
-	componentKagent         = "kagent"
-	componentAgentManager   = "agent-manager"
-	componentKlausGateway   = "klaus-gateway"
-	componentClusterManager = "cluster-manager"
+	componentMuster           = "muster"
+	componentValkey           = "valkey"
+	componentKagent           = "kagent"
+	componentAgentManager     = "agent-manager"
+	componentConnectorManager = "connector-manager"
+	componentKlausGateway     = "klaus-gateway"
+	componentClusterManager   = "cluster-manager"
 	// componentDefaultAgent is the platform-shipped default agent,
 	// a meta agent the meta chart runs by default.
 	componentDefaultAgent = "default-agent"
@@ -151,11 +152,17 @@ type Input struct {
 	AgentManagerTokenExchange   bool
 	AgentManagerCredentialUI    string
 	ClusterManagerTokenExchange bool
+	ConnectorManager            ConnectorManager
 	ModelManagerTokenExchange   bool
 	ModelManagerOAuthSignIn     bool
 	modelManagerGitHubClient    githubOAuthClient
 	skillManagerGitHubClient    githubOAuthClient
-	SkillManagerTokenExchange   bool
+	// toolchainManagerGitHubClient is the GitHub App OAuth client whose
+	// grants toolchain-manager holds for each person
+	// (toolchainManager.github.oauth.client), read back from the configmap
+	// patch on record.
+	toolchainManagerGitHubClient githubOAuthClient
+	SkillManagerTokenExchange    bool
 	// SkillManagerSources are the skill-manager's skill sources
 	// (skillManager.sources) as the person wrote them, read back from the
 	// configmap patch on record.
@@ -772,9 +779,10 @@ type document struct {
 	Skills struct {
 		Repositories []string `json:"repositories"`
 	} `json:"skills"`
-	Hive           Hive         `json:"hive"`
-	ClusterManager commitChoice `json:"clusterManager"`
-	ModelManager   struct {
+	Hive             Hive             `json:"hive"`
+	ClusterManager   commitChoice     `json:"clusterManager"`
+	ConnectorManager ConnectorManager `json:"connectorManager"`
+	ModelManager     struct {
 		commitChoice
 		OAuth struct {
 			DexClient struct {
@@ -798,6 +806,13 @@ type document struct {
 		Sources []SkillSource       `json:"sources"`
 		GitHub  managerGitHubChoice `json:"github"`
 	} `json:"skillManager"`
+	ToolchainManager struct {
+		GitHub struct {
+			OAuth struct {
+				Client githubOAuthClient `json:"client"`
+			} `json:"oauth"`
+		} `json:"github"`
+	} `json:"toolchainManager"`
 	KlausGateway struct {
 		A2AServer A2AEntry `json:"a2aServer"`
 		Slack     struct {
@@ -1029,6 +1044,7 @@ func Parse(raw any) (*Input, error) {
 	in.ClusterManagerTokenExchange = d.ClusterManager.GitHub.TokenExchange.Enabled
 	in.WorkspaceGitHub = d.WorkspaceManager.GitHub.OAuth.Client
 	in.WorkspacesEnabled = d.Workspaces.Enabled
+	in.ConnectorManager = d.ConnectorManager
 	in.MusterSessionCatalogueTTL = d.Muster.SessionCatalogueTTL
 	in.A2AEntry = d.KlausGateway.A2AServer
 	slices.SortFunc(in.A2AEntry.Applications, func(left, right A2AApplication) int { return strings.Compare(left.ID, right.ID) })
@@ -1046,6 +1062,7 @@ func Parse(raw any) (*Input, error) {
 	}
 	in.SkillManagerTokenExchange = d.SkillManager.GitHub.OAuth.TokenExchange.Enabled
 	in.skillManagerGitHubClient = d.SkillManager.GitHub.OAuth.Client
+	in.toolchainManagerGitHubClient = d.ToolchainManager.GitHub.OAuth.Client
 	if in.Components, err = pol.components(in.Installation); err != nil {
 		return nil, err
 	}
@@ -1217,6 +1234,9 @@ func (in *Input) checkRecord() error {
 	if err := in.validateSkillManagerGitHubClient(); err != nil {
 		return err
 	}
+	if err := in.checkToolchainManagerGitHub(); err != nil {
+		return err
+	}
 	if err := in.validateWorkspaceGitHub(); err != nil {
 		return err
 	}
@@ -1292,6 +1312,9 @@ func (in *Input) checkRecord() error {
 		return err
 	}
 	if err := in.checkCredentialAPI(); err != nil {
+		return err
+	}
+	if err := in.checkConnectorManager(); err != nil {
 		return err
 	}
 	if err := in.checkChangeOver(); err != nil {

@@ -38,6 +38,16 @@ patches:
       kind: Secret
       name: skill-manager-valkey
   - patch: |-
+      apiVersion: v1
+      kind: Secret
+      metadata:
+        name: klaus-gateway-valkey
+        labels:
+          reconcile.fluxcd.io/watch: Enabled
+    target:
+      kind: Secret
+      name: klaus-gateway-valkey
+  - patch: |-
       - op: replace
         path: /spec/ref/semver
         value: ">=4.0.0-0 <5.0.0-0"
