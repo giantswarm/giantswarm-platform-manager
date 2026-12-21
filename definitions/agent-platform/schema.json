@@ -631,6 +631,37 @@
         }
       }
     },
+    "connectorManager": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "type": "boolean",
+          "default": false,
+          "x-source": "person",
+          "x-readback": {"file": "configmap", "key": "components.connector-manager.enabled"},
+          "x-feature": "runtime",
+          "x-renders": ["configmap:components.connector-manager.enabled", "configmap:connector-manager.credentials.apiURL"],
+          "description": "Run connector-manager with credential-api for organization connectors. Requires the 4 chart line, organizations, credential-api, and a connector-manager version hold of 0.6.0-rc.1 or later."
+        },
+        "commit": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "audience": {
+              "type": "string",
+              "enum": ["", "agent-manager"],
+              "default": "",
+              "x-source": "person",
+              "x-readback": {"file": "configmap", "key": "connector-manager.github.tokenExchange.audience"},
+              "x-feature": "runtime",
+              "x-renders": ["configmap:connector-manager.github.tokenExchange.audience", "configmap:connector-manager.namespaces.flux", "configmap:muster.muster.oauth.server.tokenExchangeBroker", "extras:agent-platform/secrets/connector-manager-github-broker.yaml"],
+              "description": "Enable connector commit mode with a dedicated broker client restricted to the selected GitHub App grant. Currently supports the existing agent-manager App. Requires that grant, organization commit mode, and credential-api commit recipients. Empty disables connector commit mode."
+            }
+          }
+        }
+      }
+    },
     "workspaces": {
       "type": "object",
       "additionalProperties": false,
@@ -804,6 +835,56 @@
           "x-feature": "runtime",
           "x-renders": ["configmap:skillManager.sources"],
           "description": "The skill sources the skill-manager lists and pins skills from (the meta chart's skillManager.sources), after the platform's own: each a GitHub repository URL, or {url, ref, path, readOnly} (a branch, tag or commit, the directory scanned, the read-only mark); never the platform's own repository, which the meta chart lists first (skills.platformSource). agentManager.skills.repositories is refused beside it: the meta chart takes both, but this definition keeps one list, so one reconcile sets this list and empties the agent-manager's. Written as read, every key kept. None, the key is not written and the chart's list (giantswarm/agent-skills) stands; a list replaces it, so it names agent-skills to keep it. The 4 chart line only, where the fleet policy runs the agent-manager, with no versions.chart hold below the release with the skill-manager (4.179.0). Read back from the configmap patch on record."
+        }
+      }
+    },
+    "toolchainManager": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "The toolchain-manager's own GitHub grants. The installation turns the toolchain-manager on by hand (components.toolchain-manager, kept).",
+      "properties": {
+        "github": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "oauth": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "client": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["id", "secretKeyRef"],
+                  "properties": {
+                    "id": {
+                      "type": "string", "minLength": 1, "pattern": "^[A-Za-z0-9_-]+$",
+                      "x-source": "person", "x-feature": "runtime",
+                      "x-readback": {"file": "configmap", "key": "toolchain-manager.github.oauth.client.id"},
+                      "x-renders": ["configmap:toolchain-manager.github.oauth.client.id", "configmap:valkey.valkey.auth.aclUsers.toolchain-manager", "dex-configmap:oidc.extraStaticClients.toolchain-manager"],
+                      "description": "Public client ID of the GitHub App toolchain-manager holds each person's grant of, instead of muster's grant. Sets up the toolchain-manager Dex client, its client Secrets and its own Valkey user, from which the meta chart derives the manager's authorization server and OAuth storage. Needs the 4 chart line, the meta chart release that derives them (none released yet) and toolchain-manager 0.8.0 or later. Read back from the configmap patch on record."
+                    },
+                    "secretKeyRef": {
+                      "type": "object", "additionalProperties": false, "required": ["name", "key"],
+                      "properties": {
+                        "name": {
+                          "type": "string", "minLength": 1, "x-source": "person", "x-feature": "runtime",
+                          "x-readback": {"file": "configmap", "key": "toolchain-manager.github.oauth.client.secretKeyRef.name"},
+                          "x-renders": ["configmap:toolchain-manager.github.oauth.client.secretKeyRef.name"],
+                          "description": "Existing GitHub App Secret in the toolchain-manager namespace."
+                        },
+                        "key": {
+                          "type": "string", "minLength": 1, "x-source": "person", "x-feature": "runtime",
+                          "x-readback": {"file": "configmap", "key": "toolchain-manager.github.oauth.client.secretKeyRef.key"},
+                          "x-renders": ["configmap:toolchain-manager.github.oauth.client.secretKeyRef.key"],
+                          "description": "Key of the GitHub App client secret in the existing Secret."
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
         }
       }
     },
@@ -1497,6 +1578,24 @@
               "x-feature": "runtime",
               "x-renders": ["configmap:components.klaus-gateway.versionRange"],
               "description": "A hold on the klaus-gateway chart: the version or range its HelmRelease follows (components.klaus-gateway.versionRange), in place of the meta chart's. Empty, the meta chart's stands. Read back from the configmap patch on record, so a reconcile keeps it; typed, it moves or lifts it."
+            },
+            "connector-manager": {
+              "type": "string",
+              "default": "",
+              "x-source": "person",
+              "x-readback": {"file": "configmap", "key": "components.connector-manager.versionRange"},
+              "x-feature": "runtime",
+              "x-renders": ["configmap:components.connector-manager.versionRange"],
+              "description": "The connector-manager chart version or range. Required when connectorManager.enabled is set."
+            },
+            "credential-api": {
+              "type": "string",
+              "default": "",
+              "x-source": "person",
+              "x-readback": {"file": "configmap", "key": "components.credential-api.versionRange"},
+              "x-feature": "runtime",
+              "x-renders": ["configmap:components.credential-api.versionRange"],
+              "description": "The credential-api chart version or range. Empty follows the meta chart's default."
             },
             "cluster-manager": {
               "type": "string",
