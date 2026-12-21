@@ -60,7 +60,9 @@ func (in *Input) render(secrets map[string]string) (*render.Result, error) {
 	// The portal's client id looks like a credential to a secret scanner; it is a public identifier.
 	configmap.Content = render.LineComment(configmap.Content, "oidc-extra-audience", "gitleaks:allow")
 	r.Add(configs, apps+"agent-platform/configmap-values.yaml.patch", configmap)
-	r.Add(configs, apps+"dex-app/configmap-values.yaml.patch", yamlFile(in.dexPatch()))
+	dex := yamlFile(in.dexPatch())
+	dex.OwnedPeers = []string{componentCredentialAPI}
+	r.Add(configs, apps+"dex-app/configmap-values.yaml.patch", dex)
 	if in.selectsLine {
 		// The record is the installation's own file: the plan edits this key into it and keeps the rest.
 		r.Add(configs, render.RecordPath(name), render.File{Content: []byte(in.recordSelection())})
@@ -692,8 +694,7 @@ func (in *Input) dexPatch() render.Map {
 	// asks Dex for the cluster tokens (audience:server:client_id) through the
 	// client it signed in with, so the peer is that client's id.
 	peers := append(in.portalAudiences(), in.exchange().TrustedPeers()...)
-	if in.credentialAPI() {
-		// credential-api asks for the person's Kubernetes token in its own sign-in.
+	if in.credentialAPIPeer() {
 		peers = append(peers, componentCredentialAPI)
 	}
 	if in.ModelManagerOAuthSignIn {

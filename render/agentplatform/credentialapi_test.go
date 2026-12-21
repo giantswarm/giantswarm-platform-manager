@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"filippo.io/age"
+	"github.com/stretchr/testify/require"
 	"gopkg.in/yaml.v3"
 
 	"github.com/giantswarm/giantswarm-platform-manager/render"
@@ -253,5 +254,52 @@ func TestCredentialAPICredentialsRevision(t *testing.T) {
 		if got := result.Revisions[in.generatedName(value)]; got != name {
 			t.Errorf("a rotation of %s draws revision %q, want %q", value, got, name)
 		}
+	}
+}
+
+// TestCredentialAPIPeer trusts credential-api's client as a peer of
+// dex-k8s-authenticator only where the installation may run credential-api
+// below 0.10.0, whose sign-in asks for the person's Kubernetes token, and
+// declares the peer the definition's on every render.
+func TestCredentialAPIPeer(t *testing.T) {
+	stableOnly := func(m map[string]any) { delete(m["installation"].(map[string]any), "collectionsStage") }
+	cases := []struct {
+		name   string
+		mutate func(m map[string]any)
+		peer   bool
+	}{
+		{"release candidates without a hold", func(map[string]any) {}, false},
+		{"stable releases only without a hold", stableOnly, true},
+		{"a chart hold below the first chart with 0.10", func(m map[string]any) { m["versions"] = map[string]any{keyChart: "4.208.0-rc.9"} }, true},
+		{"a chart hold at the first chart with 0.10", func(m map[string]any) { m["versions"] = map[string]any{keyChart: "4.208.0-rc.20"} }, false},
+		{"a chart hold above it", func(m map[string]any) { m["versions"] = map[string]any{keyChart: "4.208.0-rc.22"} }, false},
+		{"a chart range whose floor is below it", func(m map[string]any) { m["versions"] = map[string]any{keyChart: ">=4.200.0 <5.0.0"} }, true},
+		{"a credential-api hold below 0.10.0 on a chart with 0.10", func(m map[string]any) {
+			m["versions"] = map[string]any{keyChart: "4.208.0-rc.22", keyComponents: map[string]any{componentCredentialAPI: ">=0.9.0 <0.10.0"}} //nolint:gosec // a version range, no credential
+		}, true},
+		{"a credential-api hold at 0.10.0 on stable releases only", func(m map[string]any) {
+			stableOnly(m)
+			m["versions"] = map[string]any{keyComponents: map[string]any{componentCredentialAPI: ">=0.10.0 <0.11.0"}} //nolint:gosec // a version range, no credential
+		}, false},
+		{"credential-api off", func(m map[string]any) { delete(m, keyCredentialAPI) }, false},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			result, err := Render(credentialAPIInput(t, c.mutate), nil, render.ModeCommit)
+			require.NoError(t, err)
+			dex := result.Files[render.Repository("giantswarm/giantswarm-configs")]["installations/quartz/apps/dex-app/configmap-values.yaml.patch"]
+			var patch struct {
+				OIDC struct {
+					StaticClients struct {
+						Authenticator struct {
+							TrustedPeers []string `yaml:"trustedPeers"`
+						} `yaml:"dexK8SAuthenticator"`
+					} `yaml:"staticClients"`
+				} `yaml:"oidc"`
+			}
+			require.NoError(t, yaml.Unmarshal(dex.Content, &patch))
+			require.Equal(t, c.peer, slices.Contains(patch.OIDC.StaticClients.Authenticator.TrustedPeers, componentCredentialAPI))
+			require.Equal(t, []string{componentCredentialAPI}, dex.OwnedPeers)
+		})
 	}
 }

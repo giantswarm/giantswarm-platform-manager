@@ -48,6 +48,22 @@ const credentialAPIChart = "4.188.0" // #nosec G101 -- a chart version, not a va
 
 const credentialAPICommitChart = "4.191.0"
 
+// credentialAPIImpersonation is the first credential-api release that writes
+// Secrets by impersonating its own ServiceAccount
+// (giantswarm/credential-api#101): its sign-in asks Dex for no Kubernetes
+// audience, so dex-k8s-authenticator need not trust its client.
+const credentialAPIImpersonation = "0.10.0"
+
+// credentialAPIImpersonationChart is the first meta chart whose
+// components.credential-api.versionRange starts at credentialAPIImpersonation
+// (giantswarm/agent-platform#1752).
+const credentialAPIImpersonationChart = "4.208.0-rc.20" // #nosec G101 -- a chart version, not a value
+
+// credentialAPIImpersonationRelease is the stable meta chart release at or
+// above credentialAPIImpersonationChart, the one an installation following
+// stable releases only resolves; empty while none is released.
+const credentialAPIImpersonationRelease = ""
+
 // credentialAPIRevisionSecret carries credential-api's credentials revision
 // in the Flux namespace for the credential-api HelmRelease (valuesFrom),
 // which takes it into credentialAPIRevisionAnnotation and so rolls the pods;
@@ -81,6 +97,29 @@ const credentialPrefix = "tenant-credential-" // #nosec G101 -- a Secret name pr
 // credentialAPI says whether credential-api runs on the installation;
 // checkCredentialAPI has refused it where it cannot.
 func (in *Input) credentialAPI() bool { return in.CredentialAPI.Enabled }
+
+// credentialAPIPeer says whether dex-k8s-authenticator trusts credential-api's
+// client as a peer: credential-api runs, and the installation may run a
+// release below credentialAPIImpersonation, whose sign-in asks for the
+// person's Kubernetes token. A versions.components.credential-api hold
+// decides by its floor; without one, a versions.chart hold by its floor
+// against credentialAPIImpersonationChart; without either, the newest
+// release the installation follows decides: the release candidates are past
+// credentialAPIImpersonationChart, the stable releases past it once
+// credentialAPIImpersonationRelease names one. A hold whose floor cannot be
+// read keeps the peer.
+func (in *Input) credentialAPIPeer() bool {
+	if !in.credentialAPI() {
+		return false
+	}
+	if hold := in.Versions.Components[componentCredentialAPI]; hold != "" {
+		return !floorAtLeast(hold, credentialAPIImpersonation)
+	}
+	if hold := in.Versions.Chart; hold != "" {
+		return !floorAtLeast(hold, credentialAPIImpersonationChart)
+	}
+	return !in.ReleaseCandidates && credentialAPIImpersonationRelease == ""
+}
 
 // credentialAPIRedirectURI is where Dex sends credential-api's sign-in back to.
 func (in *Input) credentialAPIRedirectURI() string {
