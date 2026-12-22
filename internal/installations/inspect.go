@@ -12,6 +12,7 @@ import (
 	"gopkg.in/yaml.v3"
 
 	"github.com/giantswarm/giantswarm-platform-manager/internal/gh"
+	"github.com/giantswarm/giantswarm-platform-manager/render/agentplatform"
 )
 
 // ConfigPatchPath is where the installation's configs repository keeps the
@@ -22,11 +23,15 @@ func ConfigPatchPath(name string) string { return "installations/" + name + "/co
 // installation's config.yaml.patch's — in the shape of the definitions'
 // installation.* inputs: read, never typed.
 type Record struct {
-	KubernetesUsernameClaim string `json:"kubernetesUsernameClaim,omitempty"`
-	Name                    string `json:"name"`
-	BaseDomain              string `json:"baseDomain,omitempty"`
-	Customer                string `json:"customer,omitempty"`
-	Provider                string `json:"provider,omitempty"`
+	// APIServerClaimMappings, why it is not known, and AuditsSecretValues are the facts of the
+	// cluster's API server (APIServer), read by readAPIServer.
+	APIServerClaimMappings      *agentplatform.ClaimMappings `json:"apiServerClaimMappings,omitempty"`
+	APIServerClaimMappingsError string                       `json:"apiServerClaimMappingsError,omitempty"`
+	AuditsSecretValues          bool                         `json:"auditsSecretValues,omitempty"`
+	Name                        string                       `json:"name"`
+	BaseDomain                  string                       `json:"baseDomain,omitempty"`
+	Customer                    string                       `json:"customer,omitempty"`
+	Provider                    string                       `json:"provider,omitempty"`
 	// Private is managementCluster.private in config.yaml.patch: the
 	// installation's ingress sits on private addresses, so a hub reaches it
 	// through Teleport (kubernetes-<name>.agent-platform.svc.cluster.local on
@@ -216,33 +221,33 @@ func (r *Registry) inspect(ctx context.Context, c *gh.Client, inst Installation,
 	}
 
 	var (
-		wg            sync.WaitGroup
-		record        *Record
-		recErr        error
-		pcr           bool
-		pcrErr        error
-		usernameClaim string
-		usernameErr   error
-		pcs           bool
-		pcsErr        error
-		col           collections
-		colErr        error
-		dex           DexAppVersion
-		dexErr        error
-		lists         []DexSecretList
-		listErr       error
-		reg           Registered
-		regErr        error
-		rc            PlatformCandidate
-		rcErr         error
-		markers       = make([]markerRead, len(caps))
+		wg           sync.WaitGroup
+		record       *Record
+		recErr       error
+		pcr          bool
+		pcrErr       error
+		apiServer    APIServer
+		apiServerErr error
+		pcs          bool
+		pcsErr       error
+		col          collections
+		colErr       error
+		dex          DexAppVersion
+		dexErr       error
+		lists        []DexSecretList
+		listErr      error
+		reg          Registered
+		regErr       error
+		rc           PlatformCandidate
+		rcErr        error
+		markers      = make([]markerRead, len(caps))
 	)
 	if detail == Full {
 		wg.Go(func() { record, recErr = r.readRecord(ctx, c, owner, repo, inst) })
 		wg.Go(func() {
 			pcr, pcrErr = readPodCertificateRequest(ctx, readAs(c), RegistryChartConfig(registryClient), inst)
 		})
-		wg.Go(func() { usernameClaim, usernameErr = readKubernetesUsernameClaim(ctx, readAs(c), inst) })
+		wg.Go(func() { apiServer, apiServerErr = readAPIServer(ctx, readAs(c), inst) })
 		wg.Go(func() {
 			if col, colErr = readCollections(ctx, readAt(c), inst); colErr == nil {
 				dex, dexErr = readDexAppVersion(ctx, readAt(c), RegistryTags(registryClient), inst, col)
@@ -288,9 +293,10 @@ func (r *Registry) inspect(ctx context.Context, c *gh.Client, inst Installation,
 			rep.Readable = false
 		default:
 			record.PodCertificateRequest, record.PortalClientSecret = pcr, pcs
-			record.KubernetesUsernameClaim = usernameClaim
-			if usernameErr != nil {
-				rep.Errors = append(rep.Errors, usernameErr.Error())
+			record.APIServerClaimMappings, record.APIServerClaimMappingsError = apiServer.ClaimMappings, apiServer.ClaimMappingsError
+			record.AuditsSecretValues = apiServer.AuditsSecretValues
+			if apiServerErr != nil {
+				rep.Errors = append(rep.Errors, apiServerErr.Error())
 			}
 			record.CollectionsStage = col.stage()
 			record.PlatformCandidate, record.PlatformStable = rc.Candidate, rc.Stable
@@ -545,6 +551,15 @@ func (r *Record) Input() map[string]any {
 	}
 	if r.ClusterIssuer != "" {
 		in["clusterIssuer"] = r.ClusterIssuer
+	}
+	if m := r.APIServerClaimMappings; m != nil {
+		in["apiServerClaimMappings"] = m.Input()
+	}
+	if r.APIServerClaimMappingsError != "" {
+		in["apiServerClaimMappingsError"] = r.APIServerClaimMappingsError
+	}
+	if r.AuditsSecretValues {
+		in["auditsSecretValues"] = true
 	}
 	return in
 }

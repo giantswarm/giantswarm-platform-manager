@@ -313,15 +313,23 @@ type Installation struct {
 		Name  string `json:"name"`
 		AppID string `json:"appId"`
 	} `json:"githubProvider,omitempty"`
-	KubernetesUsernameClaim string `json:"kubernetesUsernameClaim,omitempty"`
-	Name                    string `json:"name"`
-	BaseDomain              string `json:"baseDomain"`
-	Customer                string `json:"customer"`
-	Provider                string `json:"provider"`
-	Private                 bool   `json:"private"`
-	ChartLine               string `json:"chartLine"`
-	MCPServerMap            bool   `json:"mcpServerMap,omitempty"`
-	MusterClientID          string `json:"musterClientId"`
+	// APIServerClaimMappings is how the installation's API server maps a
+	// person's ID token to a Kubernetes user; nil where the record does not say.
+	APIServerClaimMappings *ClaimMappings `json:"apiServerClaimMappings,omitempty"`
+	// APIServerClaimMappingsError is why the mapping is not known. Both are
+	// absent from the stored inputs of an Action older than the fact.
+	APIServerClaimMappingsError string `json:"apiServerClaimMappingsError,omitempty"`
+	// AuditsSecretValues says the cluster's own audit rules log Secrets with
+	// their content.
+	AuditsSecretValues bool   `json:"auditsSecretValues,omitempty"`
+	Name               string `json:"name"`
+	BaseDomain         string `json:"baseDomain"`
+	Customer           string `json:"customer"`
+	Provider           string `json:"provider"`
+	Private            bool   `json:"private"`
+	ChartLine          string `json:"chartLine"`
+	MCPServerMap       bool   `json:"mcpServerMap,omitempty"`
+	MusterClientID     string `json:"musterClientId"`
 	// ClusterIssuer is the cert-manager ClusterIssuer of the installation's
 	// Gateway API hosts, where the record says: the serving slice's models
 	// Gateway takes its certificate from it.

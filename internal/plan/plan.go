@@ -675,6 +675,11 @@ func Build(ctx context.Context, opts Options) Installation {
 							return keepExcept(rendered, current, f.MovedResources)
 						}
 					}
+					if len(f.OwnedPeers) > 0 && strings.HasSuffix(path, dexPatchFile) {
+						edit = func(rendered, current []byte) ([]byte, []Kept, error) {
+							return keepDexPatchOwning(rendered, current, f.OwnedPeers)
+						}
+					}
 					edited, kept, kerr := edit(f.Content, []byte(current))
 					if kerr != nil {
 						err = fmt.Errorf("%s is on record but takes no entry: %w", path, kerr)

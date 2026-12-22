@@ -37,6 +37,11 @@ type File struct {
 	Generated []Generated
 	// MovedResources are Kustomize resources listed by another rendered Kustomization.
 	MovedResources []string
+	// OwnedPeers are ids of the dex-app configmap patch's
+	// dexK8SAuthenticator.trustedPeers the definition decides: the plan
+	// keeps none of them from the record, so one the render does not carry
+	// leaves the list instead of staying as the installation's own peer.
+	OwnedPeers []string
 	// Retired are the YAML paths of keys the definition no longer writes
 	// that the file on record may still hold encrypted. The plan compares
 	// the file on record without them: dropping one alone would rewrite the
