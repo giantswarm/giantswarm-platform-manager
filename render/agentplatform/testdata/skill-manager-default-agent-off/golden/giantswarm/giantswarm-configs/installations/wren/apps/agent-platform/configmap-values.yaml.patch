@@ -36,6 +36,10 @@ components:
         name: muster-credentials-revision
         valuesKey: revision
         targetPath: muster.oauth.server.storage.valkey.existingSecretChecksum
+      - kind: Secret
+        name: muster-valkey-user
+        valuesKey: revision
+        targetPath: podAnnotations.muster-valkey-user-revision
   valkey:
     valuesFromRefs:
       - kind: Secret
@@ -46,6 +50,10 @@ components:
         name: skill-manager-valkey
         valuesKey: password
         targetPath: valkey.auth.aclUsers.skill-manager.password
+      - kind: Secret
+        name: muster-valkey-user
+        valuesKey: password
+        targetPath: valkey.auth.aclUsers.muster.password
   model-manager:
     valuesFromRefs:
       - kind: Secret
@@ -160,4 +168,6 @@ valkey:
         default:
           passwordKey: valkey-password
         skill-manager:
+          permissions: resetchannels -@all
+        muster:
           permissions: resetchannels -@all

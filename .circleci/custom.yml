@@ -3,9 +3,11 @@
 # devctl never touches it.
 #
 #   - scenario-test: the muster half of the authentication in muster's own
-#     scenario harness with a mocked GitHub (tests/scenarios), and the server
-#     half against a fake GitHub (internal/e2e). `make test` runs the same Go
-#     tests; this job is the one with the harness.
+#     scenario harness with a mocked GitHub (tests/scenarios).
+#   - e2e: the server half against a fake GitHub (internal/e2e), split over
+#     parallel containers. The generated image jobs require it
+#     (gen.ci.imagePreBuildJob in giantswarm/github), and the chart push
+#     requires the image, so a release publishes only after it passes.
 #   - render-consumption: the charts that consume the agent-platform and
 #     customer-portal definitions' files, rendered at the versions pinned in
 #     render/agentplatform/testdata/consumption/charts.yaml, checked against
@@ -41,9 +43,20 @@ jobs:
       - run:
           name: Scenario tests (muster harness, mocked GitHub)
           command: make scenario-test
+
+  e2e:
+    docker:
+      - image: cimg/go:1.27
+    resource_class: medium
+    parallelism: 4
+    steps:
+      - checkout
+      - restore_cache:
+          keys:
+            - go-mod-v1-{{ checksum "go.sum" }}
       - run:
           name: Identity chain against the fake GitHub
-          command: make test-e2e
+          command: make test-e2e-split
       - save_cache:
           key: go-mod-v1-{{ checksum "go.sum" }}
           paths:
@@ -91,21 +104,23 @@ workflows:
         filters:
           tags:
             only: /^v.*/
+    - e2e:
+        filters:
+          tags:
+            only: /^v.*/
     - render-consumption:
         filters:
           tags:
             only: /^v.*/
 
     # platformctl: the orb's go-build once more, for the second binary of the
-    # module. test-unit: the unit tests under the Makefile's per-package
-    # timeout, without internal/e2e, which the generated go-build's `make
-    # test` and scenario-test already run. Six architectures cold after every go.sum bump, so concurrently on a
+    # module, with the same unit tests. Six architectures cold after every go.sum bump, so concurrently on a
     # larger box (see agentlab's go-build for the same reasoning).
     - architect/go-build:
         name: go-build-platformctl
         binary: platformctl
         path: ./cmd/platformctl
-        test_target: test-unit
+        test_target: test
         context: architect
         # yamllint disable-line rule:line-length
         architectures: "linux/amd64,linux/arm64,darwin/amd64,darwin/arm64,windows/amd64,windows/arm64"
@@ -123,6 +138,7 @@ workflows:
         binary: platformctl
         requires:
         - go-build-platformctl
+        - e2e
         filters:
           tags:
             only: /^v.*/

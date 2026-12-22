@@ -108,6 +108,10 @@ workflows:
         requires:
         - pin-version
         - go-build
+        # Repo-owned pre-build job (defined in .circleci/custom.yml). The
+        # branch image build needs the same workspace handoff as the release
+        # job, so the generator carries the dependency.
+        - e2e
         filters:
           branches:
             ignore:
@@ -125,6 +129,10 @@ workflows:
         requires:
         - pin-version
         - go-build
+        # Repo-owned pre-build job (defined in .circleci/custom.yml). The
+        # generated job cannot be injected with this dependency via the
+        # append-only custom.yml merge, so the generator carries it.
+        - e2e
         filters:
           tags:
             only: /^v.*/

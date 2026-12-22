@@ -143,8 +143,8 @@ this order, writing nothing before the gate:
    still rotates a value a new file shares with one on record, the dry run naming it.
 5. **The pull requests** through gitops-commit, as the person, in dependency order — a pull request whose
    files create an object another one's files reference merges before it: the management-clusters Secret
-   before the configs dex patch that names it through `secretRef`, teleport-fleet's tunnelport tokens before
-   the release and the RemoteApps that name them; among the rest, configs, management-clusters, the hub's
+   before the configs dex patch that names it through `secretRef` or the values that name it in a
+   `valuesFromRefs` list, teleport-fleet's tunnelport tokens before the release and the RemoteApps that name them; among the rest, configs, management-clusters, the hub's
    pair, teleport-fleet — one commit per repository, on branch `platform/<action>/<installation>`, titled in
    conventional-commit form — `feat(<installation>): enable <capability> (<action>)`, `fix(<installation>):
    reconcile <capability> (<action>)` — so the repositories' semantic-pull-request check passes as opened, the
@@ -217,7 +217,8 @@ supplies at commit by field (rendered as `SUPPLIED(<field>)` markers — no secr
 run), the Dex clients with their redirect URIs from the rendered dex patch, the customer actions (Secrets the
 definition references and never renders) and the probes (the definition's live dimensions). Over the set:
 the pull requests, one per repository in dependency order — a pull request whose files create an object
-another one's files reference merges before it (a Secret a Dex client's `secretRef` names, a Teleport token
+another one's files reference merges before it (a Secret a Dex client's `secretRef` or a `valuesFromRefs`
+list names, a Teleport token
 a RemoteApp or the tunnelport release names), and says which ones it follows and why (`after`); the pull
 requests nothing references keep the repositories' order: an installation's configs, its
 management-clusters, the hub's pair, `teleport-fleet` — with the files, changes and generated secrets each
@@ -582,22 +583,22 @@ Installing it and keeping it current:
 
 ## Development
 
-- `make test` — the Go tests, among them the scenarios in `internal/e2e` against a fake GitHub: the
+- `make test` — the unit tests, with `-race` where a C toolchain is present and `-timeout 5m` per
+  package (`UNIT_TEST_TIMEOUT`).
+- `make test-e2e` — the scenarios in `internal/e2e` against a fake GitHub: the
   identity chain (no bearer is a bare 401, a refused bearer is `invalid_token`, `get_info` names the
   person, the bearer is verified once per token, the framework refuses `mode: apply`) and
   `list_installations` over an invented registry — an installation in each state the repositories
   can show, one whose repositories the caller may not read, one the portal alone knows, the markers
   read on every call, the filters, a registry the caller cannot read, a call without a caller.
-  `internal/e2e` runs only with `E2E=1`, so a plain `go test ./...` skips it. It takes minutes (about
-  4 on an idle machine, 10 to 11 on a CI executor or a loaded one, past go test's default timeout of
-  10 minutes), so `make test-e2e` runs it first, on its own, verbose and with `-timeout 30m`
-  (`E2E_TEST_TIMEOUT`). By hand: `E2E=1 go test -count=1 -timeout 30m ./internal/e2e/...`. The unit tests follow with `-race` where
-  a C toolchain is present and `-timeout 5m` per package (`UNIT_TEST_TIMEOUT`); `make test-unit` runs
-  them alone.
+  They take minutes and run only with `E2E=1`, so `make test` and a plain `go test ./...` skip them.
+  The timeout is 30 minutes (`E2E_TEST_TIMEOUT`). By hand:
+  `E2E=1 go test -count=1 -timeout 30m ./internal/e2e/...`. CI splits them over the containers of the
+  `e2e` job (`.circleci/custom.yml`), which the image, the chart and the `platformctl` upload wait for.
 - `make scenario-test` — the muster half in muster's own scenario harness (`tests/scenarios`, needs
   the `muster` binary on `PATH`): a mock authorization server standing in for GitHub as the App, the
   consent once, the token on every call, a second session adopting the grant, a person without a
-  grant told where to sign in. CI runs both in the `scenario-test` job (`.circleci/custom.yml`).
+  grant told where to sign in. CI runs it in the `scenario-test` job (`.circleci/custom.yml`).
 - `make helm-lint`, `make helm-template`, `make helm-schema` — the chart with its default, platform
   (`tests/oauth-values.yaml`) and lab (`tests/lab-oauth-values.yaml`) values.
 - `make docker-build` — a local image; CI builds and publishes the multi-arch image and the chart on
@@ -640,7 +641,7 @@ checks and, where the lane serves the candidate, a dry run on the lane:
    done
    ```
 
-3. **The unit and golden tests** at the tag: `make test` (the render goldens of every definition among
+3. **The unit, golden and e2e tests** at the tag: `make test-e2e`, `make test` (the render goldens of every definition among
    them; `go test ./render/... -update` is never part of a proof), and `make test-chart` where `helm` is on
    `PATH`.
 4. **The live dry run on the release candidate lane.** The lane's manager is declared to follow the
@@ -670,7 +671,7 @@ checks and, where the lane serves the candidate, a dry run on the lane:
    The lane has no approvals endpoint, so it refuses every `--commit`: a candidate never opens a pull
    request, and every commit goes through the hub's stable manager and its review.
 
-Proven means: every diff in step 2 is empty, `make test` passes, and the lane's dry run of step 4, where
+Proven means: every diff in step 2 is empty, `make test` and `make test-e2e` pass, and the lane's dry run of step 4, where
 the lane serves the candidate, shows only the intended changes. Once that proof is green, the promote
 runs as routine (`devctl release promote giantswarm/giantswarm-platform-manager`); no one is asked for it.
 

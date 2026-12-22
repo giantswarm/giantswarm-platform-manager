@@ -129,8 +129,8 @@ func (in *Input) componentValues(m render.Map) render.Map {
 			m = append(m, e(componentModelManager, values))
 		}
 	}
-	if in.ConnectorManager.Enabled {
-		m = append(m, e(componentConnectorManager, in.connectorManagerValues()))
+	if values := in.connectorManagerValues(); len(values) > 0 {
+		m = append(m, e(componentConnectorManager, values))
 	}
 	return m
 }

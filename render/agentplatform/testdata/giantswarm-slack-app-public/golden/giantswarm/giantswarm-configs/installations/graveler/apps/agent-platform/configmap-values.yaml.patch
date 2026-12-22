@@ -30,6 +30,10 @@ components:
         name: muster-credentials-revision
         valuesKey: revision
         targetPath: podAnnotations.muster-credentials-revision
+      - kind: Secret
+        name: klaus-gateway-valkey
+        valuesKey: revision
+        targetPath: podAnnotations.klaus-gateway-valkey-revision
   cluster-manager:
     enabled: true
     valuesFromRefs:
@@ -47,12 +51,24 @@ components:
         name: muster-credentials-revision
         valuesKey: revision
         targetPath: muster.oauth.server.storage.valkey.existingSecretChecksum
+      - kind: Secret
+        name: muster-valkey-user
+        valuesKey: revision
+        targetPath: podAnnotations.muster-valkey-user-revision
   valkey:
     valuesFromRefs:
       - kind: Secret
         name: muster-credentials-revision
         valuesKey: revision
         targetPath: valkey.auth.usersExistingSecretChecksum
+      - kind: Secret
+        name: klaus-gateway-valkey
+        valuesKey: password
+        targetPath: valkey.auth.aclUsers.klaus-gateway.password
+      - kind: Secret
+        name: muster-valkey-user
+        valuesKey: password
+        targetPath: valkey.auth.aclUsers.muster.password
   model-manager:
     valuesFromRefs:
       - kind: Secret
@@ -209,3 +225,7 @@ valkey:
       aclUsers:
         default:
           passwordKey: valkey-password
+        klaus-gateway:
+          permissions: resetchannels -@all
+        muster:
+          permissions: resetchannels -@all

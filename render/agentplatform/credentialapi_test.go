@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"filippo.io/age"
+	"github.com/stretchr/testify/require"
 	"gopkg.in/yaml.v3"
 
 	"github.com/giantswarm/giantswarm-platform-manager/render"
@@ -19,6 +20,7 @@ const (
 	keyManagers      = "managers"
 	modelManagerSA   = "system:serviceaccount:model-manager:model-manager"
 	modelPrefix      = "tenant-credential-model-"
+	keyClaimMappings = "apiServerClaimMappings"
 )
 
 // credentialAPIInput is the credential-api shape's input with mutate applied.
@@ -73,6 +75,10 @@ func TestCredentialAPIRefusals(t *testing.T) {
 	}{
 		{"managers without the switch", func(m map[string]any) { managers(m)[keyEnabled] = false }, inputCredentialAPI},
 		{"a chart hold below the release", func(m map[string]any) { m["versions"] = map[string]any{"chart": "~4.186.0"} }, credentialAPIChart},
+		{"an audit log with Secret values", func(m map[string]any) { m["installation"].(map[string]any)["auditsSecretValues"] = true }, "auditPolicy.extraRules"},
+		{"claim mappings that are not known", func(m map[string]any) {
+			m["installation"].(map[string]any)["apiServerClaimMappingsError"] = "no issuer"
+		}, "global.controlPlane.oidc"},
 		{"a user that is no ServiceAccount", func(m map[string]any) {
 			managers(m)[keyManagers] = map[string]any{"system:serviceaccount:model-manager": []any{modelPrefix}}
 		}, "system:serviceaccount:model-manager"},
@@ -156,7 +162,7 @@ func TestCredentialAPIValkeyUser(t *testing.T) {
 		}
 		user, ok := values.Valkey.Valkey.Auth.ACLUsers[credentialAPIValkeyUser]
 		refs := slices.DeleteFunc(values.Components.Valkey.ValuesFromRefs, func(r ref) bool {
-			return r.Name == managerValkeySecret(componentSkillManager)
+			return r.Name == managerValkeySecret(componentSkillManager) || r.Name == managerValkeySecret(componentMuster)
 		})
 		secrets := result.Files[render.Repository("giantswarm/giantswarm-management-clusters")]
 		dir := "management-clusters/quartz/extras/agent-platform/secrets/"
@@ -253,5 +259,93 @@ func TestCredentialAPICredentialsRevision(t *testing.T) {
 		if got := result.Revisions[in.generatedName(value)]; got != name {
 			t.Errorf("a rotation of %s draws revision %q, want %q", value, got, name)
 		}
+	}
+}
+
+// TestCredentialAPIPeer trusts credential-api's client as a peer of
+// dex-k8s-authenticator only where the installation may run credential-api
+// below 0.10.0, whose sign-in asks for the person's Kubernetes token, and
+// declares the peer the definition's on every render.
+func TestCredentialAPIPeer(t *testing.T) {
+	stableOnly := func(m map[string]any) { delete(m["installation"].(map[string]any), "collectionsStage") }
+	cases := []struct {
+		name   string
+		mutate func(m map[string]any)
+		peer   bool
+	}{
+		{"release candidates without a hold", func(map[string]any) {}, false},
+		{"stable releases only without a hold", stableOnly, false},
+		{"a chart hold below the first chart with 0.10", func(m map[string]any) { m["versions"] = map[string]any{keyChart: "4.208.0-rc.9"} }, true},
+		{"a chart hold at the first chart with 0.10", func(m map[string]any) { m["versions"] = map[string]any{keyChart: "4.208.0-rc.20"} }, false},
+		{"a chart hold above it", func(m map[string]any) { m["versions"] = map[string]any{keyChart: "4.208.0-rc.22"} }, false},
+		{"a chart range whose floor is below it", func(m map[string]any) { m["versions"] = map[string]any{keyChart: ">=4.200.0 <5.0.0"} }, true},
+		{"a credential-api hold below 0.10.0 on a chart with 0.10", func(m map[string]any) {
+			m["versions"] = map[string]any{keyChart: "4.208.0-rc.22", keyComponents: map[string]any{componentCredentialAPI: ">=0.9.0 <0.10.0"}} //nolint:gosec // a version range, no credential
+		}, true},
+		{"a credential-api hold at 0.10.0 on stable releases only", func(m map[string]any) {
+			stableOnly(m)
+			m["versions"] = map[string]any{keyComponents: map[string]any{componentCredentialAPI: ">=0.10.0 <0.11.0"}} //nolint:gosec // a version range, no credential
+		}, false},
+		{"credential-api off", func(m map[string]any) { delete(m, keyCredentialAPI) }, false},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			result, err := Render(credentialAPIInput(t, c.mutate), nil, render.ModeCommit)
+			require.NoError(t, err)
+			dex := result.Files[render.Repository("giantswarm/giantswarm-configs")]["installations/quartz/apps/dex-app/configmap-values.yaml.patch"]
+			var patch struct {
+				OIDC struct {
+					StaticClients struct {
+						Authenticator struct {
+							TrustedPeers []string `yaml:"trustedPeers"`
+						} `yaml:"dexK8SAuthenticator"`
+					} `yaml:"staticClients"`
+				} `yaml:"oidc"`
+			}
+			require.NoError(t, yaml.Unmarshal(dex.Content, &patch))
+			require.Equal(t, c.peer, slices.Contains(patch.OIDC.StaticClients.Authenticator.TrustedPeers, componentCredentialAPI))
+			require.Equal(t, []string{componentCredentialAPI}, dex.OwnedPeers)
+		})
+	}
+}
+
+// usernameFrom is an API server's claim mapping with usernames from claim.
+func usernameFrom(claim string) map[string]any {
+	return ClaimMappings{Username: PrefixedClaim{Claim: claim}, Groups: PrefixedClaim{Claim: "groups"}}.Input()
+}
+
+// TestCredentialAPIClaimMappings renders the API server's mapping on record
+// where credential-api impersonates people, and leaves the key out where an
+// older chart may refuse it or the record does not say.
+func TestCredentialAPIClaimMappings(t *testing.T) {
+	recorded := &ClaimMappings{Username: PrefixedClaim{Claim: "email", Prefix: "oidc:"}, Groups: PrefixedClaim{Claim: "groups", Prefix: "oidc:"}}
+	cases := []struct {
+		name   string
+		mutate func(m map[string]any)
+		want   *ClaimMappings
+	}{
+		{"on record", func(map[string]any) {}, recorded},
+		{"not on record", func(m map[string]any) { delete(m["installation"].(map[string]any), keyClaimMappings) }, nil},
+		{"a credential-api hold below 0.10.0", func(m map[string]any) {
+			m["installation"].(map[string]any)["apiServerClaimMappingsError"] = "no issuer"
+			m["versions"] = map[string]any{keyComponents: map[string]any{componentCredentialAPI: ">=0.9.0 <0.10.0"}} //nolint:gosec // a version range, no credential
+		}, nil},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			result, err := Render(credentialAPIInput(t, func(m map[string]any) {
+				m["installation"].(map[string]any)[keyClaimMappings] = recorded.Input()
+				c.mutate(m)
+			}), nil, render.ModeCommit)
+			require.NoError(t, err)
+			var values struct {
+				CredentialAPI struct {
+					ClaimMappings *ClaimMappings `yaml:"claimMappings"`
+				} `yaml:"credential-api"`
+			}
+			patch := result.Files[render.Repository("giantswarm/giantswarm-configs")]["installations/quartz/apps/agent-platform/configmap-values.yaml.patch"]
+			require.NoError(t, yaml.Unmarshal(patch.Content, &values))
+			require.Equal(t, c.want, values.CredentialAPI.ClaimMappings)
+		})
 	}
 }

@@ -1,6 +1,8 @@
 package plan
 
 import (
+	"slices"
+
 	"gopkg.in/yaml.v3"
 )
 
@@ -41,10 +43,18 @@ const (
 // record the definition does not render is the installation's own and stays,
 // after the definition's (keepList). Nothing kept leaves rendered as it is.
 func keepDexPatch(rendered, current []byte) ([]byte, []Kept, error) {
+	return keepDexPatchOwning(rendered, current, nil)
+}
+
+// keepDexPatchOwning is keepDexPatch with the authenticator's peers owned
+// (render.File.OwnedPeers) taken out of the record first: an owned peer is
+// the definition's to render, never the installation's to keep.
+func keepDexPatchOwning(rendered, current []byte, owned []string) ([]byte, []Kept, error) {
 	_, cur, err := mapping(current)
 	if err != nil {
 		return nil, nil, err
 	}
+	withoutOwnedPeers(cur, owned)
 	doc, ren, err := mapping(rendered)
 	if err != nil {
 		return nil, nil, err
@@ -79,6 +89,23 @@ func keepDexPatch(rendered, current []byte) ([]byte, []Kept, error) {
 	}
 	out, err := encode(doc)
 	return out, kept, err
+}
+
+// withoutOwnedPeers takes every owned id out of the record's
+// oidc.staticClients.dexK8SAuthenticator.trustedPeers, and the list, then
+// the authenticator's entry, where that leaves them empty.
+func withoutOwnedPeers(cur *yaml.Node, owned []string) {
+	authenticator := at(cur, keyOIDC, keyStaticClients, keyAuthenticator)
+	peers := entry(authenticator, keyTrustedPeers)
+	if len(owned) == 0 || peers == nil || peers.Kind != yaml.SequenceNode {
+		return
+	}
+	peers.Content = slices.DeleteFunc(peers.Content, func(p *yaml.Node) bool {
+		return p.Kind == yaml.ScalarNode && slices.Contains(owned, p.Value)
+	})
+	dropEmpty(authenticator, keyTrustedPeers)
+	dropEmpty(at(cur, keyOIDC, keyStaticClients), keyAuthenticator)
+	dropEmpty(at(cur, keyOIDC), keyStaticClients)
 }
 
 // keepKeys appends to the mapping ren every key of the mapping cur that ren
