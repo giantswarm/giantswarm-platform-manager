@@ -644,8 +644,8 @@
           "x-source": "person",
           "x-readback": {"file": "configmap", "key": "components.connector-manager.enabled"},
           "x-feature": "runtime",
-          "x-renders": ["configmap:components.connector-manager.enabled", "configmap:connector-manager.credentials.apiURL"],
-          "description": "Run connector-manager with credential-api for organization connectors. Requires the 4 chart line, organizations, credential-api, and a connector-manager version hold of 0.6.0-rc.1 or later."
+          "x-renders": ["configmap:components.connector-manager.enabled"],
+          "description": "Run connector-manager with credential-api for organization connectors. Requires the meta chart 4.208.0 or later on the 4 line, which derives its credential-api URL, organizations, credential-api, and a connector-manager version hold of 0.6.0-rc.1 or later."
         },
         "commit": {
           "type": "object",
