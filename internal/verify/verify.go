@@ -566,7 +566,7 @@ const Redacted = "<encrypted>"
 func compare(ctx context.Context, opts Options, rms, migs plannedKeys) (*comparison, plan.Installation, error) {
 	rs := &reads{read: opts.Read, got: map[string]read{}}
 	flat := flattened{}
-	p, base, err := build(ctx, opts, opts.Inputs.Values, rs.reader, flat)
+	p, base, err := build(ctx, opts, opts.Inputs.Values, rs.reader, flat, false)
 	if err != nil {
 		return nil, p, err
 	}
@@ -628,7 +628,7 @@ func attribution(ctx context.Context, opts Options, base map[string]map[string]s
 		return nil, err
 	}
 	driven, resets := drivenPaths(opts.Inputs.Values, opts.Inputs.ReadBack, inputs, base, func(values map[string]any) (map[string]map[string]string, error) {
-		_, other, err := build(ctx, opts, values, rs.recorded, flat)
+		_, other, err := build(ctx, opts, values, rs.recorded, flat, true)
 		return other, err
 	})
 	own, err := ownKeys(opts.Definition, opts.Installation, resets)
@@ -730,9 +730,10 @@ func droppedReason(path string) string {
 
 // build is the plan of values for opts' installation, read through read,
 // with the files the definition renders flattened to their leaves by key.
-// The definition's refusal is the error.
-func build(ctx context.Context, opts Options, values map[string]any, read plan.Reader, cache flattened) (plan.Installation, map[string]map[string]string, error) {
-	p := plan.Build(ctx, plan.Options{Definition: opts.Definition, Installation: opts.Installation, Hub: opts.Hub, Inputs: values, Content: true, Read: read, Rotate: opts.Rotate, ForceJoin: opts.ForceJoin, ForceSwitchOff: opts.ForceSwitchOff, Installations: opts.Installations, PlanInstallations: opts.PlanInstallations,
+// The definition's refusal is the error. With contentsOnly the plan carries
+// its files' contents alone (plan.Options.ContentsOnly).
+func build(ctx context.Context, opts Options, values map[string]any, read plan.Reader, cache flattened, contentsOnly bool) (plan.Installation, map[string]map[string]string, error) {
+	p := plan.Build(ctx, plan.Options{Definition: opts.Definition, Installation: opts.Installation, Hub: opts.Hub, Inputs: values, Content: true, ContentsOnly: contentsOnly, Read: read, Rotate: opts.Rotate, ForceJoin: opts.ForceJoin, ForceSwitchOff: opts.ForceSwitchOff, Installations: opts.Installations, PlanInstallations: opts.PlanInstallations,
 		DeletedFiles: opts.deleted, Remaining: opts.Remaining})
 	if p.Refused != "" {
 		return p, nil, errors.New(p.Refused)
