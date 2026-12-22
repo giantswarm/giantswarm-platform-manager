@@ -98,6 +98,13 @@ const credentialPrefix = "tenant-credential-" // #nosec G101 -- a Secret name pr
 // checkCredentialAPI has refused it where it cannot.
 func (in *Input) credentialAPI() bool { return in.CredentialAPI.Enabled }
 
+// CredentialAPIOrigin is the origin of credential-api's page on the
+// installation of base domain baseDomain: the person's browser opens it
+// there directly, a private installation's included.
+func CredentialAPIOrigin(baseDomain string) string {
+	return "https://credentials." + baseDomain
+}
+
 // credentialAPIPeer says whether dex-k8s-authenticator trusts credential-api's
 // client as a peer: credential-api runs, and the installation may run a
 // release below credentialAPIImpersonation, whose sign-in asks for the
@@ -123,7 +130,7 @@ func (in *Input) credentialAPIPeer() bool {
 
 // credentialAPIRedirectURI is where Dex sends credential-api's sign-in back to.
 func (in *Input) credentialAPIRedirectURI() string {
-	return "https://" + in.host("credentials") + "/credentials/callback"
+	return CredentialAPIOrigin(in.Installation.BaseDomain) + "/credentials/callback"
 }
 
 // credentialAPIGrants are the grants of credential-api's Dex client: the
