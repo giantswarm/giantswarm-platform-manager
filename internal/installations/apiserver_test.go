@@ -51,12 +51,14 @@ func TestClaimMappingsOnRecord(t *testing.T) {
 				require.NoError(t, err)
 			}
 			require.Equal(t, c.want, got.ClaimMappings)
+			require.Equal(t, c.want == nil, got.ClaimMappingsError != "", got.ClaimMappingsError)
 		})
 	}
 	t.Run("no cluster on record", func(t *testing.T) {
 		got, err := readAPIServer(t.Context(), fakeRepos{}.reader(map[string]int{}), mapleInst)
 		require.NoError(t, err)
-		require.Zero(t, got)
+		require.Nil(t, got.ClaimMappings)
+		require.Contains(t, got.ClaimMappingsError, "records no OIDC issuer")
 	})
 }
 
@@ -93,7 +95,10 @@ func TestAPIServerFactsReachTheInput(t *testing.T) {
 	in := (&Record{APIServerClaimMappings: &mappings, AuditsSecretValues: true}).Input()
 	require.Equal(t, mappings.Input(), in["apiServerClaimMappings"])
 	require.Equal(t, true, in["auditsSecretValues"])
+	in = (&Record{APIServerClaimMappingsError: "no issuer"}).Input()
+	require.Equal(t, "no issuer", in["apiServerClaimMappingsError"])
 	in = (&Record{}).Input()
 	require.NotContains(t, in, "apiServerClaimMappings")
+	require.NotContains(t, in, "apiServerClaimMappingsError")
 	require.NotContains(t, in, "auditsSecretValues")
 }

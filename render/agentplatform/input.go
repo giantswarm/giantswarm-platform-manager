@@ -316,6 +316,9 @@ type Installation struct {
 	// APIServerClaimMappings is how the installation's API server maps a
 	// person's ID token to a Kubernetes user; nil where the record does not say.
 	APIServerClaimMappings *ClaimMappings `json:"apiServerClaimMappings,omitempty"`
+	// APIServerClaimMappingsError is why the mapping is not known. Both are
+	// absent from the stored inputs of an Action older than the fact.
+	APIServerClaimMappingsError string `json:"apiServerClaimMappingsError,omitempty"`
 	// AuditsSecretValues says the cluster's own audit rules log Secrets with
 	// their content.
 	AuditsSecretValues bool   `json:"auditsSecretValues,omitempty"`

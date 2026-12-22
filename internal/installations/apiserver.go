@@ -17,6 +17,8 @@ type APIServer struct {
 	// ClaimMappings is how it maps an ID token of the installation's Dex to a
 	// Kubernetes user; nil where the record does not say.
 	ClaimMappings *agentplatform.ClaimMappings
+	// ClaimMappingsError is why ClaimMappings is nil; empty where it is set.
+	ClaimMappingsError string
 	// AuditsSecretValues says an audit rule of the installation's own logs
 	// Secrets with their content.
 	AuditsSecretValues bool
@@ -64,8 +66,20 @@ type auditRule struct {
 }
 
 // readAPIServer reads the API server facts of inst from the cluster on record
-// as the person; the zero value for an installation without the manifest.
+// as the person. A record without a cluster or without any OIDC issuer is no
+// error of the report, only the reason no mapping is known.
 func readAPIServer(ctx context.Context, read Reader, inst Installation) (APIServer, error) {
+	facts, err := apiServerOnRecord(ctx, read, inst)
+	switch {
+	case err != nil:
+		facts.ClaimMappingsError = err.Error()
+	case facts.ClaimMappings == nil:
+		facts.ClaimMappingsError = fmt.Sprintf("%s in %s records no OIDC issuer", ClusterAppManifestPath(inst.Name), inst.Repositories.ManagementClusters)
+	}
+	return facts, err
+}
+
+func apiServerOnRecord(ctx context.Context, read Reader, inst Installation) (APIServer, error) {
 	path := ClusterAppManifestPath(inst.Name)
 	data, err := read(ctx, inst.Repositories.ManagementClusters, path)
 	if errors.Is(err, gh.ErrNotFound) {

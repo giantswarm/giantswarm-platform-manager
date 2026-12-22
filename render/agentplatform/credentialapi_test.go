@@ -76,6 +76,9 @@ func TestCredentialAPIRefusals(t *testing.T) {
 		{"managers without the switch", func(m map[string]any) { managers(m)[keyEnabled] = false }, inputCredentialAPI},
 		{"a chart hold below the release", func(m map[string]any) { m["versions"] = map[string]any{"chart": "~4.186.0"} }, credentialAPIChart},
 		{"an audit log with Secret values", func(m map[string]any) { m["installation"].(map[string]any)["auditsSecretValues"] = true }, "auditPolicy.extraRules"},
+		{"claim mappings that are not known", func(m map[string]any) {
+			m["installation"].(map[string]any)["apiServerClaimMappingsError"] = "no issuer"
+		}, "global.controlPlane.oidc"},
 		{"a user that is no ServiceAccount", func(m map[string]any) {
 			managers(m)[keyManagers] = map[string]any{"system:serviceaccount:model-manager": []any{modelPrefix}}
 		}, "system:serviceaccount:model-manager"},
@@ -324,6 +327,7 @@ func TestCredentialAPIClaimMappings(t *testing.T) {
 		{"on record", func(map[string]any) {}, recorded},
 		{"not on record", func(m map[string]any) { delete(m["installation"].(map[string]any), keyClaimMappings) }, nil},
 		{"a credential-api hold below 0.10.0", func(m map[string]any) {
+			m["installation"].(map[string]any)["apiServerClaimMappingsError"] = "no issuer"
 			m["versions"] = map[string]any{keyComponents: map[string]any{componentCredentialAPI: ">=0.9.0 <0.10.0"}} //nolint:gosec // a version range, no credential
 		}, nil},
 	}

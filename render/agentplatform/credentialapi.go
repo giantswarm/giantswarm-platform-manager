@@ -245,7 +245,8 @@ func (in *Input) credentialAPISecrets(r *render.Result, add func(file string, f 
 // checkCredentialAPI refuses credential-api where the installation cannot
 // run it, and a managers list credential-api would refuse at start: the
 // managers without the switch, off the 4 chart line, a cluster whose audit
-// log takes Secret values, a meta chart this
+// log takes Secret values, one whose claim mappings are not known where
+// credential-api impersonates people, a meta chart this
 // installation does not resolve at or above credentialAPIChart, a manager
 // that is no ServiceAccount username or has no prefix, a prefix that is not
 // tenant-credential-<kind>- with kind a DNS label, and two managers whose
@@ -266,6 +267,9 @@ func (in *Input) checkCredentialAPI() error {
 	}
 	if in.Installation.AuditsSecretValues {
 		return refuse(fmt.Sprintf("%s: an audit rule of this cluster logs Secrets above the Metadata level, so every credential a person enters lands in the audit log; keep Secrets at Metadata in cluster.internal.advancedConfiguration.controlPlane.apiServer.auditPolicy.extraRules (management-clusters/%s/cluster-app-manifests.yaml)", describe(inputCredentialAPI), in.Installation.Name))
+	}
+	if reason := in.Installation.APIServerClaimMappingsError; reason != "" && in.credentialAPIImpersonates() {
+		return refuse(fmt.Sprintf("%s: credential-api writes Secrets as the Kubernetes user the API server maps the person's ID token to, and that mapping is not known: %s; record the issuer of the installation's Dex under global.controlPlane.oidc", describe(inputCredentialAPI), reason))
 	}
 	if !resolvable(credentialAPIChart, in.Versions.Chart, in.ReleaseCandidates) {
 		return refuse(fmt.Sprintf("%s needs the meta chart %s or later%s, and this installation resolves the meta chart from %s; move or lift the hold, or wait for the stable release", describe(inputCredentialAPI), credentialAPIChart, candidate(credentialAPIChart), orRange(in.Versions.Chart, in.chartSemver())))

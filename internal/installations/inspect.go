@@ -23,14 +23,15 @@ func ConfigPatchPath(name string) string { return "installations/" + name + "/co
 // installation's config.yaml.patch's — in the shape of the definitions'
 // installation.* inputs: read, never typed.
 type Record struct {
-	// APIServerClaimMappings and AuditsSecretValues are the facts of the
+	// APIServerClaimMappings, why it is not known, and AuditsSecretValues are the facts of the
 	// cluster's API server (APIServer), read by readAPIServer.
-	APIServerClaimMappings *agentplatform.ClaimMappings `json:"apiServerClaimMappings,omitempty"`
-	AuditsSecretValues     bool                         `json:"auditsSecretValues,omitempty"`
-	Name                   string                       `json:"name"`
-	BaseDomain             string                       `json:"baseDomain,omitempty"`
-	Customer               string                       `json:"customer,omitempty"`
-	Provider               string                       `json:"provider,omitempty"`
+	APIServerClaimMappings      *agentplatform.ClaimMappings `json:"apiServerClaimMappings,omitempty"`
+	APIServerClaimMappingsError string                       `json:"apiServerClaimMappingsError,omitempty"`
+	AuditsSecretValues          bool                         `json:"auditsSecretValues,omitempty"`
+	Name                        string                       `json:"name"`
+	BaseDomain                  string                       `json:"baseDomain,omitempty"`
+	Customer                    string                       `json:"customer,omitempty"`
+	Provider                    string                       `json:"provider,omitempty"`
 	// Private is managementCluster.private in config.yaml.patch: the
 	// installation's ingress sits on private addresses, so a hub reaches it
 	// through Teleport (kubernetes-<name>.agent-platform.svc.cluster.local on
@@ -292,7 +293,8 @@ func (r *Registry) inspect(ctx context.Context, c *gh.Client, inst Installation,
 			rep.Readable = false
 		default:
 			record.PodCertificateRequest, record.PortalClientSecret = pcr, pcs
-			record.APIServerClaimMappings, record.AuditsSecretValues = apiServer.ClaimMappings, apiServer.AuditsSecretValues
+			record.APIServerClaimMappings, record.APIServerClaimMappingsError = apiServer.ClaimMappings, apiServer.ClaimMappingsError
+			record.AuditsSecretValues = apiServer.AuditsSecretValues
 			if apiServerErr != nil {
 				rep.Errors = append(rep.Errors, apiServerErr.Error())
 			}
@@ -552,6 +554,9 @@ func (r *Record) Input() map[string]any {
 	}
 	if m := r.APIServerClaimMappings; m != nil {
 		in["apiServerClaimMappings"] = m.Input()
+	}
+	if r.APIServerClaimMappingsError != "" {
+		in["apiServerClaimMappingsError"] = r.APIServerClaimMappingsError
 	}
 	if r.AuditsSecretValues {
 		in["auditsSecretValues"] = true

@@ -25,8 +25,8 @@ credential-api 0.10.0 and later writes a Secret by impersonating the person, so 
 token to the same Kubernetes user as the API server. The definition reads that mapping from
 `global.controlPlane.oidc` in `management-clusters/<name>/cluster-app-manifests.yaml` and renders it as
 `credential-api.claimMappings`. A different value in the installation's patch or in the running
-release then shows as a difference. Where the record has no mapping for the installation's Dex, the
-key is not rendered and the report names the reason.
+release then shows as a difference. Where the record gives no mapping for the installation's Dex,
+`credentialApi.enabled` is refused with the reason: a guessed mapping could impersonate someone else.
 
 `credentialApi.enabled` is refused where an audit rule of the cluster's own
 (`cluster.internal.advancedConfiguration.controlPlane.apiServer.auditPolicy.extraRules`) logs Secrets
