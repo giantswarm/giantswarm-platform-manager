@@ -502,6 +502,10 @@ type Options struct {
 	Hub          installations.Installation
 	Inputs       map[string]any
 	Content      bool
+	// ContentsOnly plans the files' contents and the includes alone, with
+	// Content: nothing else of the answer is set, and a file's Change says
+	// only whether it could not be read (ChangeUnknown).
+	ContentsOnly bool
 	Read         Reader
 	// Rotate names the generated values to rotate on request: each the plan
 	// lists rotates, forced by the request, and draws its credentials
@@ -568,8 +572,10 @@ func Build(ctx context.Context, opts Options) Installation {
 	}
 	supplied := in.SuppliedSecretFields()
 	suppliedIn := map[string][]int{} // a supplied field → the indexes into p.Files whose render holds its marker
-	p.CustomerActions = customerActions(opts.Installation.Name, in)
-	p.Probes = Probes(opts.Definition.Name)
+	if !opts.ContentsOnly {
+		p.CustomerActions = customerActions(opts.Installation.Name, in)
+		p.Probes = Probes(opts.Definition.Name)
+	}
 	// Every file the plan compares against is read now, at once: the
 	// rendered files' current content and the kustomizations the includes
 	// land in. The walk below reads from what was fetched.
@@ -690,6 +696,16 @@ func Build(ctx context.Context, opts Options) Installation {
 					err = errors.New("absent: a file other owners write is not created here")
 				}
 			}
+			if opts.ContentsOnly {
+				pf.Content = content
+				if err == nil || errors.Is(err, gh.ErrNotFound) {
+					written[fileRef{target, path}.key()] = content
+				} else {
+					pf.Change, pf.Error = ChangeUnknown, err.Error()
+				}
+				p.Files = append(p.Files, pf)
+				continue
+			}
 			if strings.HasSuffix(path, platformPatchFile) && (err == nil || errors.Is(err, gh.ErrNotFound)) {
 				snapshot, snapshotErr := TrustedIssuerSnapshot(content)
 				if snapshotErr != nil {
@@ -757,6 +773,11 @@ func Build(ctx context.Context, opts Options) Installation {
 				p.switchOff(current, content, opts.ForceSwitchOff)
 			}
 		}
+	}
+	if opts.ContentsOnly {
+		p.includes(ctx, opts, res.Includes, written)
+		p.deleteFiles(ctx, opts, res, &off, written)
+		return p
 	}
 	// A file on record the commit writes whole is rewritten: one kept as it
 	// is that holds a rotating name is an update after all.

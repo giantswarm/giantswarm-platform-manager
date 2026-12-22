@@ -57,6 +57,11 @@ func TestCompareReadsADeletedFileRemovalAsPlanned(t *testing.T) {
 	opts.deleted = definitions.DeletedFiles([]definitions.Removal{{Key: "extras:agent-platform/secrets/old-credentials.yaml", Kind: definitions.RemovalDeletedFile, Reason: why}})
 	c, p, err := compare(context.Background(), opts, nil, nil)
 	require.NoError(t, err)
+	_, full, err := build(t.Context(), opts, opts.Inputs.Values, read, flattened{}, false)
+	require.NoError(t, err)
+	_, contents, err := build(t.Context(), opts, opts.Inputs.Values, read, flattened{}, true)
+	require.NoError(t, err)
+	require.Empty(t, changedLeaves(full, contents), "the contents-only plan unlists the deleted file too")
 	byPath := map[string]plan.Change{}
 	for _, f := range p.Files {
 		byPath[f.Path] = f.Change
