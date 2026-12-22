@@ -55,6 +55,9 @@ removals:
   - key: extras:agent-platform-federation-kustomization.yaml
     kind: deleted-file
     reason: "Moved: Agent Platform includes the federation Flux Kustomization directly and preserves its live inventory · M51"
+  - key: configmap:connector-manager.credentials.apiURL
+    kind: template
+    reason: "Removed: connector-manager's credential-api URL names one port here; the meta chart 4.208.0 and later derives the URL, the audience and the egress port from the credential-api release it installs"
   # --- M49 — the shared defaults derive muster's private OIDC discovery from managementCluster.private ---
   # The record's private flag is managementCluster.private, so the shared default's value is the record's.
   - key: configmap:muster.muster.oauth.server.dex.allowPrivateIPOIDC

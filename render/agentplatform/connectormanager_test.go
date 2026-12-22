@@ -35,12 +35,25 @@ func TestConnectorManagerCommit(t *testing.T) {
 	require.NotContains(t, broker["targets"], componentConnectorManager)
 	values := credentialValues(t, resolved.configmapPatch())
 	require.Equal(t, "flux-giantswarm", values[componentConnectorManager].(map[string]any)["namespaces"].(map[string]any)["flux"])
-	require.Equal(t, "http://credential-api.agent-platform-credential-api.svc:8080",
-		values[componentConnectorManager].(map[string]any)["credentials"].(map[string]any)["apiURL"])
+	require.NotContains(t, values[componentConnectorManager], "credentials")
 	result, err := Render(input, secrets, render.ModeCommit)
 	require.NoError(t, err)
 	require.Contains(t, result.Files[render.Repository(resolved.managementClusters())],
 		"management-clusters/"+resolved.Installation.Name+"/extras/agent-platform/secrets/connector-manager-github-broker.yaml")
+
+	input["connectorManager"] = map[string]any{keyEnabled: true}
+	resolved, err = Parse(input)
+	require.NoError(t, err)
+	require.NotContains(t, credentialValues(t, resolved.configmapPatch()), componentConnectorManager)
+
+	input["connectorManager"] = map[string]any{
+		keyEnabled: true,
+		commitKey:  map[string]any{grantAudienceField: managerProviderAppName},
+	}
+	input["versions"].(map[string]any)[keyChart] = "~4.207.0"
+	_, err = Parse(input)
+	require.ErrorContains(t, err, "requires the meta chart "+connectorManagerChart)
+	delete(input["versions"].(map[string]any), keyChart)
 
 	input["agentManager"] = map[string]any{}
 	_, err = Parse(input)

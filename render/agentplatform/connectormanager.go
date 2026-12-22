@@ -3,7 +3,9 @@ package agentplatform
 import "github.com/giantswarm/giantswarm-platform-manager/render"
 
 const (
-	connectorManagerChart        = "4.204.0"
+	// connectorManagerChart is the first stable meta chart that derives
+	// connector-manager's credential-api URL and egress port.
+	connectorManagerChart        = "4.208.0"
 	connectorRotationFloor       = "0.6.0-rc.1"
 	connectorManagerBrokerSecret = componentConnectorManager + "-github-broker"
 )
@@ -50,14 +52,13 @@ func (in *Input) checkConnectorManager() error {
 }
 
 func (in *Input) connectorManagerValues() render.Map {
-	values := render.Map{e("credentials", render.Map{
-		e("apiURL", "http://credential-api."+credentialAPINamespace+".svc:8080"),
-	})}
-	if in.ConnectorManager.Commit.Audience != "" {
-		values = append(values, e("namespaces", render.Map{e("flux", in.organizationsPolicy.Flux.Namespace)}))
-		values = append(values, e("github", render.Map{
-			e("tokenExchange", render.Map{e("audience", in.ConnectorManager.Commit.Audience)}),
-		}))
+	if in.ConnectorManager.Commit.Audience == "" {
+		return nil
 	}
-	return values
+	return render.Map{
+		e("namespaces", render.Map{e("flux", in.organizationsPolicy.Flux.Namespace)}),
+		e("github", render.Map{
+			e("tokenExchange", render.Map{e("audience", in.ConnectorManager.Commit.Audience)}),
+		}),
+	}
 }
