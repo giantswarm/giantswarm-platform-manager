@@ -93,7 +93,7 @@ func (in *Input) checkA2AEntry() error {
 	}
 	names, issuers, connectors := map[string]bool{}, map[string]bool{}, map[string]bool{}
 	for _, issuer := range entry.Issuers {
-		if issuer.Issuer != "https://"+in.host("dex") && in.Installation.KubernetesUsernameClaim != "sub" && !issuer.TrustAssertedEmail {
+		if issuer.Issuer != "https://"+in.host("dex") && !in.usernamesFromSub() && !issuer.TrustAssertedEmail {
 			return refuse("outside A2A issuers require Kubernetes usernames derived from Dex sub, or trustAssertedEmail on the issuer: with email usernames the issuer can claim any email, staff included")
 		}
 		parsed, err := url.Parse(issuer.Issuer)

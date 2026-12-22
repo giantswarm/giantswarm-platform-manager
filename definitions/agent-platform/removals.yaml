@@ -379,6 +379,12 @@ removals:
     reason: "Kept: oidc.customer holds this installation's own login connectors and their credentials; the platform reads nothing of them and leaves them in the encrypted Dex values as they are."
 
   # --- dex-app configmap-values.yaml.patch ---
+  - key: dex-configmap:oidc.staticClients.dexK8SAuthenticator.trustedPeers[credential-api]
+    kind: migration
+    reason: >-
+      Removed: dex-k8s-authenticator trusts credential-api's client as a peer; credential-api 0.10.0 and later writes Secrets impersonating its
+      own ServiceAccount and its sign-in asks for no Kubernetes token, so the peer goes where the installation runs it (the meta chart
+      4.208.0-rc.20 or later, or a credential-api hold at 0.10.0 or later)
   - key: dex-configmap:oidc.extraStaticClients[*]
     kind: migration
     reason: >-
