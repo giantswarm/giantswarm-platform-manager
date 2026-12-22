@@ -565,23 +565,17 @@ const Redacted = "<encrypted>"
 // the definition's refusal the error.
 func compare(ctx context.Context, opts Options, rms, migs plannedKeys) (*comparison, plan.Installation, error) {
 	rs := &reads{read: opts.Read, got: map[string]read{}}
-	p, base, err := build(ctx, opts, opts.Inputs.Values, rs.reader)
+	flat := flattened{}
+	p, base, err := build(ctx, opts, opts.Inputs.Values, rs.reader, flat)
 	if err != nil {
 		return nil, p, err
 	}
-	inputs, err := drivenInputs(opts.Definition, opts.Inputs)
-	if err != nil {
-		return nil, p, err
+	var driven map[string]string
+	if writes(p) {
+		if driven, err = attribution(ctx, opts, base, rs, flat); err != nil {
+			return nil, p, err
+		}
 	}
-	driven, resets := drivenPaths(opts.Inputs.Values, opts.Inputs.ReadBack, inputs, base, func(values map[string]any) (map[string]map[string]string, error) {
-		_, other, err := build(ctx, opts, values, rs.recorded)
-		return other, err
-	})
-	own, err := ownKeys(opts.Definition, opts.Installation, resets)
-	if err != nil {
-		return nil, p, err
-	}
-	resetLeaves(driven, resets, own, base, func(key string) string { return rs.got[key].content })
 	c := &comparison{files: map[string]*fileDiff{}, dexClients: p.DexClients}
 	hub := map[string]bool{}
 	unlisted := unlistedEntries(p.Files)
@@ -616,6 +610,46 @@ func compare(ctx context.Context, opts Options, rms, migs plannedKeys) (*compari
 	c.planned = plannedObjects(rendered(p), c.files, p.DexClients, func(key string) string { return rs.got[key].content })
 	shown(p.Files)
 	return c, p, nil
+}
+
+// writes says whether the plan creates or updates a file the definition
+// renders: only the leaves of such a file are differences an input can drive.
+func writes(p plan.Installation) bool {
+	return slices.ContainsFunc(rendered(p), func(f plan.File) bool {
+		return f.Change == plan.ChangeCreate || f.Change == plan.ChangeUpdate
+	})
+}
+
+// attribution names the input that drives each rendered leaf ("file#path").
+// It renders the definition at least once per input leaf on record.
+func attribution(ctx context.Context, opts Options, base map[string]map[string]string, rs *reads, flat flattened) (map[string]string, error) {
+	inputs, err := drivenInputs(opts.Definition, opts.Inputs)
+	if err != nil {
+		return nil, err
+	}
+	driven, resets := drivenPaths(opts.Inputs.Values, opts.Inputs.ReadBack, inputs, base, func(values map[string]any) (map[string]map[string]string, error) {
+		_, other, err := build(ctx, opts, values, rs.recorded, flat)
+		return other, err
+	})
+	own, err := ownKeys(opts.Definition, opts.Installation, resets)
+	if err != nil {
+		return nil, err
+	}
+	resetLeaves(driven, resets, own, base, func(key string) string { return rs.got[key].content })
+	return driven, nil
+}
+
+// flattened holds the leaves of file contents by content. The renders of one
+// comparison share most of their files. The maps are shared: read only.
+type flattened map[string]map[string]string
+
+func (f flattened) leaves(content string) map[string]string {
+	out, ok := f[content]
+	if !ok {
+		out = flattenYAML(content)
+		f[content] = out
+	}
+	return out
 }
 
 // unlistedEntries are, by kustomization file and YAML path (resources[<entry>]),
@@ -697,7 +731,7 @@ func droppedReason(path string) string {
 // build is the plan of values for opts' installation, read through read,
 // with the files the definition renders flattened to their leaves by key.
 // The definition's refusal is the error.
-func build(ctx context.Context, opts Options, values map[string]any, read plan.Reader) (plan.Installation, map[string]map[string]string, error) {
+func build(ctx context.Context, opts Options, values map[string]any, read plan.Reader, cache flattened) (plan.Installation, map[string]map[string]string, error) {
 	p := plan.Build(ctx, plan.Options{Definition: opts.Definition, Installation: opts.Installation, Hub: opts.Hub, Inputs: values, Content: true, Read: read, Rotate: opts.Rotate, ForceJoin: opts.ForceJoin, ForceSwitchOff: opts.ForceSwitchOff, Installations: opts.Installations, PlanInstallations: opts.PlanInstallations,
 		DeletedFiles: opts.deleted, Remaining: opts.Remaining})
 	if p.Refused != "" {
@@ -705,7 +739,7 @@ func build(ctx context.Context, opts Options, values map[string]any, read plan.R
 	}
 	flat := map[string]map[string]string{}
 	for _, f := range rendered(p) {
-		flat[fileKey(f.Repository, f.Path)] = flattenYAML(f.Content)
+		flat[fileKey(f.Repository, f.Path)] = cache.leaves(f.Content)
 	}
 	return p, flat, nil
 }
