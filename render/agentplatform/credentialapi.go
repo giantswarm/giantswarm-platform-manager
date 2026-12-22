@@ -59,11 +59,6 @@ const credentialAPIImpersonation = "0.10.0"
 // (giantswarm/agent-platform#1752).
 const credentialAPIImpersonationChart = "4.208.0-rc.20" // #nosec G101 -- a chart version, not a value
 
-// credentialAPIImpersonationRelease is the stable meta chart release at or
-// above credentialAPIImpersonationChart, the one an installation following
-// stable releases only resolves; empty while none is released.
-const credentialAPIImpersonationRelease = ""
-
 // credentialAPIRevisionSecret carries credential-api's credentials revision
 // in the Flux namespace for the credential-api HelmRelease (valuesFrom),
 // which takes it into credentialAPIRevisionAnnotation and so rolls the pods;
@@ -110,11 +105,9 @@ func CredentialAPIOrigin(baseDomain string) string {
 // release below credentialAPIImpersonation, whose sign-in asks for the
 // person's Kubernetes token. A versions.components.credential-api hold
 // decides by its floor; without one, a versions.chart hold by its floor
-// against credentialAPIImpersonationChart; without either, the newest
-// release the installation follows decides: the release candidates are past
-// credentialAPIImpersonationChart, the stable releases past it once
-// credentialAPIImpersonationRelease names one. A hold whose floor cannot be
-// read keeps the peer.
+// against credentialAPIImpersonationChart; without either, the installation
+// follows releases past credentialAPIImpersonationChart, stable (4.208.0) or
+// candidate. A hold whose floor cannot be read keeps the peer.
 func (in *Input) credentialAPIPeer() bool {
 	if !in.credentialAPI() {
 		return false
@@ -125,7 +118,7 @@ func (in *Input) credentialAPIPeer() bool {
 	if hold := in.Versions.Chart; hold != "" {
 		return !floorAtLeast(hold, credentialAPIImpersonationChart)
 	}
-	return !in.ReleaseCandidates && credentialAPIImpersonationRelease == ""
+	return false
 }
 
 // credentialAPIRedirectURI is where Dex sends credential-api's sign-in back to.
