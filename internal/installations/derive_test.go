@@ -92,38 +92,51 @@ func TestPortalRefsListThePlatformInstallations(t *testing.T) {
 		{Host: fixtureHub, Customer: fixtureFleet, Installations: []string{fixtureHub, fixtureAggregator, fixtureSibling}, HandKept: true},
 		{Host: fixtureAggregator, Customer: fixtureCustomer, Installations: []string{fixtureAggregator, fixtureSibling}, Entries: map[string]portalEntry{fixtureSibling: {BaseDomain: rowanberryDomain}}},
 	}
-	derive := func(siblingEnabled bool) (linden, rowanberry Report) {
+	on, off := true, false
+	derive := func(siblingEnabled bool, siblingCredentialAPI *bool) (linden, rowanberry Report) {
 		reports := []Report{
 			{Installation: reg.Installations[0], Record: &Record{Name: fixtureHub}, Capabilities: state(false), Readable: true},
-			{Installation: reg.Installations[1], Record: &Record{Name: fixtureAggregator}, Capabilities: state(true), Readable: true},
-			{Installation: reg.Installations[2], Record: &Record{Name: fixtureSibling}, Capabilities: state(siblingEnabled), Readable: true},
+			{Installation: reg.Installations[1], Record: &Record{Name: fixtureAggregator}, Capabilities: state(true), Readable: true, credentialAPI: &on},
+			{Installation: reg.Installations[2], Record: &Record{Name: fixtureSibling}, Capabilities: state(siblingEnabled), Readable: true, credentialAPI: siblingCredentialAPI},
 		}
 		reg.derive(context.Background(), nil, reports, portals)
 		return reports[1], reports[2]
 	}
-	linden, rowanberry := derive(false)
+	linden, rowanberry := derive(false, nil)
 	if !linden.Readable || !rowanberry.Readable {
 		t.Fatalf("readable: %v %v", linden.Errors, rowanberry.Errors)
 	}
 	host := []PortalInstallation{{Name: fixtureAggregator, BaseDomain: lindenDomain}}
+	lindenCredentials := "https://credentials." + lindenDomain
 	for _, rep := range []Report{linden, rowanberry} {
 		require.Len(t, rep.Portals, 2)
 		require.Equal(t, map[string]agentplatform.PortalInstallationRouting{
 			fixtureHub:        {},
-			fixtureAggregator: {MusterEnabled: true, KagentEnabled: true},
+			fixtureAggregator: {MusterEnabled: true, KagentEnabled: true, CredentialAPIOrigin: lindenCredentials},
 			fixtureSibling:    {},
 		}, rep.Portals[0].AgentPlatform)
 		if rep.Portals[0].Installations != nil || !slices.Equal(rep.Portals[1].Installations, host) {
 			t.Errorf("%s: the hand-kept portal lists none, the rendered one its host alone: %+v", rep.Name, rep.Portals)
 		}
 	}
-	linden, rowanberry = derive(true)
+	linden, rowanberry = derive(true, &off)
 	both := append(host, PortalInstallation{Name: fixtureSibling, BaseDomain: rowanberryDomain})
 	for _, rep := range []Report{linden, rowanberry} {
 		if len(rep.Portals) != 2 || !slices.Equal(rep.Portals[1].Installations, both) {
 			t.Errorf("%s: the rendered portal lists both, the sibling with the record's base domain: %+v", rep.Name, rep.Portals)
 		}
+		require.Equal(t, map[string]agentplatform.PortalInstallationRouting{
+			fixtureAggregator: {MusterEnabled: true, KagentEnabled: true, CredentialAPIOrigin: lindenCredentials},
+			fixtureSibling:    {MusterEnabled: true, KagentEnabled: true},
+		}, rep.Portals[1].AgentPlatform, "credential-api's origin only where it runs on record")
 	}
+	// The rendered portal's entry supplies the base domain the registry lacks;
+	// the hand-kept portal has none for the sibling, which fails the report.
+	linden, _ = derive(true, &on)
+	require.Equal(t, "https://credentials."+rowanberryDomain, linden.Portals[1].AgentPlatform[fixtureSibling].CredentialAPIOrigin)
+	require.False(t, linden.Readable)
+	require.Len(t, linden.Errors, 1)
+	require.Contains(t, linden.Errors[0], fixtureSibling+" runs credential-api and has no base domain on record")
 	p := portals[1]
 	if list, err := reg.portalInstallations(p, map[string]*markerRead{fixtureAggregator: {enabled: true}, fixtureSibling: {enabled: true, err: errors.New("no answer")}}); err != nil || !slices.Equal(list, host) {
 		t.Errorf("a marker the caller cannot read reads as not enabled: %v, %v", list, err)
