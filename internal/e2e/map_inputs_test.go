@@ -20,6 +20,10 @@ func TestReconcileReplacesTypedManagerMap(t *testing.T) {
 	require.True(t, found)
 	st.ghs.addFile(registryRepo, registryPath, strings.Replace(catalog, "name: "+rowan+"\n    labels:\n        giantswarm.io/customer: acme\n", "name: "+rowan+"\n    labels:\n        giantswarm.io/customer: giantswarm\n", 1))
 	st.ghs.addFile(acmeMCs, installations.CollectionsKustomizationPath(rowan), strings.Replace(collectionsKustomization(platformDexApp), "/stages/stable", "/stages/testing", 1))
+	manifest, found := st.ghs.file(acmeMCs, installations.ClusterAppManifestPath(rowan))
+	require.True(t, found)
+	st.ghs.addFile(acmeMCs, installations.ClusterAppManifestPath(rowan), strings.Replace(manifest, "    global:\n",
+		"    global:\n      controlPlane:\n        oidc:\n          issuerUrl: https://dex.rowan.acme.test\n          usernameClaim: email\n          groupsClaim: groups\n", 1))
 	connection := st.mcpClient(t, aliceToken)
 	const (
 		modelManager = "system:serviceaccount:model-manager:model-manager"
