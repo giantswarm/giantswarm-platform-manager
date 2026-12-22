@@ -5,9 +5,13 @@ import "github.com/giantswarm/giantswarm-platform-manager/render"
 const (
 	// connectorManagerChart is the first stable meta chart that derives
 	// connector-manager's credential-api URL and egress port.
-	connectorManagerChart        = "4.208.0"
-	connectorRotationFloor       = "0.6.0-rc.1"
-	connectorManagerBrokerSecret = componentConnectorManager + "-github-broker"
+	connectorManagerChart = "4.208.0"
+	// connectorManagerChartCandidate is its first release candidate that does
+	// (giantswarm/agent-platform#1767): an exact candidate pin sorts below
+	// connectorManagerChart.
+	connectorManagerChartCandidate = "4.208.0-rc.34"
+	connectorRotationFloor         = "0.6.0-rc.1"
+	connectorManagerBrokerSecret   = componentConnectorManager + "-github-broker"
 )
 
 type ConnectorManager struct {
@@ -27,8 +31,12 @@ func (in *Input) checkConnectorManager() error {
 	if in.Installation.ChartLine != lineFour {
 		return in.refuseOffLineFour("connectorManager.enabled")
 	}
-	if !resolvable(connectorManagerChart, in.Versions.Chart, in.ReleaseCandidates) {
-		return refuse("connectorManager.enabled requires the meta chart " + connectorManagerChart + " or later")
+	chart := connectorManagerChart
+	if in.ReleaseCandidates {
+		chart = connectorManagerChartCandidate
+	}
+	if !resolvable(chart, in.Versions.Chart, in.ReleaseCandidates) {
+		return refuse("connectorManager.enabled requires the meta chart " + chart + " or later")
 	}
 	if hold := in.Versions.Components[componentConnectorManager]; !floorAtLeast(hold, connectorRotationFloor) ||
 		(!in.ReleaseCandidates && !floorAtLeast(hold, "0.6.0")) {
