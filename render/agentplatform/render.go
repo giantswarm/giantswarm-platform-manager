@@ -1010,10 +1010,10 @@ func (in *Input) platformExtras(r *render.Result, repo render.Repository, dir st
 	}
 	add(dexClientSecretFile("muster"), dexClientSecret("muster", in.generatedName("muster-dex-client-secret")))
 	for _, manager := range in.signInManagers() {
-		in.managerSignInSecrets(r, add, manager)
+		in.managerSignInSecrets(add, manager)
 	}
-	if in.klausGatewayValkeyUser() {
-		in.managerValkeySecrets(r, add, managerValkeySecret(componentKlausGateway))
+	for _, user := range in.valkeyUsers() {
+		in.managerValkeySecrets(r, add, managerValkeySecret(user))
 	}
 	if in.workspaceGitHubEnabled() {
 		in.workspaceGitHubSecrets(add)
