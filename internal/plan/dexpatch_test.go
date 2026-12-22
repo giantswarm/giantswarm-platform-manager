@@ -6,6 +6,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/stretchr/testify/require"
 )
 
 // The two definitions' rendered dex patches, from their golden filesets: the
@@ -244,4 +246,43 @@ func assertStable(t *testing.T, rendered, merged string, kept []Kept) {
 	if string(again) != merged || len(keptAgain) != len(kept) {
 		t.Errorf("a second keep over the merged patch is not stable:\n%s", again)
 	}
+}
+
+// A peer the definition owns is the render's alone: on record but not
+// rendered it leaves the list, and the authenticator's entry with it where
+// nothing else stays; rendered it stays once; another owner's peer beside
+// it is kept.
+func TestKeepDexPatchOwningDropsOwnedPeersTheRenderLacks(t *testing.T) {
+	const (
+		owned     = "credential-api"
+		foreign   = "hand-kept-peer"
+		peersOf   = "oidc:\n  staticClients:\n    dexK8SAuthenticator:\n      trustedPeers:\n"
+		musterRef = "oidc:\n  staticClients:\n    muster:\n      clientSecretRef: {name: dex-client-muster, key: secret}\n"
+	)
+	peers := func(ids ...string) string {
+		out := peersOf
+		for _, id := range ids {
+			out += "        - " + id + "\n"
+		}
+		return out
+	}
+	cases := []struct {
+		name, rendered, current, want string
+		kept                          []Kept
+	}{
+		{"dropped beside a rendered and a kept peer", peers("backstage"), peers("backstage", owned, foreign), peers("backstage", foreign), []Kept{{List: ListTrustedPeers, Entry: foreign}}},
+		{"dropped with the authenticator the render lacks", musterRef, peers(owned), musterRef, nil},
+		{"rendered stays once", peers("backstage", owned), peers("backstage", owned), peers("backstage", owned), nil},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			got, kept, err := keepDexPatchOwning([]byte(c.rendered), []byte(c.current), []string{owned})
+			require.NoError(t, err)
+			require.Equal(t, c.kept, kept)
+			require.Equal(t, c.want, string(got))
+		})
+	}
+	_, kept, err := keepDexPatch([]byte(cases[0].rendered), []byte(cases[0].current))
+	require.NoError(t, err)
+	require.Equal(t, []Kept{{List: ListTrustedPeers, Entry: owned}, {List: ListTrustedPeers, Entry: foreign}}, kept)
 }

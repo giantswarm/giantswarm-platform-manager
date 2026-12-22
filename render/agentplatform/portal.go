@@ -352,11 +352,16 @@ func (in *Input) portalAppConfig() render.Map {
 	if portal := in.hostedPortal(); portal != nil {
 		routing = portal.AgentPlatform
 		name := in.Installation.Name
-		if own, listed := routing[name]; listed && !in.Installation.AgentPlatform &&
-			(name == portal.Installation || !BrowseOnly(name)) {
+		if own, listed := routing[name]; listed && (name == portal.Installation || !BrowseOnly(name)) {
 			routing = maps.Clone(routing)
-			own.MusterEnabled = true
-			own.KagentEnabled = in.kagent()
+			if !in.Installation.AgentPlatform {
+				own.MusterEnabled = true
+				own.KagentEnabled = in.kagent()
+			}
+			own.CredentialAPIOrigin = ""
+			if in.credentialAPI() {
+				own.CredentialAPIOrigin = CredentialAPIOrigin(in.Installation.BaseDomain)
+			}
 			routing[name] = own
 		}
 	}
@@ -406,6 +411,9 @@ func (in *Input) portalAppConfig() render.Map {
 			}
 			if endpoint.UseAgentgatewayTunnel && (endpoint.MusterEnabled || endpoint.KagentEnabled) {
 				config = append(config, e("agentgateway", render.Map{e("origin", agentgatewayOrigin(name))}))
+			}
+			if endpoint.CredentialAPIOrigin != "" {
+				config = append(config, e("credentialApi", render.Map{e("origin", endpoint.CredentialAPIOrigin)}))
 			}
 			entries = append(entries, e(name, render.Map{e("agentPlatform", config)}))
 		}

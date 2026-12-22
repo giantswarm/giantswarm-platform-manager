@@ -540,6 +540,28 @@ func (r *Registry) derive(ctx context.Context, c *gh.Client, reports []Report, p
 		})
 		return p
 	}
+	// Whether every installation a portal lists runs credential-api on
+	// record, read once per name: answered from the installation's report
+	// where it was inspected, off where its report has the platform off,
+	// else read from its configs repository.
+	credentialAPIs := map[string]*credentialAPIRead{}
+	credentialAPI := func(name string) {
+		if _, ok := credentialAPIs[name]; ok {
+			return
+		}
+		read := &credentialAPIRead{}
+		credentialAPIs[name] = read
+		inst, _ := r.Find(name)
+		inspected := byName[name]
+		if inspected != nil && inspected.credentialAPI != nil {
+			read.enabled = *inspected.credentialAPI
+			return
+		}
+		if enabled, known := inspectedAgentPlatform(inspected); known && !enabled {
+			return
+		}
+		wg.Go(func() { read.enabled, read.err = readCredentialAPI(ctx, readAs(c), inst) })
+	}
 	marker := func(name string) *markerRead {
 		if m, ok := markers[name]; ok {
 			return m
@@ -613,6 +635,7 @@ func (r *Registry) derive(ctx context.Context, c *gh.Client, reports []Report, p
 			}
 			for _, name := range p.Installations {
 				marker(name)
+				credentialAPI(name)
 				if p.Broker == p.Host && name != p.Host && !agentplatform.BrowseOnly(name) {
 					readPrivateFlag(name)
 				}
@@ -654,6 +677,19 @@ func (r *Registry) derive(ctx context.Context, c *gh.Client, reports []Report, p
 							continue
 						}
 						endpoint.MusterEnabled, endpoint.KagentEnabled = true, kagent
+						credential := credentialAPIs[name]
+						if credential.err != nil {
+							rep.fail(fmt.Sprintf("the portal on %s: read credential-api for %s: %v", p.Host, name, credential.err))
+							continue
+						}
+						if credential.enabled {
+							domain := r.portalBaseDomain(p, name)
+							if domain == "" {
+								rep.fail(fmt.Sprintf("the portal on %s: %s runs credential-api and has no base domain on record", p.Host, name))
+								continue
+							}
+							endpoint.CredentialAPIOrigin = agentplatform.CredentialAPIOrigin(domain)
+						}
 					}
 					inspected := byName[name]
 					recordRead := inspected != nil && inspected.Record != nil
@@ -781,17 +817,22 @@ func (r *Registry) portalInstallations(p Portal, markers map[string]*markerRead)
 		if !m.enabled || m.err != nil {
 			continue
 		}
-		inst, _ := r.Find(name)
-		domain := inst.BaseDomain
-		if domain == "" {
-			domain = p.Entries[name].BaseDomain
-		}
+		domain := r.portalBaseDomain(p, name)
 		if domain == "" {
 			return nil, fmt.Errorf("%s runs the agent platform and has no base domain on record", name)
 		}
 		list = append(list, PortalInstallation{Name: name, BaseDomain: domain})
 	}
 	return list, nil
+}
+
+// portalBaseDomain is name's base domain as portal p lists it: the
+// registry's, else the portal's entry's.
+func (r *Registry) portalBaseDomain(p Portal, name string) string {
+	if inst, _ := r.Find(name); inst.BaseDomain != "" {
+		return inst.BaseDomain
+	}
+	return p.Entries[name].BaseDomain
 }
 
 func inspectedAgentPlatform(report *Report) (enabled, known bool) {

@@ -1,8 +1,9 @@
 # A Giant Swarm-owned installation on the 4 chart line whose app collection follows the testing
 # stage, so it runs the platform's release candidates, with credential-api on (credentialApi.enabled)
-# and one manager (credentialApi.managers): the component and its values, its Dex client trusted by
-# dex-k8s-authenticator, its own ACL user on the platform Valkey with its password in muster's Valkey
-# Secret, and its namespace with its Secret, whose Valkey URL carries that password.
+# and one manager (credentialApi.managers): the component and its values, its Dex client, which
+# dex-k8s-authenticator does not trust since the release candidates carry credential-api 0.10, its own
+# ACL user on the platform Valkey with its password in muster's Valkey Secret, and its namespace with
+# its Secret, whose Valkey URL carries that password.
 # Invented names, placeholder values.
 input:
   installation:
