@@ -19,6 +19,21 @@ manager to keep; omitted entries are removed. To remove all managers, use
 `--input 'credentialApi.managers={}'`. Omitting the input keeps the managers on record and changing
 only this map preserves `credentialApi.enabled`.
 
+## The cluster's API server
+
+credential-api 0.10.0 and later writes a Secret by impersonating the person, so it must map an ID
+token to the same Kubernetes user as the API server. The definition reads that mapping from
+`global.controlPlane.oidc` in `management-clusters/<name>/cluster-app-manifests.yaml` and renders it as
+`credential-api.claimMappings`. A different value in the installation's patch or in the running
+release then shows as a difference. Where the record has no mapping for the installation's Dex, the
+key is not rendered and the report names the reason.
+
+`credentialApi.enabled` is refused where an audit rule of the cluster's own
+(`cluster.internal.advancedConfiguration.controlPlane.apiServer.auditPolicy.extraRules`) logs Secrets
+at `Request` or `RequestResponse`, since every credential would land in the audit log.
+
+Both are read from the record. A change made by hand on a control plane node is not seen.
+
 ## What the definition renders
 
 - The component and its values: `components.credential-api.enabled`, `credential-api.installation`
