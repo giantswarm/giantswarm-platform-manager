@@ -20,8 +20,9 @@ import (
 // and the tunnelport release name Teleport provision tokens that
 // teleport-fleet's tunnelport values create. The objects are named
 // "<kind>/<name>": a Secret a manifest declares and a secretRef
-// (clientSecretRef, apiKeySecretRef, secretKeyRef, …), an existingSecret or
-// a secretName names; a ProvisionToken the tunnelport values list among
+// (clientSecretRef, apiKeySecretRef, secretKeyRef, …), an existingSecret, a
+// secretName or an entry of a valuesFrom or valuesFromRefs list names (Flux
+// fails a HelmRelease whose values Secret is absent); a ProvisionToken the tunnelport values list among
 // their tokens and a tokenName names. Among pull requests no reference
 // orders, the repositories' kind does (rank).
 
@@ -37,6 +38,8 @@ const (
 	keySecretName      = "secretName"
 	keySecretKeyRef    = "secretkeyref"
 	suffixSecretRef    = "secretref"
+	keyValuesFrom      = "valuesFrom"
+	keyValuesFromRefs  = "valuesFromRefs"
 )
 
 // Dependency is one pull request another merges after: its repository and
@@ -101,6 +104,13 @@ func objects(content []byte) (creates, references []string) {
 			case strings.HasSuffix(lower, suffixSecretRef) || lower == keySecretKeyRef:
 				if name := entry(value, keyName); scalar(name) {
 					r[kindSecret+"/"+name.Value] = true
+				}
+			case (key == keyValuesFrom || key == keyValuesFromRefs) && value.Kind == yaml.SequenceNode:
+				for _, item := range value.Content {
+					kind, name := entry(item, keyKind), entry(item, keyName)
+					if scalar(kind) && kind.Value == kindSecret && scalar(name) {
+						r[kindSecret+"/"+name.Value] = true
+					}
 				}
 			}
 		})
