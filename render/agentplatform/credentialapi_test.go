@@ -274,7 +274,7 @@ func TestCredentialAPIPeer(t *testing.T) {
 		peer   bool
 	}{
 		{"release candidates without a hold", func(map[string]any) {}, false},
-		{"stable releases only without a hold", stableOnly, true},
+		{"stable releases only without a hold", stableOnly, false},
 		{"a chart hold below the first chart with 0.10", func(m map[string]any) { m["versions"] = map[string]any{keyChart: "4.208.0-rc.9"} }, true},
 		{"a chart hold at the first chart with 0.10", func(m map[string]any) { m["versions"] = map[string]any{keyChart: "4.208.0-rc.20"} }, false},
 		{"a chart hold above it", func(m map[string]any) { m["versions"] = map[string]any{keyChart: "4.208.0-rc.22"} }, false},

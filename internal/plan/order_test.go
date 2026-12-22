@@ -38,6 +38,7 @@ const (
 	objDexToken    = "ProvisionToken/dex-alder-bot-token"
 	objHubToken    = "ProvisionToken/dex-alder-bot-token-hazel"
 	objBundleToken = "ProvisionToken/tunnelport-trust-bundle-token-oak"
+	objValkey      = "Secret/muster-valkey-user"
 	objA, objB     = "Secret/a", "Secret/b"
 )
 
@@ -50,6 +51,9 @@ const (
 	remoteApps     = "apiVersion: access.giantswarm.io/v1alpha1\nkind: RemoteApp\nmetadata:\n  name: dex-alder\nspec:\n  appName: dex-alder\n  tokenName: dex-alder-bot-token\n---\napiVersion: helm.toolkit.fluxcd.io/v2\nkind: HelmRelease\nmetadata:\n  name: tunnelport\nspec:\n  values:\n    trustBundle:\n      secretName: spiffe-bundle\n      tokenName: tunnelport-trust-bundle-token-oak\n"
 	tunnelport     = "tunnelport:\n  consumers:\n    oak:\n      issuer: https://irsa.oak.acme.test\n  trustBundle:\n    tokens:\n      - name: tunnelport-trust-bundle-token-oak\n        consumer: oak\n  tunnels:\n    - name: dex-alder\n      tokens:\n        - name: dex-alder-bot-token\n          consumer: oak\n        - name: dex-alder-bot-token-hazel\n          consumer: hazel\n"
 	musterValues   = "muster:\n  oauth:\n    existingSecret: muster-oauth-credentials\n  kagent:\n    apiKeySecretRef:\n      name: kagent-model-key\n"
+	valkeyManifest = "apiVersion: v1\nkind: Secret\nmetadata:\n  name: muster-valkey-user\n  namespace: flux-giantswarm\nstringData:\n  password: GENERATED(oak-muster-valkey-user-password)\n"
+	childValues    = "components:\n  valkey:\n    valuesFromRefs:\n      - kind: Secret\n        name: muster-valkey-user\n        valuesKey: password\n        targetPath: valkey.auth.aclUsers.muster.password\n      - kind: ConfigMap\n        name: valkey-settings\n"
+	helmRelease    = "apiVersion: helm.toolkit.fluxcd.io/v2\nkind: HelmRelease\nmetadata:\n  name: valkey\nspec:\n  valuesFrom:\n    - kind: Secret\n      name: muster-valkey-user\n"
 )
 
 // sopsEncrypted is manifest as SOPS leaves it on record: the value ciphertext.
@@ -72,6 +76,9 @@ func TestObjects(t *testing.T) {
 		{"remoteapps and release", remoteApps, nil, []string{objDexToken, objBundleToken, objBundle}},
 		{"tunnelport values", tunnelport, []string{objDexToken, objHubToken, objBundleToken}, nil},
 		{"values", musterValues, nil, []string{"Secret/kagent-model-key", "Secret/muster-oauth-credentials"}},
+		{"valkey user secret", valkeyManifest, []string{objValkey}, nil},
+		{"a child release's values secret", childValues, nil, []string{objValkey}},
+		{"a release's values secret", helmRelease, nil, []string{objValkey}},
 		{"not yaml", "- a\nb: [", nil, nil},
 		{"empty", "", nil, nil},
 	} {
@@ -145,6 +152,8 @@ func TestPullRequestsFollowTheReferences(t *testing.T) {
 		{"a referenced Dex client", []File{patch, secret}, oakMCs + " " + oakConfigs,
 			map[string]string{oakConfigs: after(oakMCs, objKagent)}},
 		{"a Secret on record is no dependency", []File{patch, {Repository: oakMCs, Path: "s", Change: ChangeUpdate}}, oakConfigs + " " + oakMCs, nil},
+		{"a values secret", []File{naming(oakConfigs, "installations/oak/apps/agent-platform/configmap-values.yaml.patch", references(childValues)...), file(oakMCs, "extras/agent-platform/secrets/muster-valkey-user-flux.yaml", introduced(valkeyManifest, "", false)...)}, oakMCs + " " + oakConfigs,
+			map[string]string{oakConfigs: after(oakMCs, objValkey)}},
 		{"a tunnel token", []File{file(oakConfigs, "values"), apps, tokens}, strings.Join([]string{oakConfigs, teleportFleet, oakMCs}, " "),
 			map[string]string{oakMCs: after(teleportFleet, objDexToken, objBundleToken)}},
 		{"a fresh enable with a private target", []File{patch, secret, apps, tokens}, strings.Join([]string{teleportFleet, oakMCs, oakConfigs}, " "),
