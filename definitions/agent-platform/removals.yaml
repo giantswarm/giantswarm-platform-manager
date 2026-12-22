@@ -55,6 +55,9 @@ removals:
   - key: extras:agent-platform-federation-kustomization.yaml
     kind: deleted-file
     reason: "Moved: Agent Platform includes the federation Flux Kustomization directly and preserves its live inventory · M51"
+  - key: configmap:connector-manager.credentials.apiURL
+    kind: template
+    reason: "Removed: connector-manager's credential-api URL names one port here; the meta chart 4.208.0 and later derives the URL, the audience and the egress port from the credential-api release it installs"
   # --- M49 — the shared defaults derive muster's private OIDC discovery from managementCluster.private ---
   # The record's private flag is managementCluster.private, so the shared default's value is the record's.
   - key: configmap:muster.muster.oauth.server.dex.allowPrivateIPOIDC
@@ -379,6 +382,12 @@ removals:
     reason: "Kept: oidc.customer holds this installation's own login connectors and their credentials; the platform reads nothing of them and leaves them in the encrypted Dex values as they are."
 
   # --- dex-app configmap-values.yaml.patch ---
+  - key: dex-configmap:oidc.staticClients.dexK8SAuthenticator.trustedPeers[credential-api]
+    kind: migration
+    reason: >-
+      Removed: dex-k8s-authenticator trusts credential-api's client as a peer; credential-api 0.10.0 and later writes Secrets impersonating its
+      own ServiceAccount and its sign-in asks for no Kubernetes token, so the peer goes where the installation runs it (the meta chart
+      4.208.0-rc.20 or later, or a credential-api hold at 0.10.0 or later)
   - key: dex-configmap:oidc.extraStaticClients[*]
     kind: migration
     reason: >-

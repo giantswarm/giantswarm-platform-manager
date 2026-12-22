@@ -244,24 +244,28 @@ type gated struct {
 }
 
 // clusterValues is the part of the cluster App's values the record reads:
-// the release the App runs, and the feature gates per kubeadm component
-// under the cluster chart's internal.advancedConfiguration.
+// the release the App runs, the API server's OIDC issuers, and under the
+// cluster chart's internal.advancedConfiguration the feature gates per
+// kubeadm component and the API server's own audit rules.
 type clusterValues struct {
 	Global struct {
 		Release struct {
 			Version string `yaml:"version"`
 		} `yaml:"release"`
+		ControlPlane struct {
+			OIDC oidcValues `yaml:"oidc"`
+		} `yaml:"controlPlane"`
 	} `yaml:"global"`
 	Cluster struct {
-		ControlPlane struct {
-			OIDC struct {
-				UsernameClaim string `yaml:"usernameClaim"`
-			} `yaml:"oidc"`
-		} `yaml:"controlPlane"`
 		Internal struct {
 			AdvancedConfiguration struct {
 				ControlPlane struct {
-					APIServer         gated `yaml:"apiServer"`
+					APIServer struct {
+						gated       `yaml:",inline"`
+						AuditPolicy struct {
+							ExtraRules []auditRule `yaml:"extraRules"`
+						} `yaml:"auditPolicy"`
+					} `yaml:"apiServer"`
 					ControllerManager gated `yaml:"controllerManager"`
 				} `yaml:"controlPlane"`
 				Kubelet gated `yaml:"kubelet"`
@@ -274,7 +278,7 @@ type clusterValues struct {
 // names them (agentplatform.PodCertificateRequestComponents).
 func (v clusterValues) components() []gated {
 	ac := v.Cluster.Internal.AdvancedConfiguration
-	return []gated{ac.ControlPlane.APIServer, ac.ControlPlane.ControllerManager, ac.Kubelet}
+	return []gated{ac.ControlPlane.APIServer.gated, ac.ControlPlane.ControllerManager, ac.Kubelet}
 }
 
 // clusterApp is what the record says about the cluster. For a cluster App:
