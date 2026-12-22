@@ -143,8 +143,8 @@ this order, writing nothing before the gate:
    still rotates a value a new file shares with one on record, the dry run naming it.
 5. **The pull requests** through gitops-commit, as the person, in dependency order — a pull request whose
    files create an object another one's files reference merges before it: the management-clusters Secret
-   before the configs dex patch that names it through `secretRef`, teleport-fleet's tunnelport tokens before
-   the release and the RemoteApps that name them; among the rest, configs, management-clusters, the hub's
+   before the configs dex patch that names it through `secretRef` or the values that name it in a
+   `valuesFromRefs` list, teleport-fleet's tunnelport tokens before the release and the RemoteApps that name them; among the rest, configs, management-clusters, the hub's
    pair, teleport-fleet — one commit per repository, on branch `platform/<action>/<installation>`, titled in
    conventional-commit form — `feat(<installation>): enable <capability> (<action>)`, `fix(<installation>):
    reconcile <capability> (<action>)` — so the repositories' semantic-pull-request check passes as opened, the
@@ -217,7 +217,8 @@ supplies at commit by field (rendered as `SUPPLIED(<field>)` markers — no secr
 run), the Dex clients with their redirect URIs from the rendered dex patch, the customer actions (Secrets the
 definition references and never renders) and the probes (the definition's live dimensions). Over the set:
 the pull requests, one per repository in dependency order — a pull request whose files create an object
-another one's files reference merges before it (a Secret a Dex client's `secretRef` names, a Teleport token
+another one's files reference merges before it (a Secret a Dex client's `secretRef` or a `valuesFromRefs`
+list names, a Teleport token
 a RemoteApp or the tunnelport release names), and says which ones it follows and why (`after`); the pull
 requests nothing references keep the repositories' order: an installation's configs, its
 management-clusters, the hub's pair, `teleport-fleet` — with the files, changes and generated secrets each
