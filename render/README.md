@@ -81,7 +81,7 @@ Valkey password where the chart takes it from this Secret), the valkey-auth Secr
 reads, and the server's *credentials revision*: one generated value held by both credentials Secrets and by
 the Secret `mcp-<name>-credentials-revision` in the Flux namespace, which the kustomization patches the
 server's HelmRelease and its Valkey's to read (`valuesFrom` with `targetPath`) into the charts' checksum
-values (`existingSecretChecksum`, the keyed charts' `storage.valkey.existingSecretChecksum`, the Valkey
+values (`existingSecretChecksum`, mcp-prometheus's `podAnnotations.checksum/oauth-secret`, the keyed charts' `storage.valkey.existingSecretChecksum`, the Valkey
 chart's `auth.usersExistingSecretChecksum`). A rotation rewrites the credentials files, draws the revision
 anew and so rolls the server and its Valkey; a reconcile without one keeps it. A private installation adds
 the server's user values (the private-address flags) as a ConfigMap the HelmRelease reads. muster's credentials get
