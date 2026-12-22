@@ -11,3 +11,6 @@ gaps:
   - secret: agent-platform/klaus-gateway-valkey
     issue: giantswarm/agent-platform#1452
     reason: The pinned platform release predates klaus-gateway's own Valkey user (4.208.0-rc.14).
+  - secret: agent-platform/muster-valkey-user
+    issue: giantswarm/agent-platform#1452
+    reason: The pinned platform release predates muster's own Valkey user (4.208.0-rc.24).
