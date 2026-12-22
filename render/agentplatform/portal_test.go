@@ -247,7 +247,7 @@ func TestPortalAgentPlatformEndpoints(t *testing.T) {
 			Installation: testPortalHost, Customer: testOrganisation, HandKept: true,
 			AgentPlatform: map[string]PortalInstallationRouting{
 				"public":       {MusterEnabled: true},
-				tunnelTarget:   {MusterEnabled: true, KagentEnabled: true, UseAgentgatewayTunnel: true},
+				tunnelTarget:   {MusterEnabled: true, KagentEnabled: true, UseAgentgatewayTunnel: true, CredentialAPIOrigin: CredentialAPIOrigin("private.example.test")},
 				disabledTarget: {},
 			},
 		}},
@@ -274,7 +274,54 @@ installations:
         enabled: true
       agentgateway:
         origin: https://agentgateway-tunnel-target.agent-platform.svc.cluster.local:8443
+      credentialApi:
+        origin: https://credentials.private.example.test
 `, string(render.MustYAML(fragmentValue(input.portalAppConfig(), "gs"))))
+}
+
+// This installation's credential-api origin follows the plan's
+// credentialApi.enabled, not the record's: on, its public origin is
+// written; off, the origin on record is dropped. An installation the
+// portal does not list gets none.
+func TestPortalCredentialAPIOriginFollowsThePlan(t *testing.T) {
+	const sibling = "rowan"
+	origin := "https://credentials." + sibling + ".example.test"
+	input := func(enabled, onRecord bool) *Input {
+		routing := PortalInstallationRouting{MusterEnabled: true, KagentEnabled: true}
+		if onRecord {
+			routing.CredentialAPIOrigin = origin
+		}
+		return &Input{
+			Components:    map[string]bool{componentKagent: true},
+			CredentialAPI: CredentialAPI{Enabled: enabled},
+			Installation: Installation{
+				Name: sibling, Customer: testOrganisation, BaseDomain: sibling + ".example.test", AgentPlatform: true,
+				Portals: []PortalRef{{
+					Installation: testPortalHost, Customer: testOrganisation, Domain: "portal." + testPortalHost + ".example.test",
+					AgentPlatform: map[string]PortalInstallationRouting{
+						testPortalHost: {MusterEnabled: true, KagentEnabled: true},
+						sibling:        routing,
+					},
+				}},
+			},
+		}
+	}
+	credentialAPIOrigin := func(in *Input, name string) any {
+		gs, _ := fragmentValue(in.portalAppConfig(), "gs").(render.Map)
+		installations, _ := fragmentValue(gs, "installations").(render.Map)
+		entry, _ := fragmentValue(installations, name).(render.Map)
+		platform, _ := fragmentValue(entry, "agentPlatform").(render.Map)
+		credentialAPI, _ := fragmentValue(platform, "credentialApi").(render.Map)
+		return fragmentValue(credentialAPI, "origin")
+	}
+	require.Equal(t, origin, credentialAPIOrigin(input(true, false), sibling), "turned on by this plan")
+	require.Equal(t, origin, credentialAPIOrigin(input(true, true), sibling), "kept")
+	require.Nil(t, credentialAPIOrigin(input(false, true), sibling), "turned off by this plan")
+	require.Nil(t, credentialAPIOrigin(input(true, false), testPortalHost), "another installation keeps the record's")
+
+	unlisted := input(true, false)
+	delete(unlisted.Installation.Portals[0].AgentPlatform, sibling)
+	require.Nil(t, credentialAPIOrigin(unlisted, sibling), "not listed by the portal")
 }
 
 func TestManagedPortalInstallationOverridesUseTheTunnel(t *testing.T) {
