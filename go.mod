@@ -12,7 +12,7 @@ require (
 	github.com/getsops/sops/v3 v3.13.3
 	github.com/giantswarm/gitops-commit v0.25.4
 	github.com/giantswarm/go-selfupdate v1.7.7
-	github.com/giantswarm/mcp-oauth v1.42.0
+	github.com/giantswarm/mcp-oauth v1.44.0
 	github.com/giantswarm/mcp-toolkit v0.23.6
 	github.com/giantswarm/selfupdate-cosign v0.3.31
 	github.com/go-jose/go-jose/v4 v4.1.9

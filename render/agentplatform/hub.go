@@ -270,22 +270,22 @@ func (in *Input) identityProviders() render.Map {
 	return providers
 }
 
-func (in *Input) checkMCPServerMap() error {
-	if !in.Installation.MCPServerMap {
-		return nil
-	}
-	if hold := in.Versions.Chart; in.Installation.ChartLine != lineFour || (hold != "" && !floorAtLeast(hold, mcpServerMapMetaFloor)) {
-		return refuse("agentPlatform.mcpServerMap requires agent-platform 4.207.0 or later on the 4.x line; update versions.chart or turn off the setting on record")
-	}
-	if hold := in.Versions.Components["agent-platform-mcps"]; hold != "" && !floorAtLeast(hold, mcpServerMapChartFloor) {
-		return refuse("agentPlatform.mcpServerMap requires agent-platform-mcps 0.17.0 or later; update versions.components.agent-platform-mcps or turn off the setting on record")
-	}
-	return nil
+// takesMCPServerMap says whether the installation's charts take their MCP
+// servers by name: the 4.x line, unless a hold keeps either chart below the
+// release that brought the map.
+func (in *Input) takesMCPServerMap() bool {
+	reaches := func(hold, floor string) bool { return hold == "" || floorAtLeast(hold, floor) }
+	return in.Installation.ChartLine == lineFour &&
+		reaches(in.Versions.Chart, mcpServerMapMetaFloor) &&
+		reaches(in.Versions.Components["agent-platform-mcps"], mcpServerMapChartFloor)
 }
 
+// hubServerRegistrations is agent-platform-mcps.mcpServers of a hub. As a map it
+// holds the targets' servers, merged by name with the hub's own from the shared
+// values. As a list it replaces the shared value, so it names the hub's own too.
 func (in *Input) hubServerRegistrations() any {
 	remoteServers := in.targetServers()
-	if in.Installation.MCPServerMap {
+	if in.takesMCPServerMap() {
 		named := render.Map{}
 		for _, server := range remoteServers {
 			named = append(named, e(server.Cluster+"-mcp-"+server.Group, server))
