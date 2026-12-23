@@ -21,7 +21,9 @@ import (
 // reconcile keeps it. Only admins change it, through an Action a second
 // person approves, on test installations too (internal/tools).
 type Governance struct {
-	// Mode is trusted, the default and not written, or governed.
+	// Mode is trusted (the default) or governed, written either way where
+	// the meta chart takes the governance: the meta chart's own default
+	// changes between releases, so the values name the mode.
 	Mode string `json:"mode"`
 	// GovernedServers override the meta chart's governedServers by source:
 	// a nil entry drops the source (written as null, so the chart governs
@@ -91,6 +93,14 @@ func chartSourceAlias(key string) string {
 	return ""
 }
 
+// mode is the chosen mode, trusted when none is.
+func (g Governance) mode() string {
+	if g.Mode == "" {
+		return GovernanceTrusted
+	}
+	return g.Mode
+}
+
 // governs says whether the person chose anything of the governance: the
 // governed mode or a governedServers override.
 func (g Governance) governs() bool {
@@ -126,7 +136,7 @@ func (g *Governance) withoutPlatformServers() {
 // governanceValues appends the governance to the configmap patch where the
 // meta chart takes it (governanceRenders): the meta chart's governance with
 // the platform's role floors (governance.roleFloors, Giant Swarm's own,
-// decision #92) and the chosen mode (governance.mode, written only as
+// decision #92) and the chosen mode (governance.mode, trusted or
 // governed), and governedServers with the platform's own servers and the
 // chosen overrides by source, a dropped one as null.
 func (in *Input) governanceValues(m render.Map) render.Map {
@@ -136,9 +146,7 @@ func (in *Input) governanceValues(m render.Map) render.Map {
 	data := definitions.Governance()
 	g := in.Governance
 	var governance render.Map
-	if g.Mode == GovernanceGoverned {
-		governance = append(governance, e("mode", GovernanceGoverned))
-	}
+	governance = append(governance, e("mode", g.mode()))
 	floors := render.Map{}
 	for _, role := range slices.Sorted(maps.Keys(data.Platform.RoleFloors)) {
 		floors = append(floors, e(role, slices.Clone(data.Platform.RoleFloors[role])))

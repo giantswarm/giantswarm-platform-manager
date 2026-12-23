@@ -143,6 +143,7 @@ skill-manager:
 # always, and the input governance.mode, read back so a reconcile keeps it.
 # Changed only through an Action a second person approves.
 governance:
+  mode: trusted
   roleFloors:
     platformManager:
       - approve_action

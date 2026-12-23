@@ -78,7 +78,7 @@ Both are read back from the configmap patch on record
 
 | Input | Renders | Default |
 |---|---|---|
-| `governance.mode` | the meta chart's `governance.mode`, written only as `governed` | `trusted`, not written |
+| `governance.mode` | the meta chart's `governance.mode`, written either way: the meta chart's own default changes between releases | `trusted` |
 | `governance.governedServers` | top-level `governedServers`: overrides by source, each `{role, safe}` or `null` | none: the chart's servers apply |
 
 A source is one the chart knows (`agent-manager`, `kagent`, `model-manager`, `cluster-manager`, `vm-manager`,
