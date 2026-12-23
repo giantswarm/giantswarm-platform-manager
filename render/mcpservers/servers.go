@@ -74,6 +74,9 @@ type oauthSecretKeys struct {
 	// Secret): a key no chart reads, held here so a rewrite of this Secret
 	// draws the revision anew.
 	revision string
+	// checksumValue is the chart value the OAuth Secret's mark goes into, where
+	// the chart takes it elsewhere than under oauth.existingSecretChecksum.
+	checksumValue string
 	// valkeyChecksum says the chart takes the valkey-auth Secret's mark
 	// (oauth.storage.valkey.existingSecretChecksum) beside the OAuth Secret's.
 	valkeyChecksum bool
@@ -93,7 +96,7 @@ var keyedOAuthKeys = oauthSecretKeys{dexClientSecret: "dex-client-secret", encry
 // copy this Secret once carried, which is retired; the chart takes no mark
 // for the valkey-auth Secret, so the revision reaches the server through the
 // OAuth Secret's mark alone.
-var envOAuthKeys = oauthSecretKeys{dexClientSecret: "DEX_CLIENT_SECRET", encryptionKey: "MCP_OAUTH_ENCRYPTION_KEY", revision: "CREDENTIALS_REVISION", retired: []string{"VALKEY_PASSWORD"}} // #nosec G101 -- Secret key names, not values
+var envOAuthKeys = oauthSecretKeys{dexClientSecret: "DEX_CLIENT_SECRET", encryptionKey: "MCP_OAUTH_ENCRYPTION_KEY", revision: "CREDENTIALS_REVISION", checksumValue: "podAnnotations.checksum/oauth-secret", retired: []string{"VALKEY_PASSWORD"}} // #nosec G101 -- Secret key names, not values
 
 // Servers are the management cluster's own MCP servers, the set the shared
 // template registers with muster on every installation.
@@ -168,7 +171,11 @@ func (s Server) ChecksumValues() []string {
 	if s.valuesKey != "" {
 		prefix = s.valuesKey + ".oauth."
 	}
-	values := []string{prefix + "existingSecretChecksum"}
+	mark := prefix + "existingSecretChecksum"
+	if s.oauthKeys.checksumValue != "" {
+		mark = s.oauthKeys.checksumValue
+	}
+	values := []string{mark}
 	if s.oauthKeys.valkeyChecksum {
 		values = append(values, prefix+"storage.valkey.existingSecretChecksum")
 	}
