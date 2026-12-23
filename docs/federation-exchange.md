@@ -2,9 +2,9 @@
 
 ## MCP registrations on hubs
 
-After the hub runs agent-platform 4.207.0 and agent-platform-mcps 0.17.0 or later, set `agentPlatform.mcpServerMap: true` in its installation record. Shared values supply the local entries. The next platform reconciliation supplies the remote entries under the same `mcpServers` key, so Helm merges them by name. Verify the registration inventory and an MCP request to each route type after reconciliation.
+On the 4.x line, `mcpServers` is a map. Shared values supply the local entries and the platform reconciliation supplies the remote entries, merged by name. A hub held below agent-platform 4.207.0 or agent-platform-mcps 0.17.0 gets a complete list instead, local entries included. Verify the registration inventory and an MCP request to each route type after reconciliation.
 
-To roll back, first revert the generated remote map to the previous complete list. Then clear the record setting before downgrading either chart.
+To downgrade either chart below these versions, set its hold in `versions` and reconcile: the complete list then replaces the map.
 
 The agent-platform policy selects the connector a hub uses for both its token broker and its MCP identity providers. `federation.connector.exchangeThrough` is keyed by the hub's organisation. Each entry has a `default` connector and optional `targets` overrides keyed by installation. A target without an override uses the default. An empty selection uses the connector rendered for that hub. Further hubs always use their own rendered connector. The policy currently selects nothing: every hub exchanges through the connector rendered for it. The examples below show a selection during a connector move.
 
