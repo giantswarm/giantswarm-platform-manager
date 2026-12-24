@@ -38,6 +38,8 @@ header; every other tool answers with the user token alone.
 | nameOverride | string | `""` | Override the chart name. |
 | fullnameOverride | string | `""` | Override the fully qualified app name. |
 | mcp.path | string | `"/mcp"` | MCP streamable-HTTP endpoint path. |
+| mcp.allowedHosts | list | `[]` | Host header values the server is reached by (MCP_ALLOWED_HOSTS). Empty: only a request on a loopback listener has its Host checked. With any listed, every request's Host must be one of them or a loopback host, the Service name muster calls included. |
+| mcp.allowedOrigins | list | `[]` | Browser origins trusted for cross-origin MCP requests (MCP_ALLOWED_ORIGINS), each scheme://host[:port]. Empty: a browser request from another origin is refused. |
 | github.apiURL | string | `""` | GitHub API base URL the caller's calls go to; empty is api.github.com. |
 | registry.repository | string | `"giantswarm/github"` | Repository (`owner/repo`) holding the installations catalog, read as the caller: the GitHub App `giantswarm-platform-manager` must be installed on it with contents read. |
 | registry.path | string | `"catalog/installations.yaml"` | Path of the installations catalog in that repository: a Backstage catalog file, one `Resource` of type `installation` per installation. |
