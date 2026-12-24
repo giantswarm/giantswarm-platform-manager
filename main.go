@@ -21,6 +21,7 @@ import (
 	"syscall"
 
 	"github.com/giantswarm/mcp-oauth/oauthconfig"
+	"github.com/giantswarm/mcp-toolkit/httpx"
 	urlelicitationmcpgo "github.com/giantswarm/mcp-toolkit/urlelicitation/mcpgo"
 
 	"github.com/giantswarm/giantswarm-platform-manager/internal/actions"
@@ -114,7 +115,7 @@ func run(ctx context.Context, o *options, log *slog.Logger) error {
 	if err := deps.Approvals.Validate(); err != nil {
 		return err
 	}
-	cfg := server.Config{Addr: o.listen, MCPPath: o.mcpPath}
+	cfg := server.Config{Addr: o.listen, MCPPath: o.mcpPath, Origins: httpx.OriginPolicyFromEnv()}
 	if o.oauthEnabled {
 		cfg.OAuth = &server.OAuthConfig{BaseURL: o.oauthBaseURL, AuthorizationServer: o.oauthAuthorizationServer, GitHubAPIURL: o.githubAPIURL}
 		deps.AuthorizationServer = o.oauthAuthorizationServer
