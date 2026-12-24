@@ -48,6 +48,17 @@ const credentialAPIChart = "4.188.0" // #nosec G101 -- a chart version, not a va
 
 const credentialAPICommitChart = "4.191.0"
 
+// credentialAPIImpersonation is the first credential-api release that writes
+// Secrets by impersonating its own ServiceAccount
+// (giantswarm/credential-api#101): its sign-in asks Dex for no Kubernetes
+// audience, so dex-k8s-authenticator need not trust its client.
+const credentialAPIImpersonation = "0.10.0"
+
+// credentialAPIImpersonationChart is the first meta chart whose
+// components.credential-api.versionRange starts at credentialAPIImpersonation
+// (giantswarm/agent-platform#1752).
+const credentialAPIImpersonationChart = "4.208.0-rc.20" // #nosec G101 -- a chart version, not a value
+
 // credentialAPIRevisionSecret carries credential-api's credentials revision
 // in the Flux namespace for the credential-api HelmRelease (valuesFrom),
 // which takes it into credentialAPIRevisionAnnotation and so rolls the pods;
@@ -82,9 +93,37 @@ const credentialPrefix = "tenant-credential-" // #nosec G101 -- a Secret name pr
 // checkCredentialAPI has refused it where it cannot.
 func (in *Input) credentialAPI() bool { return in.CredentialAPI.Enabled }
 
+// CredentialAPIOrigin is the origin of credential-api's page on the
+// installation of base domain baseDomain: the person's browser opens it
+// there directly, a private installation's included.
+func CredentialAPIOrigin(baseDomain string) string {
+	return "https://credentials." + baseDomain
+}
+
+// credentialAPIPeer says whether dex-k8s-authenticator trusts credential-api's
+// client as a peer: credential-api runs, and the installation may run a
+// release below credentialAPIImpersonation, whose sign-in asks for the
+// person's Kubernetes token. A versions.components.credential-api hold
+// decides by its floor; without one, a versions.chart hold by its floor
+// against credentialAPIImpersonationChart; without either, the installation
+// follows releases past credentialAPIImpersonationChart, stable (4.208.0) or
+// candidate. A hold whose floor cannot be read keeps the peer.
+func (in *Input) credentialAPIPeer() bool {
+	if !in.credentialAPI() {
+		return false
+	}
+	if hold := in.Versions.Components[componentCredentialAPI]; hold != "" {
+		return !floorAtLeast(hold, credentialAPIImpersonation)
+	}
+	if hold := in.Versions.Chart; hold != "" {
+		return !floorAtLeast(hold, credentialAPIImpersonationChart)
+	}
+	return false
+}
+
 // credentialAPIRedirectURI is where Dex sends credential-api's sign-in back to.
 func (in *Input) credentialAPIRedirectURI() string {
-	return "https://" + in.host("credentials") + "/credentials/callback"
+	return CredentialAPIOrigin(in.Installation.BaseDomain) + "/credentials/callback"
 }
 
 // credentialAPIGrants are the grants of credential-api's Dex client: the
@@ -106,14 +145,57 @@ func credentialAPIValkeyRefs() []render.Map {
 		e("targetPath", "valkey.auth.aclUsers."+credentialAPIValkeyUser+".password")}}
 }
 
+// ClaimMappings is how an API server maps an ID token to a Kubernetes user, as
+// a structured authentication issuer's claimMappings. Groups with an empty
+// claim: no groups are read.
+type ClaimMappings struct {
+	Username PrefixedClaim `json:"username"`
+	Groups   PrefixedClaim `json:"groups"`
+}
+
+// PrefixedClaim is a claim and the prefix put before its value.
+type PrefixedClaim struct {
+	Claim  string `json:"claim"`
+	Prefix string `json:"prefix"`
+}
+
+// Input is m in the shape of the definition's installation input.
+func (m ClaimMappings) Input() map[string]any {
+	claim := func(c PrefixedClaim) map[string]any { return map[string]any{"claim": c.Claim, "prefix": c.Prefix} }
+	return map[string]any{"username": claim(m.Username), "groups": claim(m.Groups)}
+}
+
+func (m ClaimMappings) values() render.Map {
+	claim := func(c PrefixedClaim) render.Map { return render.Map{e("claim", c.Claim), e("prefix", c.Prefix)} }
+	return render.Map{e("username", claim(m.Username)), e("groups", claim(m.Groups))}
+}
+
+// usernamesFromSub says whether the API server takes its usernames from Dex's
+// sub; false where the record does not say.
+func (in *Input) usernamesFromSub() bool {
+	m := in.Installation.APIServerClaimMappings
+	return m != nil && m.Username.Claim == "sub"
+}
+
+// credentialAPIImpersonates says whether every credential-api release the
+// installation may run writes a Secret by impersonating the person, and so
+// takes claimMappings; an older chart's closed schema refuses the key.
+func (in *Input) credentialAPIImpersonates() bool {
+	return in.credentialAPI() && !in.credentialAPIPeer()
+}
+
 // credentialAPIValues appends credential-api's values to the configmap
-// patch: the installation's name and the managers. The meta chart derives
+// patch: the installation's name, the API server's claim mappings on record,
+// which decide whom credential-api impersonates, and the managers. The meta chart derives
 // the origin, the issuer, the Kubernetes audience and the route's parents.
 func (in *Input) credentialAPIValues(m render.Map) render.Map {
 	if !in.credentialAPI() {
 		return m
 	}
 	v := render.Map{e("installation", in.Installation.Name)}
+	if m := in.Installation.APIServerClaimMappings; m != nil && in.credentialAPIImpersonates() {
+		v = append(v, e("claimMappings", m.values()))
+	}
 	if len(in.CredentialAPI.Commit.Recipients) > 0 {
 		v = append(v, e("commit", render.Map{e("recipients", in.CredentialAPI.Commit.Recipients)}))
 	}
@@ -162,7 +244,9 @@ func (in *Input) credentialAPISecrets(r *render.Result, add func(file string, f 
 
 // checkCredentialAPI refuses credential-api where the installation cannot
 // run it, and a managers list credential-api would refuse at start: the
-// managers without the switch, off the 4 chart line, a meta chart this
+// managers without the switch, off the 4 chart line, a cluster whose audit
+// log takes Secret values, one whose claim mappings are not known where
+// credential-api impersonates people, a meta chart this
 // installation does not resolve at or above credentialAPIChart, a manager
 // that is no ServiceAccount username or has no prefix, a prefix that is not
 // tenant-credential-<kind>- with kind a DNS label, and two managers whose
@@ -180,6 +264,12 @@ func (in *Input) checkCredentialAPI() error {
 	}
 	if in.Installation.ChartLine != lineFour {
 		return in.refuseOffLineFour(inputCredentialAPI)
+	}
+	if in.Installation.AuditsSecretValues {
+		return refuse(fmt.Sprintf("%s: an audit rule of this cluster logs Secrets above the Metadata level, so every credential a person enters lands in the audit log; keep Secrets at Metadata in cluster.internal.advancedConfiguration.controlPlane.apiServer.auditPolicy.extraRules (management-clusters/%s/cluster-app-manifests.yaml)", describe(inputCredentialAPI), in.Installation.Name))
+	}
+	if reason := in.Installation.APIServerClaimMappingsError; reason != "" && in.credentialAPIImpersonates() {
+		return refuse(fmt.Sprintf("%s: credential-api writes Secrets as the Kubernetes user the API server maps the person's ID token to, and that mapping is not known: %s; record the issuer of the installation's Dex under global.controlPlane.oidc", describe(inputCredentialAPI), reason))
 	}
 	if !resolvable(credentialAPIChart, in.Versions.Chart, in.ReleaseCandidates) {
 		return refuse(fmt.Sprintf("%s needs the meta chart %s or later%s, and this installation resolves the meta chart from %s; move or lift the hold, or wait for the stable release", describe(inputCredentialAPI), credentialAPIChart, candidate(credentialAPIChart), orRange(in.Versions.Chart, in.chartSemver())))

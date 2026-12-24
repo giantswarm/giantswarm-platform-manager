@@ -28,6 +28,26 @@ patches:
       kind: Secret
       name: kagent-credentials-revision
   - patch: |-
+      apiVersion: v1
+      kind: Secret
+      metadata:
+        name: klaus-gateway-valkey
+        labels:
+          reconcile.fluxcd.io/watch: Enabled
+    target:
+      kind: Secret
+      name: klaus-gateway-valkey
+  - patch: |-
+      apiVersion: v1
+      kind: Secret
+      metadata:
+        name: muster-valkey-user
+        labels:
+          reconcile.fluxcd.io/watch: Enabled
+    target:
+      kind: Secret
+      name: muster-valkey-user
+  - patch: |-
       # Held on the running release until the next line lands here as one window
       # (acme/platform#12); back to the range in that PR.
       - op: replace

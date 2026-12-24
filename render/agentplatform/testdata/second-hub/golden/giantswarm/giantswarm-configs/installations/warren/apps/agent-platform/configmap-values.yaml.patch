@@ -34,6 +34,10 @@ components:
         name: muster-credentials-revision
         valuesKey: revision
         targetPath: muster.oauth.server.storage.valkey.existingSecretChecksum
+      - kind: Secret
+        name: muster-valkey-user
+        valuesKey: revision
+        targetPath: podAnnotations.muster-valkey-user-revision
   valkey:
     valuesFromRefs:
       - kind: Secret
@@ -44,6 +48,10 @@ components:
         name: skill-manager-valkey
         valuesKey: password
         targetPath: valkey.auth.aclUsers.skill-manager.password
+      - kind: Secret
+        name: muster-valkey-user
+        valuesKey: password
+        targetPath: valkey.auth.aclUsers.muster.password
   model-manager:
     valuesFromRefs:
       - kind: Secret
@@ -168,60 +176,48 @@ agent-platform-mcps:
         clientIdKey: client-id
         clientSecretKey: client-secret
   mcpServers:
-    - cluster: warren
-      group: kubernetes
-      url: http://mcp-kubernetes.mcp-kubernetes.svc:8080/mcp
-      timeout: 30
-      auth:
-        mode: forward
-    - cluster: warren
-      group: prometheus
-      url: http://mcp-prometheus.mcp-prometheus.svc:8080/mcp
-      timeout: 30
-      auth:
-        mode: forward
-    - cluster: warren
-      group: capi
-      url: http://mcp-capi.mcp-capi.svc:8080/mcp
-      timeout: 30
-      auth:
-        mode: forward
-    - cluster: marmot
+    marmot-mcp-kubernetes:
+      cluster: marmot
       group: kubernetes
       url: https://mcp-kubernetes.marmot.example.io/mcp
       timeout: 30
       auth:
         mode: exchange
         provider: marmot
-    - cluster: marmot
+    marmot-mcp-prometheus:
+      cluster: marmot
       group: prometheus
       url: https://mcp-prometheus.marmot.example.io/mcp
       timeout: 30
       auth:
         mode: exchange
         provider: marmot
-    - cluster: marmot
+    marmot-mcp-capi:
+      cluster: marmot
       group: capi
       url: https://mcp-capi.marmot.example.io/mcp
       timeout: 30
       auth:
         mode: exchange
         provider: marmot
-    - cluster: vole
+    vole-mcp-kubernetes:
+      cluster: vole
       group: kubernetes
       url: https://mcp-kubernetes.vole.example.io/mcp
       timeout: 30
       auth:
         mode: exchange
         provider: vole
-    - cluster: vole
+    vole-mcp-prometheus:
+      cluster: vole
       group: prometheus
       url: https://mcp-prometheus.vole.example.io/mcp
       timeout: 30
       auth:
         mode: exchange
         provider: vole
-    - cluster: vole
+    vole-mcp-capi:
+      cluster: vole
       group: capi
       url: https://mcp-capi.vole.example.io/mcp
       timeout: 30
@@ -282,4 +278,6 @@ valkey:
         default:
           passwordKey: valkey-password
         skill-manager:
+          permissions: resetchannels -@all
+        muster:
           permissions: resetchannels -@all

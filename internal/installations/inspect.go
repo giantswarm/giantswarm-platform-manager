@@ -12,6 +12,7 @@ import (
 	"gopkg.in/yaml.v3"
 
 	"github.com/giantswarm/giantswarm-platform-manager/internal/gh"
+	"github.com/giantswarm/giantswarm-platform-manager/render/agentplatform"
 )
 
 // ConfigPatchPath is where the installation's configs repository keeps the
@@ -22,11 +23,15 @@ func ConfigPatchPath(name string) string { return "installations/" + name + "/co
 // installation's config.yaml.patch's — in the shape of the definitions'
 // installation.* inputs: read, never typed.
 type Record struct {
-	KubernetesUsernameClaim string `json:"kubernetesUsernameClaim,omitempty"`
-	Name                    string `json:"name"`
-	BaseDomain              string `json:"baseDomain,omitempty"`
-	Customer                string `json:"customer,omitempty"`
-	Provider                string `json:"provider,omitempty"`
+	// APIServerClaimMappings, why it is not known, and AuditsSecretValues are the facts of the
+	// cluster's API server (APIServer), read by readAPIServer.
+	APIServerClaimMappings      *agentplatform.ClaimMappings `json:"apiServerClaimMappings,omitempty"`
+	APIServerClaimMappingsError string                       `json:"apiServerClaimMappingsError,omitempty"`
+	AuditsSecretValues          bool                         `json:"auditsSecretValues,omitempty"`
+	Name                        string                       `json:"name"`
+	BaseDomain                  string                       `json:"baseDomain,omitempty"`
+	Customer                    string                       `json:"customer,omitempty"`
+	Provider                    string                       `json:"provider,omitempty"`
 	// Private is managementCluster.private in config.yaml.patch: the
 	// installation's ingress sits on private addresses, so a hub reaches it
 	// through Teleport (kubernetes-<name>.agent-platform.svc.cluster.local on
@@ -34,8 +39,7 @@ type Record struct {
 	Private bool `json:"private"`
 	// ChartLine is the agent-platform meta chart line: "4" when
 	// agentPlatform.kagentApiV2 is set in config.yaml.patch, else "3".
-	ChartLine    string `json:"chartLine"`
-	MCPServerMap bool   `json:"mcpServerMap,omitempty"`
+	ChartLine string `json:"chartLine"`
 	// MusterClientID is services.muster.clientId in config.yaml.patch, when
 	// the installation sets one.
 	MusterClientID string `json:"musterClientId,omitempty"`
@@ -101,8 +105,7 @@ type configPatch struct {
 		Kind string `yaml:"kind"`
 	} `yaml:"provider"`
 	AgentPlatform struct {
-		KagentAPIV2  bool `yaml:"kagentApiV2"`
-		MCPServerMap bool `yaml:"mcpServerMap"`
+		KagentAPIV2 bool `yaml:"kagentApiV2"`
 	} `yaml:"agentPlatform"`
 	Services struct {
 		Muster struct {
@@ -183,6 +186,9 @@ type Report struct {
 	// values could not be read.
 	Workspaces     *Workspaces `json:"workspaces,omitempty"`
 	githubProvider *githubProvider
+	// credentialAPI says whether the installation runs credential-api on
+	// record (readCredentialAPI); nil where it was not read.
+	credentialAPI *bool
 }
 
 // Detail is how much of an installation list_installations reads.
@@ -216,33 +222,33 @@ func (r *Registry) inspect(ctx context.Context, c *gh.Client, inst Installation,
 	}
 
 	var (
-		wg            sync.WaitGroup
-		record        *Record
-		recErr        error
-		pcr           bool
-		pcrErr        error
-		usernameClaim string
-		usernameErr   error
-		pcs           bool
-		pcsErr        error
-		col           collections
-		colErr        error
-		dex           DexAppVersion
-		dexErr        error
-		lists         []DexSecretList
-		listErr       error
-		reg           Registered
-		regErr        error
-		rc            PlatformCandidate
-		rcErr         error
-		markers       = make([]markerRead, len(caps))
+		wg           sync.WaitGroup
+		record       *Record
+		recErr       error
+		pcr          bool
+		pcrErr       error
+		apiServer    APIServer
+		apiServerErr error
+		pcs          bool
+		pcsErr       error
+		col          collections
+		colErr       error
+		dex          DexAppVersion
+		dexErr       error
+		lists        []DexSecretList
+		listErr      error
+		reg          Registered
+		regErr       error
+		rc           PlatformCandidate
+		rcErr        error
+		markers      = make([]markerRead, len(caps))
 	)
 	if detail == Full {
 		wg.Go(func() { record, recErr = r.readRecord(ctx, c, owner, repo, inst) })
 		wg.Go(func() {
 			pcr, pcrErr = readPodCertificateRequest(ctx, readAs(c), RegistryChartConfig(registryClient), inst)
 		})
-		wg.Go(func() { usernameClaim, usernameErr = readKubernetesUsernameClaim(ctx, readAs(c), inst) })
+		wg.Go(func() { apiServer, apiServerErr = readAPIServer(ctx, readAs(c), inst) })
 		wg.Go(func() {
 			if col, colErr = readCollections(ctx, readAt(c), inst); colErr == nil {
 				dex, dexErr = readDexAppVersion(ctx, readAt(c), RegistryTags(registryClient), inst, col)
@@ -288,9 +294,10 @@ func (r *Registry) inspect(ctx context.Context, c *gh.Client, inst Installation,
 			rep.Readable = false
 		default:
 			record.PodCertificateRequest, record.PortalClientSecret = pcr, pcs
-			record.KubernetesUsernameClaim = usernameClaim
-			if usernameErr != nil {
-				rep.Errors = append(rep.Errors, usernameErr.Error())
+			record.APIServerClaimMappings, record.APIServerClaimMappingsError = apiServer.ClaimMappings, apiServer.ClaimMappingsError
+			record.AuditsSecretValues = apiServer.AuditsSecretValues
+			if apiServerErr != nil {
+				rep.Errors = append(rep.Errors, apiServerErr.Error())
 			}
 			record.CollectionsStage = col.stage()
 			record.PlatformCandidate, record.PlatformStable = rc.Candidate, rc.Stable
@@ -354,8 +361,26 @@ func (r *Registry) inspect(ctx context.Context, c *gh.Client, inst Installation,
 	}
 	if rep.Readable {
 		rep.readWorkspaces(ctx, readAs(c))
+		if detail == Full {
+			rep.readCredentialAPI(ctx, readAs(c))
+		}
 	}
 	return rep
+}
+
+// readCredentialAPI fills whether the installation runs credential-api on
+// record: off where the platform is not on record. Unreadable, it stays
+// unknown: derive reads it again for a portal that lists the installation
+// and fails the report there.
+func (r *Report) readCredentialAPI(ctx context.Context, read Reader) {
+	enabled := false
+	if r.enabled(AgentPlatform) {
+		var err error
+		if enabled, err = readCredentialAPI(ctx, read, r.Installation); err != nil {
+			return
+		}
+	}
+	r.credentialAPI = &enabled
 }
 
 // readWorkspaces fills the report's workspaces from the agent-platform values
@@ -429,7 +454,7 @@ func (r *Registry) readRecord(ctx context.Context, c *gh.Client, owner, repo str
 		return nil, fmt.Errorf("the facts on record: %s in %s: %w", ConfigPatchPath(inst.Name), inst.Repositories.Configs, err)
 	}
 	rec := &Record{Name: inst.Name, BaseDomain: inst.BaseDomain, Customer: inst.Customer, Provider: inst.Provider,
-		ChartLine: "3", MCPServerMap: p.AgentPlatform.MCPServerMap, MusterClientID: p.Services.Muster.ClientID, ClusterIssuer: p.GatewayAPI.ClusterIssuer, Private: bool(p.ManagementCluster.Private)}
+		ChartLine: "3", MusterClientID: p.Services.Muster.ClientID, ClusterIssuer: p.GatewayAPI.ClusterIssuer, Private: bool(p.ManagementCluster.Private)}
 	if rec.MusterClientID == "" || rec.ClusterIssuer == "" {
 		// konfigure overlays the patch on the shared default: an installation
 		// without its own client id or issuer runs on the fleet's.
@@ -533,9 +558,6 @@ func (r *Registry) InspectAll(ctx context.Context, c *gh.Client, insts []Install
 func (r *Record) Input() map[string]any {
 	in := map[string]any{"name": r.Name, "baseDomain": r.BaseDomain, "customer": r.Customer, "provider": r.Provider,
 		"private": r.Private, "chartLine": r.ChartLine, "musterClientId": r.MusterClientID, "podCertificateRequest": r.PodCertificateRequest, "portalClientSecret": r.PortalClientSecret}
-	if r.MCPServerMap {
-		in["mcpServerMap"] = true
-	}
 	if r.DexAppVersion != "" {
 		// Optional in the schema: absent where the record says nothing.
 		in["dexAppVersion"] = r.DexAppVersion
@@ -545,6 +567,15 @@ func (r *Record) Input() map[string]any {
 	}
 	if r.ClusterIssuer != "" {
 		in["clusterIssuer"] = r.ClusterIssuer
+	}
+	if m := r.APIServerClaimMappings; m != nil {
+		in["apiServerClaimMappings"] = m.Input()
+	}
+	if r.APIServerClaimMappingsError != "" {
+		in["apiServerClaimMappingsError"] = r.APIServerClaimMappingsError
+	}
+	if r.AuditsSecretValues {
+		in["auditsSecretValues"] = true
 	}
 	return in
 }

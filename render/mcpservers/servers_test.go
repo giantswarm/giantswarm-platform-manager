@@ -82,7 +82,7 @@ func TestValkeyAuthSecretHoldsServerUserPassword(t *testing.T) {
 func TestChecksumValues(t *testing.T) {
 	for name, want := range map[string][]string{
 		"mcp-kubernetes": {"mcpKubernetes.oauth.existingSecretChecksum", "mcpKubernetes.oauth.storage.valkey.existingSecretChecksum"},
-		mcpPrometheus:    {"app.oauth.existingSecretChecksum"},
+		mcpPrometheus:    {"podAnnotations.checksum/oauth-secret"},
 		"mcp-capi":       {"oauth.existingSecretChecksum", "oauth.storage.valkey.existingSecretChecksum"},
 	} {
 		if got := server(t, name).ChecksumValues(); !slices.Equal(got, want) {

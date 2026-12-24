@@ -18,9 +18,6 @@ oidc:
       clientSecretRef:
         name: dex-client-mcp-capi
         key: secret
-    dexK8SAuthenticator:
-      trustedPeers:
-        - credential-api
   extraStaticClients:
     kagent:
       name: kagent-ui
