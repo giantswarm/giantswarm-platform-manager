@@ -16,7 +16,7 @@ charts:
     version: 4.188.0-rc.2
   - name: muster
     registry: gsoci.azurecr.io/charts/giantswarm/muster
-    version: 5.67.0-rc.62
+    version: 6.0.0-rc.62
   - name: agent-manager
     line: "4"
     registry: gsoci.azurecr.io/charts/giantswarm/agent-manager
