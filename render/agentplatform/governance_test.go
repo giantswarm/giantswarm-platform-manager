@@ -107,7 +107,7 @@ func TestGovernanceIsRefusedUntilItsReleaseExists(t *testing.T) {
 // With the release cut, every installation on the 4 line renders Giant
 // Swarm's own parts (decision #92): the meta chart's governance.roleFloors
 // with the Platform Manager's floors, and the Platform Manager as a governed
-// server with its safe list; governed adds governance.mode and the overrides
+// server with its safe list, and governance.mode either way; the overrides
 // join governedServers by source, in key order, a dropped source as null.
 // What is rendered reads back as the same input (the platform's own entry
 // dropped from it) and renders the same patch again (a reconcile keeps it).
@@ -135,12 +135,17 @@ func TestGovernanceRendersAndSurvivesAReconcile(t *testing.T) {
 		t.Fatalf("read back and rendered again:\n%s\nwant\n%s", got, patch)
 	}
 
-	// Trusted and no choice: the platform's parts alone, no mode.
+	// Trusted and no other choice: the platform's parts and the mode, written
+	// as trusted whatever the meta chart's own default, reading back as trusted.
 	trusted, secrets := governanceInput(t, map[string]any{keyMode: GovernanceTrusted})
 	got := renderedPatch(t, trusted, secrets)
 	mode, servers = governanceOf(t, got)
-	if m := mode.(map[string]any); m[keyMode] != nil || m["roleFloors"] == nil {
-		t.Fatalf("trusted writes governance %v", mode)
+	if m := mode.(map[string]any); m[keyMode] != GovernanceTrusted || m["roleFloors"] == nil {
+		t.Fatalf("trusted writes governance %v, want mode trusted and the role floors", mode)
+	}
+	again, secrets = governanceInput(t, map[string]any{keyMode: mode.(map[string]any)[keyMode], keyGovernedServers: servers})
+	if reread := renderedPatch(t, again, secrets); reread != got {
+		t.Fatalf("trusted read back and rendered again:\n%s\nwant\n%s", reread, got)
 	}
 	if s := servers.(map[string]any); len(s) != 1 || s[platformManagerKey] == nil {
 		t.Fatalf("trusted writes governedServers %v", servers)
