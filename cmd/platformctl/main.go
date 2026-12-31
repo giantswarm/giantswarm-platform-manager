@@ -98,7 +98,8 @@ when they are not), the Flux objects, then the probes, and carries the action to
 waiting for the customer or failed — call it again while it is rolling out.
 
 self-update installs the latest release over this binary once its cosign bundle verifies as a
-CircleCI build of giantswarm/giantswarm-platform-manager; --check only reports both versions. The
+CircleCI build of giantswarm/giantswarm-platform-manager; --check only reports both versions. It
+asks GitHub with GITHUB_TOKEN, GH_TOKEN or ` + "`gh auth token`" + ` when there is one. The
 other commands print a one-line hint on stderr while a newer release is out;
 ` + update.OptOutEnv + `=1 silences it. completion prints the shell's completion script:
 subcommands, flags and capability names (` + "`platformctl completion zsh > \"${fpath[1]}/_platformctl\"`" + `).

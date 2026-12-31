@@ -39,6 +39,7 @@ import (
 	"github.com/giantswarm/go-selfupdate"
 	selfupdatecosign "github.com/giantswarm/selfupdate-cosign"
 
+	"github.com/giantswarm/giantswarm-platform-manager/internal/platformctl/githubtoken"
 	"github.com/giantswarm/giantswarm-platform-manager/internal/version"
 )
 
@@ -116,17 +117,14 @@ type Updater struct {
 // New is the Updater of the running binary against GitHub.
 func New() *Updater {
 	u := &Updater{
+		Source: &gitHubSource{token: func(ctx context.Context) string {
+			return githubtoken.Find(ctx, os.LookupEnv, "")
+		}},
 		Validator:     selfupdatecosign.New(Repository),
 		Version:       version.String(),
 		Executable:    selfupdate.ExecutablePath,
 		Now:           time.Now,
 		RemindTimeout: RemindTimeout,
-	}
-	// The error is for GitHub Enterprise URLs only; without a source
-	// NewUpdater builds the same public-GitHub one itself. A GITHUB_TOKEN in
-	// the environment lifts the anonymous rate limit, nothing else changes.
-	if src, err := selfupdate.NewGitHubSource(selfupdate.GitHubConfig{}); err == nil {
-		u.Source = src
 	}
 	if dir, err := os.UserCacheDir(); err == nil {
 		u.CacheDir = filepath.Join(dir, Binary)
@@ -174,6 +172,9 @@ func (u *Updater) Run(ctx context.Context, w io.Writer, checkOnly bool) error {
 		// The newest release carries this platform's binary but no bundle
 		// next to it; nothing has been downloaded.
 		return fmt.Errorf("the latest release of %s has no signature bundle for %s, so it cannot be verified; refusing to install it: %w", Repository, AssetName(), err)
+	}
+	if errors.Is(err, errRateLimited) {
+		return fmt.Errorf("looking up the latest release of %s: %w", Repository, err)
 	}
 	if err != nil {
 		return fmt.Errorf("looking up the latest release of %s: %w (is this machine online?)", Repository, err)
