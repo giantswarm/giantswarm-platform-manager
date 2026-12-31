@@ -27,7 +27,8 @@ func verifyCapabilityTool() mcp.Tool {
 }
 
 func (t *Tools) verifyCapability(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
-	return result(t.verify(ctx, req.GetArguments()))
+	v, err := t.verify(ctx, req.GetArguments())
+	return result(v, err, narrowingArguments(verifyCapabilityTool())...)
 }
 
 // verify is verify_capability: every read as the caller, the probes anonymous.

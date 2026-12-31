@@ -277,7 +277,7 @@ func entries(order []string, content bool, rotate []string) []tools.DryRun {
 // document is a tool's JSON answer as the manager renders it, its answer
 // limit included.
 func document(v any) *mcp.CallToolResult {
-	return tools.Answer(v)
+	return tools.Answer(v, tools.ArgContent)
 }
 
 func str(v any) string {

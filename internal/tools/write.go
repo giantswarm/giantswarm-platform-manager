@@ -87,7 +87,8 @@ func registerWrite(s *mcpserver.MCPServer, wt WriteTool) {
 		delete(args, ArgDryRun)
 		delete(args, ArgMode)
 		if dryRun {
-			return result(wt.DryRun(ctx, args))
+			v, err := wt.DryRun(ctx, args)
+			return result(v, err, narrowingArguments(tool)...)
 		}
 		if wt.Commit == nil {
 			return mcp.NewToolResultError(fmt.Sprintf("%s: mode commit %v; run with dryRun: true for the rendered change", wt.Name, ErrNotImplemented)), nil
