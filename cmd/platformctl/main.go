@@ -38,10 +38,6 @@ const usage = `platformctl — the laptop and CI surface of giantswarm-platform-
   platformctl installation reconcile <installation>...|--all <capability> --dry-run|--commit --reason <text> [--input k=v]... [--secret f=src]... [--rotate <name>]... [--content] [--local [--hub <installation>]]
   platformctl installation disable <installation> <capability> --dry-run|--commit --reason <text> [--content] [--local [--hub <installation>]]
   platformctl installation verify <installation> <capability> [--local [--hub <installation>]]
-  platformctl installation dex-split <installation> --configs <dir> --management-clusters <dir> [--hub <mc> --hub-management-clusters <dir>] [--write]
-      Move an installation's Dex clients out of its encrypted dex-app values into referenced
-      Secrets and the plaintext patch, in local checkouts; the dry run without --write
-      (` + "`platformctl installation dex-split --help`" + `). No muster.
   platformctl action get <name>
   platformctl action list [--installation <name>] [--capability <name>]
   platformctl action approve <name>
@@ -188,13 +184,12 @@ func newRoot(u *update.Updater) *cobra.Command {
 	}
 	root.AddCommand(
 		newTemplateCmd(),
-		group("installation", "The capabilities of the installations: list, enable, reconcile, disable, verify, dex-split",
+		group("installation", "The capabilities of the installations: list, enable, reconcile, disable, verify",
 			newInstallationListCmd(),
 			newCapabilityCmd(tools.ToolEnableCapability, false),
 			newCapabilityCmd(tools.ToolReconcileCapability, true),
 			newDisableCmd(),
 			newVerifyCmd(),
-			newDexSplitCmd(),
 		),
 		group("action", "The actions: get, list, approve, deny, merge, watch",
 			newActionGetCmd(),

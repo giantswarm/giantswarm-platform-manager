@@ -325,8 +325,7 @@ func cause(c string) string {
 // carries says what the caller does with sops for a generated value before
 // the commit: each file that takes the value — copied from the record's path,
 // or drawn where no file holds it — and, for a Dex client's Secret to create,
-// the dex-split that writes it and moves the client out of the dex-app patch
-// with it.
+// that the client's inline secret then leaves the encrypted dex-app patch.
 func carries(g plan.GeneratedSecret) string {
 	parts := make([]string, 0, len(g.Carries))
 	for _, c := range g.Carries {
@@ -335,7 +334,7 @@ func carries(g plan.GeneratedSecret) string {
 			part = fmt.Sprintf("%s takes a value drawn there (set it with sops; %s, %d)", c.To, g.Kind, g.Length)
 		}
 		if c.Create && dexClientSecretFile(c.To) {
-			part += ", a Dex client's Secret platformctl installation dex-split writes with the client moved out of the dex-app patch"
+			part += ", a Dex client's Secret: once Dex reads it, delete the client's inline secret from the encrypted dex-app patch"
 		}
 		parts = append(parts, part)
 	}
