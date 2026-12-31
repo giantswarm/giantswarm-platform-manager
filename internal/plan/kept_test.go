@@ -13,8 +13,8 @@ import (
 	"github.com/giantswarm/giantswarm-platform-manager/definitions"
 )
 
-// The keys of the two components the tests name.
-const kagentKey, musterKey = kagentName, "muster"
+// The keys and paths the tests name.
+const kagentKey, musterKey, musterConfigPath, postgresKey = kagentName, "muster", "muster.muster", "postgres"
 
 // The kagent paths the kept and held keys hang under.
 const providersPath, modelConfigsPath, controllerPath = "kagent.providers", "kagent.modelConfigs", "kagent.controller"
@@ -84,6 +84,12 @@ muster:
     limits:
       memory: 1Gi
   muster:
+    # muster 6 keeps its workflow runs here
+    postgres:
+      existingSecret: muster-history-app
+      secretKey: uri
+    workflowRuns:
+      retention: 720h
     oauth:
       server:
         dex:
@@ -116,6 +122,9 @@ func TestKeepAudiencesCarriesTheKeptKeysFromTheRecord(t *testing.T) {
 		"muster.muster.oauth.server.trustedIssuers",
 		"muster.muster.oauth.server.dex.connectorId",
 		"muster.muster.oauth.server.providerTokenRefreshThreshold",
+		"muster.muster.postgres.existingSecret",
+		"muster.muster.postgres.secretKey",
+		"muster.muster.workflowRuns.retention",
 		"muster.resources.limits.memory",
 		"kagent.providers.anthropic.model",
 		"kagent.providers.annotations",
@@ -140,7 +149,7 @@ func TestKeepAudiencesCarriesTheKeptKeysFromTheRecord(t *testing.T) {
 	if n := at(ren, kagentName, "providers", "anthropic", "apiKeySecretRef"); n == nil || n.Value != "kagent-anthropic-key" {
 		t.Errorf("the render's own leaf under a kept path's parent is untouched, got %v", n)
 	}
-	for _, comment := range []string{"# the installation's own pick", "# the controller refuses the kagent_v2 schema"} {
+	for _, comment := range []string{"# the installation's own pick", "# the controller refuses the kagent_v2 schema", "# muster 6 keeps its workflow runs here"} {
 		if !strings.Contains(string(out), comment) {
 			t.Errorf("the record's comment goes with the kept key %q:\n%s", comment, out)
 		}
@@ -158,9 +167,11 @@ func TestKeepAudiencesCarriesTheKeptKeysFromTheRecord(t *testing.T) {
 		{List: "muster.muster.oauth.server.dex", Entry: "connectorId"},
 		{List: "muster.muster.oauth.server", Entry: "trustedIssuers"},
 		{List: "muster.muster.oauth.server", Entry: "providerTokenRefreshThreshold"},
+		{List: musterConfigPath, Entry: postgresKey},
+		{List: musterConfigPath, Entry: "workflowRuns"},
 		{List: controllerPath, Entry: "nodeSelector"},
-		{List: "postgres", Entry: "affinity"},
-		{List: "postgres", Entry: "databases"},
+		{List: postgresKey, Entry: "affinity"},
+		{List: postgresKey, Entry: "databases"},
 		{List: controllerPath, Entry: "volumes"},
 		{List: kagentKey, Entry: "harnesses"},
 		{List: "agentgateway", Entry: "topologySpreadConstraints"},
@@ -338,7 +349,7 @@ toolchain-manager:
 }
 
 func TestKeptPlatformKeysReadTheDefinition(t *testing.T) {
-	for _, want := range []string{"muster.muster.oauth.server.trustedIssuers", "muster.muster.oauth.server.dex.connectorId", "muster.muster.oauth.server.providerTokenRefreshThreshold", "kagent.controller.nodeSelector", "postgres.affinity", "postgres.databases", "kagent.controller.volumes", "kagent.harnesses", "components.toolchain-manager", "toolchain-manager", "kagent.controller.sessionToolImageEgressOrigins", "agent-manager.agentChart", "components.default-agent.versionRange", "agentManager.migration", "agentgateway.topologySpreadConstraints", "kagent.substrateWorkerPool.template.tolerations", "kagent.config.runtimeDefaults"} {
+	for _, want := range []string{"muster.muster.oauth.server.trustedIssuers", "muster.muster.oauth.server.dex.connectorId", "muster.muster.oauth.server.providerTokenRefreshThreshold", "muster.muster.postgres", "muster.muster.workflowRuns", "kagent.controller.nodeSelector", "postgres.affinity", "postgres.databases", "kagent.controller.volumes", "kagent.harnesses", "components.toolchain-manager", "toolchain-manager", "kagent.controller.sessionToolImageEgressOrigins", "agent-manager.agentChart", "components.default-agent.versionRange", "agentManager.migration", "agentgateway.topologySpreadConstraints", "kagent.substrateWorkerPool.template.tolerations", "kagent.config.runtimeDefaults"} {
 		if !slices.Contains(keptPlatformKeys, want) {
 			t.Errorf("the agent-platform definition keeps %s; kept keys: %v", want, keptPlatformKeys)
 		}
@@ -548,7 +559,7 @@ func TestMusterObservabilitySurvivesReconciliation(t *testing.T) {
 		name, record, want string
 		wantKept           []Kept
 	}{
-		{"the block on record", record, record, []Kept{{List: "muster.muster", Entry: "observability"}}},
+		{"the block on record", record, record, []Kept{{List: musterConfigPath, Entry: "observability"}}},
 		{"the block removed by hand", rendered, rendered, nil},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
