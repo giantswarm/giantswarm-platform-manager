@@ -50,13 +50,17 @@ func (t *Tools) registerActionTools(s *mcpserver.MCPServer) {
 		readOnly(),
 		mcp.WithString(ArgName, mcp.Required(), mcp.Description("The Action's name.")),
 	), t.getAction)
-	s.AddTool(mcp.NewTool(ToolListActions,
+	s.AddTool(listActionsTool(), t.listActions)
+}
+
+func listActionsTool() mcp.Tool {
+	return mcp.NewTool(ToolListActions,
 		tooldescmcpgo.Describe("List the Action records on the hub, newest first; narrow with installation and capability.",
 			"Each follows GitHub as "+ToolGetAction+" does."),
 		readOnly(),
 		mcp.WithString(ArgInstallation, mcp.Description("Only actions that include this installation.")),
 		mcp.WithString(ArgCapability, mcp.Description("Only actions of this capability."), mcp.Enum(installations.CapabilityNames()...)),
-	), t.listActions)
+	)
 }
 
 func (t *Tools) actionsReader(tool string) (actions.Reader, error) {
@@ -93,7 +97,7 @@ func (t *Tools) listActions(ctx context.Context, req mcp.CallToolRequest) (*mcp.
 		return result(nil, err)
 	}
 	t.resyncAll(ctx, list)
-	return result(ListActionsResult{Namespace: r.Namespace(), Filter: f, Actions: list}, nil)
+	return result(ListActionsResult{Namespace: r.Namespace(), Filter: f, Actions: list}, nil, narrowingArguments(listActionsTool())...)
 }
 
 // lastActions fills every report's lastAction from the newest Action naming

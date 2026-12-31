@@ -3,6 +3,7 @@ package tools
 import (
 	"encoding/json"
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 
@@ -22,7 +23,7 @@ func TestAnswerAboveTheLimitIsRefusedNamingSizeAndLimit(t *testing.T) {
 	}
 	doc := map[string]any{"content": strings.Repeat("x", AnswerLimit)}
 	b, _ := json.Marshal(doc)
-	big := Answer(doc)
+	big := Answer(doc, ArgInstallations, ArgInstallation, ArgContent)
 	if !big.IsError {
 		t.Fatalf("an answer of %d bytes was not refused", len(b))
 	}
@@ -30,6 +31,9 @@ func TestAnswerAboveTheLimitIsRefusedNamingSizeAndLimit(t *testing.T) {
 		if !strings.Contains(text(big), want) {
 			t.Errorf("the refusal %q lacks %q", text(big), want)
 		}
+	}
+	if refusal := text(Answer(doc)); !strings.Contains(refusal, "above the") || strings.Contains(refusal, "ask for less") {
+		t.Errorf("the refusal of a tool without narrowing arguments: %q", refusal)
 	}
 	if got := size(553*1024 + 512); got != "553.5 KiB" {
 		t.Errorf("size: got %q", got)
@@ -128,4 +132,22 @@ func text(res *mcp.CallToolResult) string {
 		}
 	}
 	return ""
+}
+
+// A refusal names only arguments its tool takes, and none the call must
+// carry anyway.
+func TestNarrowingArgumentsAreTheToolsOwn(t *testing.T) {
+	for _, tc := range []struct {
+		tool mcp.Tool
+		want []string
+	}{
+		{listActionsTool(), []string{ArgCapability, ArgInstallation}},
+		{listInstallationsTool(), []string{ArgCustomer, ArgInstallations, ArgSummary}},
+		{verifyCapabilityTool(), []string{ArgCapability, ArgContent}},
+		{mcp.NewTool(ToolGetAction, mcp.WithString(ArgName, mcp.Required())), nil},
+	} {
+		if got := narrowingArguments(tc.tool); !slices.Equal(got, tc.want) {
+			t.Errorf("%s: got %v, want %v", tc.tool.Name, got, tc.want)
+		}
+	}
 }
