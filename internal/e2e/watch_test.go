@@ -240,6 +240,22 @@ func thread(t *testing.T, st *stack) []string {
 	return out
 }
 
+// outcomes lists, for each result in the thread of the one review posted, the
+// outcome it closed the review with ("" for none).
+func outcomes(t *testing.T, st *stack) []string {
+	t.Helper()
+	posted := st.gateway.posted()
+	if len(posted) != 1 {
+		t.Fatalf("%d review(s) posted", len(posted))
+	}
+	out := []string{}
+	for _, r := range posted[0].Results {
+		o, _ := r["outcome"].(string)
+		out = append(out, o)
+	}
+	return out
+}
+
 // setReady turns the Ready condition of a HelmRelease of the fake installation.
 func setReady(inst *fakeInstallation, name, status, msg, revision string) {
 	inst.edit(helmReleaseKind, fluxNamespace, name, func(obj map[string]any) {
@@ -1636,6 +1652,9 @@ func TestWatchActionReadsThePullRequestsAsThePerson(t *testing.T) {
 	}
 	if th := thread(t, st); len(th) != 2 || !strings.Contains(th[0], "Merged outside the manager by "+dave) || !strings.Contains(th[1], "*"+rowan+"* is *"+actions.StateEnabled+"*") {
 		t.Fatalf("the thread: %q", th)
+	}
+	if got := outcomes(t, st); !slices.Equal(got, []string{"Merged outside the manager by " + dave, ""}) {
+		t.Fatalf("the merge by hand closes the review, the rollout's result does not: %q", got)
 	}
 }
 

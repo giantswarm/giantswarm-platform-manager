@@ -10,6 +10,7 @@ package e2e
 // until a person deletes them.
 
 import (
+	"slices"
 	"strings"
 	"testing"
 
@@ -71,6 +72,9 @@ func TestPullRequestsMergedOutsideMoveTheActionToRollingOut(t *testing.T) {
 	if th := thread(t, st); len(th) != 1 || !strings.Contains(th[0], "Merged outside the manager by "+dave) || !strings.Contains(th[0], "*"+rowan+"* is rolling out") || !strings.Contains(th[0], acmeMCs+"#1") || !strings.Contains(th[0], acmeConfigs+"#2") {
 		t.Fatalf("the thread: %q", th)
 	}
+	if got := outcomes(t, st); !slices.Equal(got, []string{"Merged outside the manager by " + dave}) {
+		t.Fatalf("the review nobody decided is closed: %q", got)
+	}
 
 	// Nothing to approve, nothing left to merge: the watch decides.
 	if _, text, isErr := decide(t, st.mcpClient(t, carolToken), tools.ToolApproveAction, map[string]any{tools.ArgAction: name}); !isErr || !strings.Contains(text, actions.StateRollingOut) || !strings.Contains(text, actions.DecisionMergedWithoutApproval+" by "+dave) {
@@ -123,6 +127,9 @@ func TestPullRequestClosedUnmergedFailsTheAction(t *testing.T) {
 	}
 	if th := thread(t, st); len(th) != 1 || !strings.Contains(th[0], "Closed unmerged outside the manager") || !strings.Contains(th[0], acmeConfigs+"#2") || !strings.Contains(th[0], "failed") {
 		t.Fatalf("the thread: %q", th)
+	}
+	if got := outcomes(t, st); !slices.Equal(got, []string{"Closed unmerged outside the manager"}) {
+		t.Fatalf("the review nobody decided is closed: %q", got)
 	}
 	li, _, _ := listInstallations(t, aliceC, map[string]any{tools.ArgInstallations: []any{rowan}})
 	if r := find(t, li, rowan); r.Capabilities[0].State != installations.StateFailed || r.Capabilities[0].LastAction.Result != actions.StateFailed {

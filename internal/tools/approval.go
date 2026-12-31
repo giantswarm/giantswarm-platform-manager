@@ -696,10 +696,20 @@ func (t *Tools) askApproval(ctx context.Context, a *actions.Action, tool string)
 // postResult posts text into the review's thread; the answer's note when it
 // could not (the record stands, the thread is telemetry).
 func (t *Tools) postResult(ctx context.Context, a *actions.Action, text string) string {
+	return t.postOutcome(ctx, a, text, "")
+}
+
+// postOutcome is postResult that, with an outcome, also closes the review
+// nobody decided: the change went ahead or failed without it.
+func (t *Tools) postOutcome(ctx context.Context, a *actions.Action, text, outcome string) string {
 	if t.approvals == nil || a.Status.Approval == nil || a.Status.Approval.ReviewID == "" {
 		return ""
 	}
-	if err := t.approvals.Result(ctx, a.Status.Approval.ReviewID, text, ""); err != nil {
+	post := func() error { return t.approvals.Result(ctx, a.Status.Approval.ReviewID, text, "") }
+	if outcome != "" {
+		post = func() error { return t.approvals.Close(ctx, a.Status.Approval.ReviewID, text, outcome) }
+	}
+	if err := post(); err != nil {
 		t.d.Log.Info("action_result_not_posted", "action", a.Name, "review", a.Status.Approval.ReviewID, "error", err.Error())
 		return fmt.Sprintf("(The review's thread could not be told: %v.)", err)
 	}

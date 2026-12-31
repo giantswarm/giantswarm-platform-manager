@@ -181,7 +181,7 @@ func (t *Tools) resync(ctx context.Context, c *gh.Client, id *identity.Identity,
 	if len(merged) > 0 && len(actions.GovernanceOf(a)) > 0 && (status.Approval == nil || status.Approval.Decision != actions.DecisionApproved) {
 		t.auditGovernanceStage(ctx, "governance_change_merged_without_approval", &fresh, mergedStage(&fresh, merged), merged)
 	}
-	var posts []string
+	var posts []resyncPost
 	// told is the stage an action that needs no review started outside
 	// merge_action: the standup channel hears of it as of a merge.
 	var told *stageMerge
@@ -199,7 +199,11 @@ func (t *Tools) resync(ctx context.Context, c *gh.Client, id *identity.Identity,
 		if status.Rollout != nil && status.Rollout.StartedAt != nil {
 			status.Rollout.FinishedAt = now()
 		}
-		posts = append(posts, fmt.Sprintf("Closed unmerged outside the manager: %s. The action is failed.", prLinks(closed)))
+		post := resyncPost{text: fmt.Sprintf("Closed unmerged outside the manager: %s. The action is failed.", prLinks(closed))}
+		if undecided(status.Approval) {
+			post.outcome = "Closed unmerged outside the manager"
+		}
+		posts = append(posts, post)
 	}
 
 	// The stage in flight of an action pending approval or ready to merge, every pull request
@@ -219,12 +223,14 @@ func (t *Tools) resync(ctx context.Context, c *gh.Client, id *identity.Identity,
 				t.recordOutsideBaselines(ctx, a, &status, i)
 				started = i
 				by := mergedBy(status.PullRequests, idx)
-				if status.Approval == nil || status.Approval.Decision == "" {
+				post := resyncPost{text: fmt.Sprintf("Merged outside the manager by %s: %s. *%s* is rolling out — the rollout and the probes follow here.", by, prLinks(stagePRs(status.PullRequests, idx)), st.Name)}
+				if undecided(status.Approval) {
 					approval := *approvalOf(&status)
 					approval.Decision, approval.DecidedBy, approval.At = actions.DecisionMergedWithoutApproval, by, now()
 					status.Approval = &approval
+					post.outcome = "Merged outside the manager by " + by
 				}
-				posts = append(posts, fmt.Sprintf("Merged outside the manager by %s: %s. *%s* is rolling out — the rollout and the probes follow here.", by, prLinks(stagePRs(status.PullRequests, idx)), st.Name))
+				posts = append(posts, post)
 				if noReview(&fresh) {
 					told = &stageMerge{by: by, stage: st.Name, pullRequests: stagePRs(status.PullRequests, idx)}
 				}
@@ -246,7 +252,7 @@ func (t *Tools) resync(ctx context.Context, c *gh.Client, id *identity.Identity,
 			gone, kept, errs := t.revertedStages(ctx, c, &fresh, def)
 			unread = append(unread, errs...)
 			if len(gone) > 0 && kept == 0 {
-				posts = append(posts, remove(&status, &fresh, def, gone))
+				posts = append(posts, resyncPost{text: remove(&status, &fresh, def, gone)})
 				t.auditGovernance(ctx, "governance_change_reverted", &fresh)
 			}
 		}
@@ -263,13 +269,25 @@ func (t *Tools) resync(ctx context.Context, c *gh.Client, id *identity.Identity,
 	for _, u := range unread {
 		t.d.Log.Info("action_resync_unread", identity.LogAttr(ctx), "action", out.Name, "what", u)
 	}
-	for _, text := range posts {
-		t.postResult(ctx, out, text)
+	for _, p := range posts {
+		t.postOutcome(ctx, out, p.text, p.outcome)
 	}
 	if told != nil {
 		t.tellStandup(ctx, out, *told)
 	}
 	return out, nil
+}
+
+// resyncPost is a result the resync posts into the review's thread; outcome,
+// when set, closes the review nobody decided, which the change outside the
+// manager made moot.
+type resyncPost struct {
+	text, outcome string
+}
+
+// undecided says whether nobody decided the action's review yet.
+func undecided(ap *actions.Approval) bool {
+	return ap == nil || ap.Decision == ""
 }
 
 // resyncTool names the resync in what a read it makes refuses: it runs
