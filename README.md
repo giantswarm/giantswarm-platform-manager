@@ -567,7 +567,8 @@ Installing it and keeping it current:
   issuer, this repository as the source). A release without a bundle, or a download that does not match
   its signature, is refused and the binary stays as it is. `--check` only reports both versions and exits
   with 125 when a newer release is out. A build without a release version (`platformctl version` says
-  `dev`) is refused: install a release.
+  `dev`) is refused: install a release. GitHub is asked with `GITHUB_TOKEN`, `GH_TOKEN` or
+  `gh auth token` when there is one, else anonymously, under GitHub's lower rate limit.
 - Every command but `version`, `self-update`, `help` and `completion` prints one line on stderr while a
   newer release is out. GitHub's answer is cached for an hour under the user's cache directory; the
   look-up gives up after 2 s and never fails the command. `PLATFORMCTL_NO_UPDATE_CHECK=1` silences it.
