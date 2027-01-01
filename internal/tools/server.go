@@ -10,6 +10,8 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"slices"
+	"strings"
 	"time"
 
 	"github.com/giantswarm/mcp-oauth/providers"
@@ -395,26 +397,58 @@ func (t *Tools) relayCaller(ctx context.Context) (*providers.UserInfo, bool) {
 	return &providers.UserInfo{Issuer: who.Issuer, ID: who.Subject, ClientID: who.Client, Email: who.Email}, true
 }
 
-// result renders v as the tool's JSON text, or err as a tool error.
-func result(v any, err error) (*mcp.CallToolResult, error) {
+// result renders v as the tool's JSON text, or err as a tool error. narrowing
+// names the tool's arguments that make its answer smaller.
+func result(v any, err error, narrowing ...string) (*mcp.CallToolResult, error) {
 	if err != nil {
 		return mcp.NewToolResultError(err.Error()), nil
 	}
-	return Answer(v), nil
+	return Answer(v, narrowing...), nil
+}
+
+// narrowingHints says what each narrowing argument asks for.
+var narrowingHints = map[string]string{
+	ArgInstallations: "a smaller set (" + ArgInstallations + ")",
+	ArgInstallation:  "one installation (" + ArgInstallation + ")",
+	ArgCapability:    "one capability (" + ArgCapability + ")",
+	ArgCustomer:      "one customer (" + ArgCustomer + ")",
+	ArgSummary:       "the summary (" + ArgSummary + ": true)",
+	ArgContent:       "no file content (" + ArgContent + ": false)",
+}
+
+// narrowingArguments are the arguments of tool that make its answer smaller:
+// the optional ones of its schema that narrowingHints knows.
+func narrowingArguments(tool mcp.Tool) []string {
+	var out []string
+	for name := range tool.InputSchema.Properties {
+		if _, ok := narrowingHints[name]; ok && !slices.Contains(tool.InputSchema.Required, name) {
+			out = append(out, name)
+		}
+	}
+	slices.Sort(out)
+	return out
 }
 
 // Answer renders v as the tool's JSON text, compact: indentation would add
 // a third to every answer and more again once muster escapes it into its own
-// document. An answer above AnswerLimit is the tool's refusal, naming the size
-// and the limit.
-func Answer(v any) *mcp.CallToolResult {
+// document. An answer above AnswerLimit is the tool's refusal, naming the size,
+// the limit and the narrowing arguments.
+func Answer(v any, narrowing ...string) *mcp.CallToolResult {
 	b, err := json.Marshal(v)
 	if err != nil {
 		return mcp.NewToolResultError("encode result: " + err.Error())
 	}
 	if len(b) > AnswerLimit {
-		return mcp.NewToolResultError(fmt.Sprintf("the answer is %d bytes (%s), above the %d bytes (%s) one answer may carry through muster and its gateway: ask for less — a smaller set (%s), one installation (%s), no file content (%s: false)",
-			len(b), size(len(b)), AnswerLimit, size(AnswerLimit), ArgInstallations, ArgInstallation, ArgContent))
+		msg := fmt.Sprintf("the answer is %d bytes (%s), above the %d bytes (%s) one answer may carry through muster and its gateway",
+			len(b), size(len(b)), AnswerLimit, size(AnswerLimit))
+		if len(narrowing) > 0 {
+			hints := make([]string, len(narrowing))
+			for i, name := range narrowing {
+				hints[i] = narrowingHints[name]
+			}
+			msg += ": ask for less — " + strings.Join(hints, ", ")
+		}
+		return mcp.NewToolResultError(msg)
 	}
 	return mcp.NewToolResultText(string(b))
 }

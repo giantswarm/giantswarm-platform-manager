@@ -235,6 +235,16 @@ removals:
     reason: >-
       Kept: the tool server URLs muster may send an organization principal's token to are listed by hand here, per audience; they stay
       with the organization principals until the definition renders both
+  - key: configmap:muster.muster.postgres
+    kind: kept
+    reason: >-
+      Kept: the Secret with the address and login of the database muster 6 keeps its workflow runs in is named by hand here; it stays until
+      the definition renders muster's run store together with its database
+  - key: configmap:muster.muster.workflowRuns
+    kind: kept
+    reason: >-
+      Kept: how long muster 6 keeps ended workflow runs is set by hand here; it stays until the definition renders muster's run store
+      together with its database
   # The installation's own three servers by identity, the entry's url — the server's in-cluster Service as the
   # shared defaults register it, or the server on the installation's own base domain (<domain>: the fact, never a
   # wildcard). Any other entry is nobody's planned change: a registered server's home is its MCPServer object under

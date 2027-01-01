@@ -121,5 +121,5 @@ func (t *Tools) listInstallations(ctx context.Context, req mcp.CallToolRequest) 
 	}
 	t.d.Log.Info("list_installations", identity.LogAttr(ctx), "installations", len(out.Installations), "unreadable", len(out.Unreadable),
 		"summary", out.Summary, "reads", c.Requests(), "charged", c.Charged(), "duration_ms", time.Since(start).Milliseconds())
-	return result(out, nil)
+	return result(out, nil, narrowingArguments(listInstallationsTool())...)
 }
