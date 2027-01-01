@@ -623,6 +623,11 @@ removals:
     reason: >-
       Kept: the kagent controller admits the egress origins this installation's toolchains name (proxy.golang.org for go); the meta chart
       derives only their repositories, so the list stays with the toolchains switch until the chart or the definition derives it
+  - key: configmap:kagent.config.sessions.toolImageEgressOrigins
+    kind: kept
+    reason: >-
+      Kept: kagent.controller.sessionToolImageEgressOrigins under its kagent 2.0 name, kept for the same reason. The 2.0 chart refuses the
+      old name
   # --- the agent chart 3.x cut-over: the installation's own line and its migration ---
   - key: configmap:agent-manager.agentChart
     kind: kept
