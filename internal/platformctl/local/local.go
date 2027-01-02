@@ -15,8 +15,6 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
-	"os/exec"
-	"strings"
 
 	"github.com/mark3labs/mcp-go/client"
 	"github.com/mark3labs/mcp-go/mcp"
@@ -25,6 +23,7 @@ import (
 	"github.com/giantswarm/giantswarm-platform-manager/internal/gh"
 	"github.com/giantswarm/giantswarm-platform-manager/internal/identity"
 	"github.com/giantswarm/giantswarm-platform-manager/internal/installations"
+	"github.com/giantswarm/giantswarm-platform-manager/internal/platformctl/githubtoken"
 	"github.com/giantswarm/giantswarm-platform-manager/internal/tools"
 	"github.com/giantswarm/giantswarm-platform-manager/internal/version"
 )
@@ -105,25 +104,12 @@ func (s *Session) Call(ctx context.Context, tool string, args map[string]any) (j
 	return json.RawMessage(text), nil
 }
 
-// TokenEnv are the variables Token reads the person's GitHub token from, in
-// order, before it asks the gh CLI.
-var TokenEnv = []string{"GITHUB_TOKEN", "GH_TOKEN"}
-
-// Token is the person's GitHub token: the first of TokenEnv that is set,
-// else `gh auth token`. lookup is os.LookupEnv outside tests, gh the gh
-// CLI's path ("" is gh on PATH).
+// Token is the person's GitHub token (githubtoken.Find), an error when they
+// have none.
 func Token(ctx context.Context, lookup func(string) (string, bool), gh string) (string, error) {
-	for _, k := range TokenEnv {
-		if v, ok := lookup(k); ok && strings.TrimSpace(v) != "" {
-			return strings.TrimSpace(v), nil
-		}
+	token := githubtoken.Find(ctx, lookup, gh)
+	if token == "" {
+		return "", errors.New("--local reads the repositories as you and needs your GitHub token: " + githubtoken.HowToProvide)
 	}
-	if gh == "" {
-		gh = "gh"
-	}
-	out, err := exec.CommandContext(ctx, gh, "auth", "token").Output()
-	if err != nil || strings.TrimSpace(string(out)) == "" {
-		return "", fmt.Errorf("--local reads the repositories as you and needs your GitHub token: set %s, or sign in with `gh auth login`", strings.Join(TokenEnv, " or "))
-	}
-	return strings.TrimSpace(string(out)), nil
+	return token, nil
 }
